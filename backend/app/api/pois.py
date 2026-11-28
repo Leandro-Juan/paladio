@@ -33,9 +33,7 @@ from app.engine.retrieval.hybrid_retriever import (
     compute_info_richness_score,
 )
 from app.engine.retrieval.query_rewriter import QueryRewriter
-from app.infrastructure.providers.onnx_embedding_provider import (
-    OnnxEmbeddingProvider,
-)
+from app.services.embedding_service import EmbeddingService
 from app.services.wikimedia_photo_resolver import (
     WikimediaPhotoResolver,
     effective_poi_cache_key,
@@ -1755,7 +1753,7 @@ async def search_pois(
 
     # 4. Natural Language Semantic RAG & Hybrid Retrieval
     sq = QueryRewriter.rewrite_query(clean_query, city_name)
-    embedding_provider = OnnxEmbeddingProvider()
+    embedding_provider = await EmbeddingService.get_provider_async(session=session)
     try:
         query_vector = await embedding_provider.embed_text(
             clean_query, input_type="query"

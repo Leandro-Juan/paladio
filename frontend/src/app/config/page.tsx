@@ -24,6 +24,7 @@ import {
   updatePreferencesApi,
   fetchDomainSettingsApi,
   fetchLlmConfigApi,
+  fetchEmbeddingConfigApi,
   EngineConfigData,
   VaultConfigData,
 } from '@/utils/api';
@@ -83,6 +84,7 @@ const VALID_TABS = new Set<SettingsTabId>([
   'solver',
   'transit',
   'llm',
+  'embeddings',
   'users',
   'updates',
   'vault',
@@ -170,6 +172,7 @@ function ConfigPageInner() {
   const [engineSummary, setEngineSummary] = useState<EngineConfigData | null>(null);
   const [vaultSummary, setVaultSummary] = useState<VaultConfigData | null>(null);
   const [llmProviderName, setLlmProviderName] = useState<string | undefined>(undefined);
+  const [embeddingProviderName, setEmbeddingProviderName] = useState<string | undefined>(undefined);
   const [localPrefsTick, setLocalPrefsTick] = useState(0);
 
   // Tab Selection Handler
@@ -236,6 +239,12 @@ function ConfigPageInner() {
       fetchLlmConfigApi()
         .then((res) => {
           if (!ignore && res?.provider) setLlmProviderName(res.provider);
+        })
+        .catch(() => {});
+
+      fetchEmbeddingConfigApi()
+        .then((res) => {
+          if (!ignore && res?.provider) setEmbeddingProviderName(res.provider);
         })
         .catch(() => {});
 
@@ -751,6 +760,7 @@ function ConfigPageInner() {
       localeCode: locale,
       currencyCode: (currentUser?.preferences?.default_currency as string) || 'EUR',
       llmProvider: llmProviderName,
+      embeddingProvider: embeddingProviderName,
       gtfsCompiledCount: gtfsTelemetry?.compiled_cities || 0,
       userCount: users.length,
       containerOnlineCount: 5,
@@ -770,6 +780,7 @@ function ConfigPageInner() {
     users,
     updaterStatus,
     llmProviderName,
+    embeddingProviderName,
     engineSummary,
     vaultSummary,
     localPrefsTick,
@@ -934,7 +945,7 @@ function ConfigPageInner() {
           />
         )}
 
-        {isAdmin && activeTab === 'llm' && (
+        {isAdmin && (activeTab === 'llm' || activeTab === 'embeddings') && (
           <IntelligenceSection
             onBackToOverview={() => handleSelectTab('overview')}
             subTab={activeTab}

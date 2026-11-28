@@ -28,7 +28,7 @@ from app.engine.scoring.taste_engine import (
     TasteProfileUpdater,
     TripTasteAggregator,
 )
-from app.infrastructure.providers.onnx_embedding_provider import OnnxEmbeddingProvider
+from app.services.embedding_service import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
@@ -48,9 +48,15 @@ class TasteService:
         return raw.strip().lower() not in ("0", "false", "no", "off")
 
     @classmethod
-    async def _get_semantic_engine(cls) -> SemanticLearningEngine:
+    def clear_embedding_cache(cls) -> None:
+        cls._semantic_engine = None
+
+    @classmethod
+    async def _get_semantic_engine(
+        cls, session: AsyncSession | None = None
+    ) -> SemanticLearningEngine:
         if cls._semantic_engine is None:
-            provider = OnnxEmbeddingProvider()
+            provider = await EmbeddingService.get_provider_async(session=session)
             anchors: dict[str, list[float]] = {}
             for tag, prompt in CATEGORY_ANCHORS.items():
                 try:
@@ -440,7 +446,7 @@ class TasteService:
         ):
             return None
         try:
-            provider = OnnxEmbeddingProvider()
+            provider = await EmbeddingService.get_provider_async(session=session)
             v_prompt = await provider.embed_text(
                 prompt_text.strip(), input_type="query"
             )

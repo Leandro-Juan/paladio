@@ -137,7 +137,7 @@ async def test_poi_search_natural_language(async_client: AsyncClient):
     mock_vec[2] = 1.0  # aligns closely with Café Central
 
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=mock_vec),
     ):
         resp = await async_client.get(
@@ -164,7 +164,7 @@ async def test_poi_search_not_found(async_client: AsyncClient):
     mock_vec[5] = 1.0
 
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=mock_vec),
     ):
         resp = await async_client.get(
@@ -373,7 +373,7 @@ async def test_poi_search_prioritizes_richer_info(
 
     # 2. Semantic RAG (equal vector similarity): rich POI should rank ahead of sparse POI
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=vec_gallery),
     ):
         resp_rag = await async_client.get(
@@ -512,7 +512,7 @@ async def test_poi_search_natural_language_without_embeddings(
     mock_vec = [0.0] * 768
     mock_vec[4] = 1.0
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=mock_vec),
     ):
         resp = await async_client.get(
@@ -605,7 +605,7 @@ async def test_poi_search_natural_language_partial_embeddings_prefers_target_cat
     await db_session.commit()
 
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=vec_shop),
     ):
         resp = await async_client.get(

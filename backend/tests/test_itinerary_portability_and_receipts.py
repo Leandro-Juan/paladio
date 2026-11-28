@@ -361,7 +361,7 @@ async def test_import_places_into_collection_endpoint(
         return [[0.01] * 768 for _ in texts]
 
     with patch(
-        "app.services.place_import_service.OnnxEmbeddingProvider.embed_batch",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_batch",
         new=AsyncMock(side_effect=_fake_embed),
     ):
         res = await async_client.post(

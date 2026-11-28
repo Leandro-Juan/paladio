@@ -14,8 +14,9 @@ from app.engine.scoring.semantic_learning import (
     CATEGORY_ANCHORS,
     SemanticLearningEngine,
 )
-from app.infrastructure.providers.onnx_embedding_provider import OnnxEmbeddingProvider
+from app.domain.interfaces.embedding_provider import IEmbeddingProvider
 from app.schemas.rag_schema import RAGPromptAnalysis
+from app.services.embedding_service import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
@@ -194,13 +195,16 @@ class PromptIntentExtractor:
     _city_cache_ttl: float = 600.0
     _anchor_embeddings: dict[str, list[float]] | None = None
     _anchor_lock = asyncio.Lock()
-    _embed_provider: OnnxEmbeddingProvider | None = None
+    _embed_provider: IEmbeddingProvider | None = None
 
     @classmethod
-    def _get_embedder(cls) -> OnnxEmbeddingProvider:
-        if cls._embed_provider is None:
-            cls._embed_provider = OnnxEmbeddingProvider()
-        return cls._embed_provider
+    def clear_embedding_cache(cls) -> None:
+        cls._anchor_embeddings = None
+        cls._embed_provider = None
+
+    @classmethod
+    def _get_embedder(cls) -> IEmbeddingProvider:
+        return EmbeddingService.get_provider()
 
     @classmethod
     async def _get_anchor_embeddings(cls) -> dict[str, list[float]]:

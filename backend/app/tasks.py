@@ -213,9 +213,7 @@ async def _run_enrich_tier12_city_pois(
     from app.engine.hydration.document_builder import PoiDocumentBuilder
     from app.engine.hydration.facet_extractor import FacetExtractor
     from app.infrastructure.providers.neighborhood_resolver import NeighborhoodResolver
-    from app.infrastructure.providers.onnx_embedding_provider import (
-        OnnxEmbeddingProvider,
-    )
+    from app.services.embedding_service import EmbeddingService
     from app.infrastructure.providers.wikimedia_enrichment_provider import (
         WikimediaEnrichmentProvider,
     )
@@ -352,7 +350,8 @@ async def _run_enrich_tier12_city_pois(
                 except Exception as we:
                     logger.debug(f"Wikipedia extracts error: {we}")
 
-            embed_provider = OnnxEmbeddingProvider()
+            embed_provider = await EmbeddingService.get_provider_async(session=session)
+            embed_model_name = str(getattr(embed_provider, "model", ""))[:64]
             texts_to_embed = []
             models_to_embed = []
 
@@ -491,6 +490,7 @@ async def _run_enrich_tier12_city_pois(
                 if (
                     m.embedding is None
                     or m.embedding_text_hash != doc_hash
+                    or m.embedding_model != embed_model_name
                     or m.embedding_version < PoiDocumentBuilder.VERSION
                 ):
                     m.embedding_text_hash = doc_hash
@@ -502,14 +502,14 @@ async def _run_enrich_tier12_city_pois(
 
             if texts_to_embed:
                 logger.info(
-                    f"Batch embedding {len(texts_to_embed)} priority POIs via OnnxEmbeddingProvider (batch_size=32)"
+                    f"Batch embedding {len(texts_to_embed)} priority POIs via {embed_model_name} (batch_size=32)"
                 )
                 vectors = await embed_provider.embed_batch(
                     texts_to_embed, batch_size=32
                 )
                 for model, vec in zip(models_to_embed, vectors):
                     model.embedding = vec
-                    model.embedding_model = embed_provider.model
+                    model.embedding_model = embed_model_name
                     model.embedding_version = PoiDocumentBuilder.VERSION
                     model.embedded_at = func.now()
                     model.hydration_status = "EMBEDDED"
@@ -544,9 +544,7 @@ async def _run_enrich_long_tail_city_pois(
     from app.db.models import AttractionModel, CityModel
     from app.engine.hydration.document_builder import PoiDocumentBuilder
     from app.engine.hydration.facet_extractor import FacetExtractor
-    from app.infrastructure.providers.onnx_embedding_provider import (
-        OnnxEmbeddingProvider,
-    )
+    from app.services.embedding_service import EmbeddingService
     from app.infrastructure.providers.wikimedia_enrichment_provider import (
         WikimediaEnrichmentProvider,
     )
@@ -627,7 +625,8 @@ async def _run_enrich_long_tail_city_pois(
                     "status": "completed",
                 }
 
-            embed_provider = OnnxEmbeddingProvider()
+            embed_provider = await EmbeddingService.get_provider_async(session=session)
+            embed_model_name = str(getattr(embed_provider, "model", ""))[:64]
             chunk_size = 500
             total_chunks = (total_remaining + chunk_size - 1) // chunk_size
 
@@ -725,6 +724,7 @@ async def _run_enrich_long_tail_city_pois(
                     if (
                         m.embedding is None
                         or m.embedding_text_hash != doc_hash
+                        or m.embedding_model != embed_model_name
                         or m.embedding_version < PoiDocumentBuilder.VERSION
                     ):
                         m.embedding_text_hash = doc_hash
@@ -741,7 +741,7 @@ async def _run_enrich_long_tail_city_pois(
                         )
                         for model, vec in zip(models_to_embed, vectors):
                             model.embedding = vec
-                            model.embedding_model = embed_provider.model
+                            model.embedding_model = embed_model_name
                             model.embedding_version = PoiDocumentBuilder.VERSION
                             model.embedded_at = func.now()
                             model.hydration_status = "EMBEDDED"
@@ -791,6 +791,10 @@ async def _run_enrich_long_tail_city_pois(
             }
     finally:
         await task_engine.dispose()
+        from app.infrastructure.providers.onnx_embedding_provider import (
+            OnnxEmbeddingProvider,
+        )
+
         OnnxEmbeddingProvider.clear_cached_models()
         _release_worker_memory()
 

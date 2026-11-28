@@ -25,8 +25,8 @@ from app.db.models import (
 )
 from app.infrastructure.providers.onnx_embedding_provider import (
     EmbeddingProviderError,
-    OnnxEmbeddingProvider,
 )
+from app.services.embedding_service import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
@@ -572,16 +572,18 @@ async def import_places_to_collection(
 
     # Batch-compute 768D embeddings for newly created POIs
     embeddings: list[list[float] | None] = [None] * len(to_create)
+    active_embed_model: str | None = None
     if to_create:
         texts = [
             f"{c.name}. {c.category}. {c.description or c.address or default_city or ''}".strip()
             for c in to_create
         ]
         try:
-            provider = OnnxEmbeddingProvider()
+            provider = await EmbeddingService.get_provider_async(session=session)
+            active_embed_model = str(getattr(provider, "model", ""))[:64] or None
             embeddings = await provider.embed_batch(texts, input_type="document")
         except (EmbeddingProviderError, Exception) as exc:
-            logger.warning("Skipping ONNX embedding during place import: %s", exc)
+            logger.warning("Skipping embedding during place import: %s", exc)
 
     clean_default_city = (default_city or "").strip().lower() or "imported"
     created_count = 0
@@ -603,6 +605,9 @@ async def import_places_to_collection(
             name=cand.name.strip(),
             category=cand.category,
             embedding=embeddings[idx] if idx < len(embeddings) else None,
+            embedding_model=active_embed_model
+            if (idx < len(embeddings) and embeddings[idx] is not None)
+            else None,
             location=location_payload,
             scoring={},
             metadata_field={

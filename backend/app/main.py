@@ -68,19 +68,24 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Could not initialize catalog from DB on startup: {e}")
 
-    # Dynamically initialize active LLM configuration from PostgreSQL
+    # Dynamically initialize active LLM & Embedding configurations from PostgreSQL
     try:
         from app.db.session import async_session
+        from app.services.embedding_service import EmbeddingService
         from app.services.llm_service import LLMService
 
         async with async_session() as db_session:
             active_llm_cfg = await LLMService.get_config_from_db(db_session)
+            active_embed_cfg = await EmbeddingService.get_config_from_db(db_session)
         logger.info(
             f"Dynamically initialized LLM Service: {active_llm_cfg.provider} / {active_llm_cfg.model}"
         )
+        logger.info(
+            f"Dynamically initialized Embedding Service: {active_embed_cfg.provider} / {active_embed_cfg.model}"
+        )
     except Exception as e:
         logger.warning(
-            f"Could not initialize LLM configuration from DB on startup: {e}"
+            f"Could not initialize LLM/Embedding configuration from DB on startup: {e}"
         )
 
     # Dynamically initialize external API secrets from PostgreSQL

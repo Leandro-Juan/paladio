@@ -4,6 +4,11 @@ from typing import Any
 from app.api.deps import get_current_admin_user, get_current_user, get_optional_user
 from app.db.models import UserModel
 from app.db.session import get_db
+from app.services.embedding_service import (
+    REQUIRED_EMBEDDING_DIMENSION,
+    SUPPORTED_EMBEDDING_PROVIDERS,
+    EmbeddingService,
+)
 from app.services.llm_service import (
     LLMService,
     SUPPORTED_PROVIDERS,
@@ -341,6 +346,162 @@ async def unload_local_model(
         ),
         "hardware_profile": hardware.to_dict(),
     }
+
+
+def _build_embedding_config_payload(
+    config: Any,
+    configured_providers: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        "provider": config.provider,
+        "model": config.model,
+        "base_url": config.base_url,
+        "has_api_key": bool(config.api_key),
+        "masked_api_key": mask_api_key(config.api_key),
+        "dimension": REQUIRED_EMBEDDING_DIMENSION,
+        "is_default_builtin": config.provider == "onnx",
+        "supported_providers": SUPPORTED_EMBEDDING_PROVIDERS,
+        "configured_providers": configured_providers,
+    }
+
+
+@router.get("/embeddings/config")
+async def get_embedding_configuration(
+    session: AsyncSession = Depends(get_db),
+    _user: UserModel = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Retrieve current embedding engine configuration and catalog of supported providers."""
+    try:
+        config = await EmbeddingService.get_config_from_db(session)
+        configured_providers = await EmbeddingService.get_configured_providers(session)
+        return _build_embedding_config_payload(config, configured_providers)
+    except Exception as e:
+        logger.exception(f"Failed to retrieve embedding configuration: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to load embedding config: {e}",
+        )
+
+
+@router.post("/embeddings/config")
+async def update_embedding_configuration(
+    payload: UpdateLLMConfigPayload,
+    session: AsyncSession = Depends(get_db),
+    _admin: UserModel = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Update active embedding provider, model, API key, or custom endpoint URL (Admin Only)."""
+    try:
+        saved = await EmbeddingService.save_config(
+            session=session,
+            provider=payload.provider,
+            model=payload.model,
+            api_key=payload.api_key,
+            base_url=payload.base_url,
+        )
+        configured_providers = await EmbeddingService.get_configured_providers(session)
+        return {
+            "status": "success",
+            "config": _build_embedding_config_payload(saved, configured_providers),
+        }
+    except Exception as e:
+        logger.exception(f"Failed to update embedding configuration: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to update embedding config: {e}",
+        )
+
+
+@router.post("/embeddings/test")
+async def test_embedding_connection(
+    payload: TestLLMConnectionPayload,
+    session: AsyncSession = Depends(get_db),
+    _admin: UserModel = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Test connectivity, auth, and 768D vector output against an embedding provider (Admin Only)."""
+    try:
+        return await EmbeddingService.test_connection(
+            provider=payload.provider,
+            model=payload.model,
+            api_key=payload.api_key,
+            base_url=payload.base_url,
+            session=session,
+        )
+    except Exception as e:
+        logger.exception(f"Failed during embedding connection test: {e}")
+        return {
+            "success": False,
+            "error": "Embedding connection test failed. Check server logs for details.",
+            "provider": payload.provider,
+            "model": payload.model,
+        }
+
+
+@router.post("/embeddings/models")
+async def list_embedding_provider_models(
+    payload: ListLLMModelsPayload,
+    session: AsyncSession = Depends(get_db),
+    _admin: UserModel = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Fetch live embedding model IDs from the designated provider API (Admin Only)."""
+    try:
+        return await EmbeddingService.list_provider_models(
+            provider=payload.provider,
+            api_key=payload.api_key,
+            base_url=payload.base_url,
+            session=session,
+        )
+    except ValueError as ve:
+        logger.warning(
+            f"Invalid embedding models request for '{payload.provider}': {ve}"
+        )
+        err_msg = (
+            "Explicit API key is required when querying a custom base URL."
+            if "explicit api key" in str(ve).lower()
+            else "Invalid embedding provider configuration."
+        )
+        return {
+            "success": False,
+            "provider": payload.provider,
+            "models": [],
+            "error": err_msg,
+        }
+    except Exception as e:
+        logger.exception(
+            f"Failed to list embedding models for '{payload.provider}': {e}"
+        )
+        return {
+            "success": False,
+            "provider": payload.provider,
+            "models": [],
+            "error": "Failed to fetch embedding models. Check server logs for details.",
+        }
+
+
+@router.delete("/embeddings/provider/{provider}")
+async def delete_embedding_provider_credentials(
+    provider: str,
+    session: AsyncSession = Depends(get_db),
+    _admin: UserModel = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Delete stored embedding API credentials, base URL, and saved model for a provider (Admin Only)."""
+    try:
+        active = await EmbeddingService.delete_provider_credentials(
+            session=session,
+            provider=provider,
+        )
+        configured_providers = await EmbeddingService.get_configured_providers(session)
+        return {
+            "status": "success",
+            "config": _build_embedding_config_payload(active, configured_providers),
+        }
+    except Exception as e:
+        logger.exception(
+            f"Failed to delete embedding credentials for '{provider}': {e}"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to remove embedding provider credentials: {e}",
+        )
 
 
 class PhotoSyncTestPayload(BaseModel):
@@ -932,17 +1093,21 @@ _TASTE_LABELS: dict[str, str] = {
 _CACHED_TASTE_ANCHORS: dict[str, list[float]] | None = None
 
 
-async def _load_taste_anchors() -> dict[str, list[float]]:
+def clear_taste_anchors_cache() -> None:
+    global _CACHED_TASTE_ANCHORS
+    _CACHED_TASTE_ANCHORS = None
+
+
+async def _load_taste_anchors(
+    session: AsyncSession | None = None,
+) -> dict[str, list[float]]:
     global _CACHED_TASTE_ANCHORS
     if _CACHED_TASTE_ANCHORS is not None:
         return _CACHED_TASTE_ANCHORS
 
     from app.engine.scoring.semantic_learning import CATEGORY_ANCHORS
-    from app.infrastructure.providers.onnx_embedding_provider import (
-        OnnxEmbeddingProvider,
-    )
 
-    provider = OnnxEmbeddingProvider()
+    provider = await EmbeddingService.get_provider_async(session=session)
     anchors: dict[str, list[float]] = {}
     for tag, prompt in CATEGORY_ANCHORS.items():
         anchors[tag] = await provider.embed_text(prompt, input_type="query")
@@ -992,7 +1157,7 @@ async def get_taste_profile(
 
     affinities: list[dict[str, Any]] = []
     try:
-        anchors = await _load_taste_anchors()
+        anchors = await _load_taste_anchors(session=session)
         engine = SemanticLearningEngine(anchors)
         projected = engine.project_to_8d_harmonics(emb_arr)
         post_affs = prof.get_tag_affinities()
