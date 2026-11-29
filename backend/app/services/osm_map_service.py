@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-import re
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -73,7 +72,16 @@ class OSMMapService:
         Resolves any destination city dynamically to its authoritative Geofabrik download URL and filename.
         Returns: (download_url, filename)
         """
-        city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+        from app.domain.city_key import (
+            city_slug,
+            clean_ascii_slug,
+            resolve_city_identity,
+        )
+
+        city_raw = city_name.strip()
+        city_lower = city_raw.lower()
+        city_clean = city_slug(city_raw)
+        city_hyphen = clean_ascii_slug(city_raw)
 
         # 1. Fetch Geofabrik dynamic index
         index_data = await cls._get_geofabrik_index()
@@ -85,7 +93,10 @@ class OSMMapService:
                 f_id = str(props.get("id", "")).lower()
                 f_name = str(props.get("name", "")).lower()
                 urls = props.get("urls", {})
-                if (city_clean == f_id or city_clean == f_name) and "pbf" in urls:
+                if (
+                    f_id in (city_clean, city_hyphen, city_lower)
+                    or f_name in (city_clean, city_hyphen, city_lower)
+                ) and "pbf" in urls:
                     pbf_url = urls["pbf"]
                     return pbf_url, pbf_url.split("/")[-1]
 
@@ -99,7 +110,9 @@ class OSMMapService:
 
             async with async_session() as s:
                 c_repo = SqlCityRepository(s)
-                c_ent = await c_repo.find_by_name_or_alias(city_clean)
+                c_ent = await c_repo.find_by_name_or_alias(city_raw)
+                if not c_ent and city_clean and city_clean != city_lower:
+                    c_ent = await c_repo.find_by_name_or_alias(city_clean)
                 if c_ent:
                     center_lat, center_lon = c_ent.center_lat, c_ent.center_lon
         except Exception as exc:
@@ -109,7 +122,7 @@ class OSMMapService:
             try:
                 from app.infrastructure.providers.osm_city_ingest import geocode_city
 
-                query_city = city_name.strip().replace("_", " ").replace("-", " ")
+                query_city = city_raw.replace("_", " ").replace("-", " ")
                 geo = await geocode_city(query_city)
                 center_lat, center_lon = geo.lat, geo.lon
             except Exception as geo_exc:
@@ -143,9 +156,7 @@ class OSMMapService:
                 return best_url, filename
 
         # Dynamic fallback if index is unreachable (never assume Europe hardcoded)
-        from app.domain.city_key import resolve_city_identity
-
-        _, resolved_cc, _ = resolve_city_identity(city_name)
+        _, resolved_cc, _ = resolve_city_identity(city_raw)
         cc = (resolved_cc or "XX").upper()
         continent_map = {
             "US": "north-america",
@@ -174,7 +185,7 @@ class OSMMapService:
             "FJ": "australia-oceania",
         }
         continent_slug = continent_map.get(cc, "europe")
-        filename = f"{city_clean}-latest.osm.pbf"
+        filename = f"{city_hyphen or city_clean}-latest.osm.pbf"
         url = f"https://download.geofabrik.de/{continent_slug}/{filename}"
         return url, filename
 

@@ -11,6 +11,7 @@ from app.adapters.repositories.sql_transit_repository import SQLTransitRepositor
 from app.api.deps import get_optional_user
 from app.db.models import TripModel, UserModel
 from app.db.session import get_db
+from app.domain.city_key import city_slug
 from app.services.transit_service import (
     TransitService,
     calculate_point_to_point_directions,
@@ -61,7 +62,7 @@ async def get_trip_transit_availability(
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     if not city:
         raise HTTPException(status_code=400, detail="Trip has no destination city")
     return await transit_svc.get_availability(city)
@@ -88,7 +89,7 @@ async def get_trip_transit_nearby(
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     if not city:
         raise HTTPException(status_code=400, detail="Trip has no destination city")
 
@@ -199,7 +200,7 @@ async def get_trip_transit_lines(
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     lines = await transit_svc.get_lines(city, mode=mode)
 
     if center_lat is not None and center_lng is not None:
@@ -249,7 +250,7 @@ async def get_trip_transit_line_detail(
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     line_detail = await transit_svc.get_line_detail(city, line_id)
     if not line_detail:
         raise HTTPException(status_code=404, detail="Line not found")
@@ -265,7 +266,7 @@ async def get_trip_transit_station_detail(
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     station = await transit_svc.get_station_detail(city, station_id)
     if not station:
         raise HTTPException(status_code=404, detail="Station not found")
@@ -284,7 +285,7 @@ async def get_trip_transit_station_departures(
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> list[dict[str, Any]]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     return await transit_svc.get_station_departures(
         city=city,
         station_id=station_id,
@@ -312,7 +313,7 @@ async def get_city_map_stations(
             detail="bbox must be min_lat,min_lon,max_lat,max_lon formatted floats",
         )
 
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     return await transit_svc.get_map_stations(
         city=city_clean,
         min_lat=min_lat,
@@ -329,7 +330,7 @@ async def get_city_station_detail(
     station_id: str,
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     station = await transit_svc.get_station_detail(city_clean, station_id)
     if not station:
         raise HTTPException(status_code=404, detail="Station not found")
@@ -345,7 +346,7 @@ async def get_city_station_departures(
     limit: int = Query(10, ge=1, le=50),
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> list[dict[str, Any]]:
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     return await transit_svc.get_station_departures(
         city=city_clean,
         station_id=station_id,
@@ -361,7 +362,7 @@ async def get_city_line_detail(
     line_id: str,
     transit_svc: TransitService = Depends(get_transit_service),
 ) -> dict[str, Any]:
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     line_detail = await transit_svc.get_line_detail(city_clean, line_id)
     if not line_detail:
         raise HTTPException(status_code=404, detail="Line not found")

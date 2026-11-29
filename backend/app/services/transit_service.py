@@ -1501,12 +1501,24 @@ class TransitService:
             or derived_status == "UNAVAILABLE"
             or status == "UNAVAILABLE"
         ):
+            reason_code = (cache.get("quality") or {}).get("unavailable_reason")
+            reason_map = {
+                "CITY_NOT_RESOLVED": "Could not determine geographic location for this city.",
+                "CATALOG_UNAVAILABLE": "Global GTFS catalog is temporarily unavailable.",
+                "NO_ACTIVE_FEED": "Only inactive GTFS feeds exist in the catalog for this city, and archive mirrors failed.",
+                "NO_VALID_STOPS": "Downloaded GTFS feed contained no valid transit stops.",
+                "NO_FEED_IN_CATALOG": "No open public transit GTFS schedule exists in the Mobility Database catalog for this city.",
+            }
             return {
                 "city": city,
                 "status": "UNAVAILABLE",
                 "gtfs_status": "UNAVAILABLE",
                 "derived_status": "UNAVAILABLE",
-                "reason": "No open public transit GTFS schedule exists for this city.",
+                "reason_code": reason_code,
+                "reason": reason_map.get(
+                    reason_code or "",
+                    "No open public transit GTFS schedule exists for this city.",
+                ),
                 "capabilities": {},
                 "agencies": [],
                 "feed_valid_from": None,

@@ -3,6 +3,7 @@
 from mcp.server.fastmcp import Context
 
 from app.core.access import TripAccessLevel
+from app.domain.city_key import city_slug
 from app.application.trip_editing.trip_service import TripService
 from app.application.trip_editing.schemas import ChangeSet, Change
 from app.mcp.context import get_user_context
@@ -25,7 +26,7 @@ async def get_transit_status(
     await u_ctx.check_access(trip_id, TripAccessLevel.READ)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
 
     transit_repo = SQLTransitRepository(u_ctx.session)
     transit_svc = TransitService(transit_repo)
@@ -63,16 +64,16 @@ async def request_transit_build(
     await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
 
     # Enqueue celery or background task
     import uuid
 
     job_id = f"job_gtfs_{uuid.uuid4().hex[:10]}"
     try:
-        from app.tasks.tasks import build_city_gtfs_task
+        from app.tasks import build_city_gtfs_task
 
-        task = build_city_gtfs_task.delay(city)
+        task = build_city_gtfs_task.delay((trip.destination or "").strip())
         job_id = task.id
     except Exception:
         # Fallback if celery broker not configured in current test run

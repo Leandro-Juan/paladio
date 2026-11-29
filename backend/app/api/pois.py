@@ -20,6 +20,7 @@ from typing import Any
 from app.adapters.repositories.sql_city_repository import SqlCityRepository
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
 from app.api.deps import get_optional_user
+from app.domain.city_key import city_slug
 from app.db.models import (
     AttractionModel,
     CityModel,
@@ -862,7 +863,7 @@ async def search_pois(
     city_obj = await city_repo.find_by_name_or_alias(city)
     city_name = city_obj.name if city_obj else city.strip()
     city_id = city_obj.id if city_obj else f"{city.strip().lower()}_es"
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_clean = city_slug(city_name)
 
     # Check total real attractions count for this city in the database
     city_count_stmt = (
@@ -1952,7 +1953,7 @@ async def download_city_pois(
     """
     Triggers asynchronous POI download and hydration for the specified city.
     """
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city.strip().lower())
+    city_clean = city_slug(city)
     if not city_clean:
         raise HTTPException(status_code=400, detail="Invalid city name provided")
 
@@ -2011,7 +2012,7 @@ async def get_city_pois_status(
     """
     Checks the status and total POIs count for a city database.
     """
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city.strip().lower())
+    city_clean = city_slug(city)
     stmt = (
         select(func.count())
         .select_from(AttractionModel)

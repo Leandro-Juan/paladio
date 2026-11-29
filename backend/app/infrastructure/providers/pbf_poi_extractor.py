@@ -22,6 +22,7 @@ try:
 except ImportError:
     osmium = None
 
+from app.domain.city_key import city_slug, clean_ascii_slug
 from app.engine.osm_signals import (
     classify_osm_category,
     count_name_languages,
@@ -605,7 +606,8 @@ class PbfPoiExtractor:
         """Looks for existing .osm.pbf on disk in standard paths."""
         from app.core.paths import resolve_runtime_data_dir
 
-        city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+        city_clean = city_slug(city_name)
+        city_hyphen = clean_ascii_slug(city_name)
         search_dirs = [
             os.environ.get("OSM_PBF_DIR", "/custom_files"),
             "/custom_files",
@@ -619,7 +621,13 @@ class PbfPoiExtractor:
             for f in os.listdir(d):
                 if f.endswith(".osm.pbf"):
                     f_lower = f.lower()
-                    if city_clean in f_lower or f_lower.startswith(city_clean):
+                    if (
+                        city_clean
+                        and (city_clean in f_lower or f_lower.startswith(city_clean))
+                    ) or (
+                        city_hyphen
+                        and (city_hyphen in f_lower or f_lower.startswith(city_hyphen))
+                    ):
                         full_path = os.path.join(d, f)
                         if os.path.getsize(full_path) > 0:
                             return full_path

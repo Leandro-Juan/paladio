@@ -24,6 +24,7 @@ from app.db.models import (
     TransitFareRuleModel,
     TransitStationModel,
 )
+from app.domain.city_key import city_slug
 from app.domain.reference.iso_currencies import from_minor_units, to_minor_units
 from app.services.transit_fare_resilient_http import ResilientHttp
 from sqlalchemy import select
@@ -61,7 +62,7 @@ async def list_station_pairs(
     db: AsyncSession, city: str, limit: int = 40
 ) -> list[tuple[str, str]]:
     """Returns random same-city physical station pairs from transit_stations."""
-    city_lower = city.strip().lower()
+    city_lower = city_slug(city)
     stmt = (
         select(TransitStationModel.station_id)
         .where(TransitStationModel.city == city_lower)
@@ -94,7 +95,7 @@ class FareResolver:
 
     async def resolve_city(self, city: str) -> list[TransitFareQuoteModel]:
         """Resolves city transit fares following the 5-tier ladder."""
-        city_lower = city.strip().lower()
+        city_lower = city_slug(city)
         now = datetime.now(timezone.utc)
 
         # 1. Check existing active quotes in DB
@@ -272,7 +273,7 @@ class FareResolver:
         station_b: str,
     ) -> FareBreakdown:
         """Calculates transit fare between two stations in a city."""
-        city_lower = city.strip().lower()
+        city_lower = city_slug(city)
 
         # 1. Check station-pair quotes (Tier 1 ODPT or GTFS station quotes)
         stmt = select(TransitFareQuoteModel).where(

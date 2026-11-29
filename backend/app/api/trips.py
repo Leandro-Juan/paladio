@@ -22,6 +22,7 @@ from app.application.trip_editing.revision_diff import (
     extract_trip_title,
 )
 from app.core.access import TripAccessLevel, assert_trip_access
+from app.domain.city_key import city_slug
 from app.db.models import (
     AttractionModel,
     CityModel,
@@ -84,6 +85,7 @@ class TransitStatusResponse(BaseModel):
     city: str
     gtfs_status: str
     is_ready: bool
+    reason_code: str | None = None
 
 
 class CityGtfsItem(BaseModel):
@@ -1841,11 +1843,12 @@ async def get_transit_status_by_city(
     city: str = Query(..., description="Destination city name"),
     session: AsyncSession = Depends(get_db),
 ):
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     stmt = select(TransitCacheModel).where(TransitCacheModel.city == city_clean)
     res = await session.execute(stmt)
     record = res.scalar_one_or_none()
 
+    reason_code: str | None = None
     if record and (
         record.gtfs_status == "UNAVAILABLE"
         or record.derived_status == "UNAVAILABLE"
@@ -1853,6 +1856,7 @@ async def get_transit_status_by_city(
     ):
         gtfs_status = "UNAVAILABLE"
         is_ready = False
+        reason_code = (record.quality or {}).get("unavailable_reason")
     else:
         gtfs_status = record.gtfs_status if record else "PENDING"
         is_ready = bool(record and record.gtfs_status == "READY")
@@ -1861,6 +1865,7 @@ async def get_transit_status_by_city(
         city=city_clean,
         gtfs_status=gtfs_status,
         is_ready=is_ready,
+        reason_code=reason_code,
     )
 
 
@@ -1875,11 +1880,12 @@ async def get_transit_status_by_trip(
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     stmt_cache = select(TransitCacheModel).where(TransitCacheModel.city == city)
     res_cache = await session.execute(stmt_cache)
     record = res_cache.scalar_one_or_none()
 
+    reason_code: str | None = None
     if record and (
         record.gtfs_status == "UNAVAILABLE"
         or record.derived_status == "UNAVAILABLE"
@@ -1887,6 +1893,7 @@ async def get_transit_status_by_trip(
     ):
         gtfs_status = "UNAVAILABLE"
         is_ready = False
+        reason_code = (record.quality or {}).get("unavailable_reason")
     else:
         gtfs_status = record.gtfs_status if record else "PENDING"
         is_ready = bool(record and record.gtfs_status == "READY")
@@ -1895,6 +1902,7 @@ async def get_transit_status_by_trip(
         city=city,
         gtfs_status=gtfs_status,
         is_ready=is_ready,
+        reason_code=reason_code,
     )
 
 
@@ -1906,11 +1914,7 @@ async def get_planned_trips_transit_status(
     res = await session.execute(stmt)
     trips = res.scalars().all()
 
-    dest_cities = {
-        re.sub(r"[^a-z0-9_-]", "", (t.destination or "").strip().lower())
-        for t in trips
-        if t.destination
-    }
+    dest_cities = {city_slug(t.destination or "") for t in trips if t.destination}
 
     cache_records = {}
     if dest_cities:
@@ -1925,7 +1929,7 @@ async def get_planned_trips_transit_status(
     results: list[PlannedTripTransitItem] = []
     for t in trips:
         city_raw = t.destination or ""
-        city_clean = re.sub(r"[^a-z0-9_-]", "", city_raw.strip().lower())
+        city_clean = city_slug(city_raw)
         rec = cache_records.get(city_clean)
 
         status_val = rec.status if rec else "PENDING"
@@ -2001,10 +2005,12 @@ async def sync_planned_trips_gtfs(
     already_ready: list[str] = []
 
     unique_cities: list[str] = []
+    display_by_slug: dict[str, str] = {}
     for c in req.cities:
-        cleaned = re.sub(r"[^a-z0-9_-]", "", c.strip().lower())
+        cleaned = city_slug(c)
         if cleaned and cleaned not in unique_cities:
             unique_cities.append(cleaned)
+            display_by_slug[cleaned] = c.strip()
 
     for city_clean in unique_cities:
         stmt = select(TransitCacheModel).where(TransitCacheModel.city == city_clean)
@@ -2067,7 +2073,8 @@ async def sync_planned_trips_gtfs(
         await session.commit()
 
         try:
-            task = build_city_gtfs_task.delay(city_clean)
+            display_city = display_by_slug.get(city_clean, city_clean)
+            task = build_city_gtfs_task.delay(display_city)
             if r:
                 try:
                     r.set(f"paladio:transit_task_id:{city_clean}", task.id, ex=86400)
@@ -2083,7 +2090,7 @@ async def sync_planned_trips_gtfs(
                         )
                     except Exception:
                         pass
-                _publish_transit_event("TRANSIT_QUEUED", city_clean, city_clean.title())
+                _publish_transit_event("TRANSIT_QUEUED", city_clean, display_city)
                 queued.append(city_clean)
             else:
                 triggered.append(city_clean)
@@ -2117,7 +2124,7 @@ async def get_transit_registry(session: AsyncSession = Depends(get_db)):
     all_cities_db = res_cities.scalars().all()
     city_by_clean: dict[str, CityModel] = {}
     for c in all_cities_db:
-        clean_k = re.sub(r"[^a-z0-9_-]", "", c.name.strip().lower())
+        clean_k = city_slug(c.name)
         city_by_clean[clean_k] = c
         city_by_clean[c.id.lower()] = c
         city_by_clean[c.name.lower()] = c
@@ -2210,7 +2217,7 @@ async def get_transit_registry(session: AsyncSession = Depends(get_db)):
     # 5. Build union of all cities
     all_city_keys = set(records.keys())
     for c in all_cities_db:
-        clean_k = re.sub(r"[^a-z0-9_-]", "", c.name.strip().lower())
+        clean_k = city_slug(c.name)
         all_city_keys.add(clean_k)
     for k in gtfs_disk_sizes.keys():
         all_city_keys.add(k)
@@ -2412,7 +2419,7 @@ async def trigger_city_gtfs_compile(
     req: CompileCityRequest,
     session: AsyncSession = Depends(get_db),
 ):
-    city_clean = re.sub(r"[^a-z0-9_-]", "", req.city.strip().lower())
+    city_clean = city_slug(req.city)
     from app.db.models import TransitCacheStatus
 
     import os
@@ -2481,7 +2488,7 @@ async def trigger_city_gtfs_compile(
     try:
         from app.tasks import _publish_transit_event, build_city_gtfs_task
 
-        task = build_city_gtfs_task.delay(city_clean)
+        task = build_city_gtfs_task.delay(req.city.strip())
         try:
             r.set(f"paladio:transit_task_id:{city_clean}", task.id, ex=86400)
         except Exception:
@@ -2511,7 +2518,8 @@ async def delete_city_gtfs(
     city: str,
     session: AsyncSession = Depends(get_db),
 ):
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city.strip().lower())
+    city_clean = city_slug(city)
+    city_raw_lower = city.strip().lower()
     if not city_clean:
         raise HTTPException(status_code=400, detail="Invalid city name provided")
 
@@ -2562,7 +2570,9 @@ async def delete_city_gtfs(
                     argsrepr = headers.get("argsrepr", "")
 
                     is_match = False
-                    if city_clean in argsrepr:
+                    if city_clean in argsrepr or (
+                        city_raw_lower and city_raw_lower in argsrepr.lower()
+                    ):
                         is_match = True
                     else:
                         body_raw = payload.get("body", "")
@@ -2570,7 +2580,10 @@ async def delete_city_gtfs(
                             decoded_body = base64.b64decode(body_raw).decode(
                                 "utf-8", errors="ignore"
                             )
-                            if city_clean in decoded_body:
+                            if city_clean in decoded_body or (
+                                city_raw_lower
+                                and city_raw_lower in decoded_body.lower()
+                            ):
                                 is_match = True
                         except Exception:
                             pass
@@ -2605,7 +2618,11 @@ async def delete_city_gtfs(
                     t_name = t.get("name", "")
                     if "transit" in t_name or "city" in t_name:
                         args = t.get("args", [])
-                        if args and str(args[0]).strip().lower() == city_clean:
+                        kwargs = t.get("kwargs", {}) or {}
+                        arg_city = (
+                            str(args[0]) if args else str(kwargs.get("city_name") or "")
+                        )
+                        if arg_city and city_slug(arg_city) == city_clean:
                             celery_app.control.revoke(
                                 t.get("id"), terminate=True, signal="SIGKILL"
                             )
@@ -2740,37 +2757,32 @@ async def delete_city_pois(
     Deletes all ingested POIs / attractions and price records for a city.
     Leaves user trips and hotel accommodations strictly untouched.
     """
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city.strip().lower())
+    city_clean = city_slug(city)
+    city_raw_lower = city.strip().lower()
     if not city_clean:
         raise HTTPException(status_code=400, detail="Invalid city name provided")
 
-    # Match attractions by city lowercase or city_id
-    stmt = select(AttractionModel).where(
-        or_(
-            func.lower(AttractionModel.city) == city_clean,
-            AttractionModel.city_id == city_clean,
-            AttractionModel.city_id.startswith(f"{city_clean}_"),
-        )
+    # Match attractions by city lowercase, slug, or city_id
+    poi_filter = or_(
+        func.lower(AttractionModel.city) == city_clean,
+        func.lower(AttractionModel.city) == city_raw_lower,
+        AttractionModel.city_id == city_clean,
+        AttractionModel.city_id.startswith(f"{city_clean}_"),
+        AttractionModel.city_id.startswith(f"{city_raw_lower}_"),
     )
+    stmt = select(AttractionModel).where(poi_filter)
     res = await session.execute(stmt)
     attractions = res.scalars().all()
     count = len(attractions)
 
     if count > 0:
-        await session.execute(
-            delete(AttractionModel).where(
-                or_(
-                    func.lower(AttractionModel.city) == city_clean,
-                    AttractionModel.city_id == city_clean,
-                    AttractionModel.city_id.startswith(f"{city_clean}_"),
-                )
-            )
-        )
+        await session.execute(delete(AttractionModel).where(poi_filter))
         # Reset ingested_at on CityModel if present
         stmt_city = select(CityModel).where(
             or_(
                 func.lower(CityModel.id) == city_clean,
                 func.lower(CityModel.name) == city_clean,
+                func.lower(CityModel.name) == city_raw_lower,
             )
         )
         res_c = await session.execute(stmt_city)
