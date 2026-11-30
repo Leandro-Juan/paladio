@@ -8,6 +8,7 @@ import {
   useTripTickets,
   TripTicketCreateInput,
   TripTicketUpdateInput,
+  ScanFileFailure,
   TravelDocumentDraft,
 } from '@/hooks/useTripTickets';
 import { FlightBoardingPassCard } from './cards/FlightBoardingPassCard';
@@ -53,6 +54,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
   const [scanDrafts, setScanDrafts] = useState<TravelDocumentDraft[]>([]);
   const [scanUploadId, setScanUploadId] = useState<string | undefined>();
   const [scanExcerpt, setScanExcerpt] = useState<string | undefined>();
+  const [scanFailures, setScanFailures] = useState<ScanFileFailure[]>([]);
   const [isScanReviewOpen, setIsScanReviewOpen] = useState(false);
 
   // Form modal state
@@ -65,9 +67,13 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
 
   // Handlers for scanning
   const handleFilesSelected = async (files: File[]) => {
+    if (isScanning) return;
     setIsScanning(true);
     try {
       const res = await scanFiles(files);
+      if (res) {
+        setScanFailures(res.failures ?? []);
+      }
       if (res && res.drafts.length > 0) {
         setScanDrafts(res.drafts);
         setScanUploadId(res.upload_id || undefined);
@@ -80,9 +86,13 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
   };
 
   const handleRawTextPasted = async (text: string) => {
+    if (isScanning) return;
     setIsScanning(true);
     try {
       const res = await scanFiles(text);
+      if (res) {
+        setScanFailures(res.failures ?? []);
+      }
       if (res && res.drafts.length > 0) {
         setScanDrafts(res.drafts);
         setScanUploadId(res.upload_id || undefined);
@@ -127,6 +137,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
 
   const handleConfirmScanDrafts = async (drafts: TravelDocumentDraft[], uploadId?: string) => {
     for (const d of drafts) {
+      const draftUploadId = d.upload_id ?? uploadId;
       const createPayload: TripTicketCreateInput = {
         ticket_type: d.ticket_type,
         title: d.title,
@@ -143,9 +154,10 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
         barcode_value: d.barcode_value || undefined,
         barcode_format: (d.barcode_format as 'qr' | 'aztec' | 'pdf417' | 'code128' | 'datamatrix') || undefined,
         access_code: d.access_code || undefined,
+        upload_id: draftUploadId,
         metadata: {
           ...d.metadata,
-          source_upload_id: uploadId,
+          source_upload_id: draftUploadId,
         },
       };
       await createTicket(createPayload);
@@ -623,6 +635,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
         drafts={scanDrafts}
         uploadId={scanUploadId}
         rawTextExcerpt={scanExcerpt}
+        failures={scanFailures}
         onConfirmDrafts={handleConfirmScanDrafts}
       />
     </div>
