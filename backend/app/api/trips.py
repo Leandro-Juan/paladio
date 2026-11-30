@@ -191,6 +191,10 @@ class TripExpenseCreate(BaseModel):
     expense_date: str | None = None
 
 
+class TripExpenseLog(TripExpenseCreate):
+    wallet_ticket_id: str | None = None
+
+
 class TripExpenseResponse(BaseModel):
     id: str
     trip_id: str
@@ -3452,7 +3456,7 @@ async def list_trip_expenses(
 )
 async def create_trip_expense(
     trip_id: str,
-    expense_in: TripExpenseCreate,
+    expense_in: TripExpenseLog,
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
@@ -3471,6 +3475,7 @@ async def create_trip_expense(
         split_type=expense_in.split_type or "equal",
         splits=splits_data,
         expense_date=expense_in.expense_date,
+        wallet_ticket_id=expense_in.wallet_ticket_id,
     )
 
     # Resolve payer name
@@ -4026,6 +4031,7 @@ async def import_trip(
             await session.flush()
 
         # Seed expenses
+        expense_id_map: dict[str, str] = {}
         for exp in expenses.get("expenses", []):
             mapped_payer_id = participant_id_map.get(
                 exp.get("payer_id"), exp.get("payer_id")
@@ -4052,9 +4058,13 @@ async def import_trip(
                 expense_date=exp.get("expense_date"),
             )
             session.add(db_expense)
+            if isinstance(exp.get("id"), str):
+                expense_id_map[exp["id"]] = db_expense.id
+        await session.flush()
 
         # Seed tickets
         for t in wallet.get("tickets", []):
+            linked_expense = t.get("expense_id")
             db_ticket = TripTicketModel(
                 id=str(uuid.uuid4()),
                 trip_id=new_trip_id,
@@ -4067,6 +4077,9 @@ async def import_trip(
                 location_or_venue=t.get("location_or_venue"),
                 price=t.get("price"),
                 currency=t.get("currency", "EUR"),
+                expense_id=expense_id_map.get(linked_expense)
+                if isinstance(linked_expense, str)
+                else None,
                 status=t.get("status", "planned"),
                 access_code=t.get("access_code"),
                 barcode_value=t.get("barcode_value"),

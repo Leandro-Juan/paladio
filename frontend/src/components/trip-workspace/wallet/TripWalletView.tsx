@@ -634,6 +634,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
 
       {/* Modals */}
       <TicketFormModal
+        tripId={tripId}
         isOpen={isFormModalOpen}
         onClose={() => setIsFormModalOpen(false)}
         onSubmit={handleSaveForm}
