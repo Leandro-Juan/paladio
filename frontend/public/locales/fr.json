@@ -4337,6 +4337,7 @@
     "end_time_label": "Heure de Fin",
     "err_import_drafts": "Échec de l'importation des brouillons dans le portefeuille",
     "err_save_ticket": "Échec de l'enregistrement du billet",
+    "err_invalid_ticket_datetime": "Vérifiez les dates du billet et les fuseaux horaires. Choisissez une heure qui existe dans le fuseau horaire correspondant.",
     "err_select_draft": "Veuillez sélectionner au moins un brouillon de billet à ajouter.",
     "err_title_required": "Le titre du billet est obligatoire.",
     "expiry_end": "EXPIRATION / FIN",

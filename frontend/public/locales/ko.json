@@ -4337,6 +4337,7 @@
     "end_time_label": "종료 시간",
     "err_import_drafts": "임시 티켓을 지갑으로 가져오지 못했습니다",
     "err_save_ticket": "티켓을 저장하지 못했습니다",
+    "err_invalid_ticket_datetime": "티켓 날짜와 시간대를 확인하세요. 해당 시간대에 존재하는 시각을 선택하세요.",
     "err_select_draft": "추가할 임시 티켓을 최소 1개 이상 선택해 주세요.",
     "err_title_required": "티켓 제목은 필수 항목입니다.",
     "expiry_end": "만료 / 종료",

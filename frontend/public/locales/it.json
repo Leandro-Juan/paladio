@@ -4337,6 +4337,7 @@
     "end_time_label": "Ora di Fine",
     "err_import_drafts": "Impossibile importare le bozze nel portafoglio",
     "err_save_ticket": "Impossibile salvare il biglietto",
+    "err_invalid_ticket_datetime": "Controlla le date e i fusi orari del biglietto. Scegli un orario che esista nel relativo fuso orario.",
     "err_select_draft": "Seleziona almeno una bozza di biglietto da aggiungere.",
     "err_title_required": "Il titolo del biglietto è obbligatorio.",
     "expiry_end": "SCADENZA / FINE",

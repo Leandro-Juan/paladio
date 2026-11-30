@@ -4337,6 +4337,7 @@
     "end_time_label": "Hora de Fin",
     "err_import_drafts": "Error al importar borradores a la billetera",
     "err_save_ticket": "Error al guardar el billete",
+    "err_invalid_ticket_datetime": "Comprueba las fechas y las zonas horarias del billete. Elige una hora que exista en su zona horaria.",
     "err_select_draft": "Por favor, selecciona al menos un borrador de billete para añadir.",
     "err_title_required": "El título del billete es obligatorio.",
     "expiry_end": "CADUCIDAD / FIN",
