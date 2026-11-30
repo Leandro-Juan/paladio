@@ -17,7 +17,7 @@ interface ScanReviewModalProps {
   uploadId?: string;
   rawTextExcerpt?: string;
   failures?: ScanFileFailure[];
-  onConfirmDrafts: (drafts: TravelDocumentDraft[], uploadId?: string) => Promise<void>;
+  onConfirmDraft: (draft: TravelDocumentDraft, uploadId?: string) => Promise<void>;
 }
 
 export function ScanReviewModal({
@@ -27,7 +27,7 @@ export function ScanReviewModal({
   uploadId,
   rawTextExcerpt,
   failures = [],
-  onConfirmDrafts,
+  onConfirmDraft,
 }: ScanReviewModalProps) {
   const isMounted = useIsMounted();
   const [cachedDrafts, setCachedDrafts] = useState<TravelDocumentDraft[]>(drafts);
@@ -57,7 +57,7 @@ export function ScanReviewModal({
       uploadId={uploadId}
       rawTextExcerpt={rawTextExcerpt}
       failures={failures}
-      onConfirmDrafts={onConfirmDrafts}
+      onConfirmDraft={onConfirmDraft}
       dataState={dataState}
     />,
     document.body
@@ -70,7 +70,7 @@ function ScanReviewDialog({
   uploadId,
   rawTextExcerpt,
   failures,
-  onConfirmDrafts,
+  onConfirmDraft,
   dataState,
 }: {
   onClose: () => void;
@@ -78,7 +78,7 @@ function ScanReviewDialog({
   uploadId?: string;
   rawTextExcerpt?: string;
   failures: ScanFileFailure[];
-  onConfirmDrafts: (drafts: TravelDocumentDraft[], uploadId?: string) => Promise<void>;
+  onConfirmDraft: (draft: TravelDocumentDraft, uploadId?: string) => Promise<void>;
   dataState: 'open' | 'closing';
 }) {
   const { t } = useTranslation();
@@ -118,7 +118,7 @@ function ScanReviewDialog({
   };
 
   const handleConfirm = async () => {
-    const toConfirm = editedDrafts.filter((_, idx) => selectedIndices.has(idx));
+    const toConfirm = [...selectedIndices].sort((a, b) => a - b);
     if (toConfirm.length === 0) {
       setErrorMsg(t('wallet.err_select_draft'));
       return;
@@ -126,10 +126,19 @@ function ScanReviewDialog({
 
     setIsSubmitting(true);
     setErrorMsg(null);
+    const saved = new Set<number>();
     try {
-      await onConfirmDrafts(toConfirm, uploadId);
+      for (const index of toConfirm) {
+        await onConfirmDraft(editedDrafts[index], uploadId);
+        saved.add(index);
+      }
       onClose();
     } catch (err: unknown) {
+      const remainingIndices = editedDrafts.map((_, index) => index).filter((index) => !saved.has(index));
+      setEditedDrafts(remainingIndices.map((index) => editedDrafts[index]));
+      setSelectedIndices(new Set(remainingIndices.flatMap((index, nextIndex) =>
+        selectedIndices.has(index) ? [nextIndex] : []
+      )));
       setErrorMsg(err instanceof Error ? err.message : t('wallet.err_import_drafts'));
     } finally {
       setIsSubmitting(false);
@@ -179,7 +188,7 @@ function ScanReviewDialog({
         padding: '1rem',
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!isSubmitting && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -222,6 +231,7 @@ function ScanReviewDialog({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             aria-label={t('wallet.discard_scan_aria')}
             style={{
               background: 'var(--color-surface-card)',
@@ -252,6 +262,7 @@ function ScanReviewDialog({
         >
           {errorMsg && (
             <div
+              role="alert"
               style={{
                 background: '#FEF2F2',
                 border: '1px solid #FECACA',
@@ -301,6 +312,7 @@ function ScanReviewDialog({
             return (
               <div
                 key={idx}
+                inert={isSubmitting}
                 style={{
                   background: isSelected ? '#FFFFFF' : 'var(--color-surface-card, #F8FAFC)',
                   border: `1px solid ${isSelected ? typeConf.accentBorder : 'var(--color-border, #E2E8F0)'}`,
