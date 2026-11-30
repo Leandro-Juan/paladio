@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Literal
+import re
+from typing import Annotated, Any, Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.travel_document import TravelDocumentDraft
-from pydantic import BaseModel, Field, field_validator, model_validator
 
 TicketType = Literal["flight", "hotel", "attraction", "transit", "other"]
 TicketStatus = Literal["planned", "confirmed", "used", "cancelled"]
@@ -145,7 +146,19 @@ class TripTicketBase(BaseModel):
 
 
 class TripTicketCreate(TripTicketBase):
-    upload_id: str | None = None
+    upload_id: str | None = Field(None, min_length=1, max_length=64)
+    upload_ids: list[Annotated[str, Field(min_length=1, max_length=64)]] | None = Field(
+        None, min_length=1, max_length=10
+    )
+
+    @model_validator(mode="after")
+    def validate_upload_ids(self) -> "TripTicketCreate":
+        upload_ids = ([self.upload_id] if self.upload_id else []) + (
+            self.upload_ids or []
+        )
+        if len(upload_ids) > 10 or len(set(upload_ids)) != len(upload_ids):
+            raise ValueError("Scan upload IDs must be distinct and no more than 10.")
+        return self
 
 
 class TripTicketUpdate(BaseModel):
@@ -191,6 +204,47 @@ class TripTicketUpdate(BaseModel):
             and _comparable(self.end_time) < _comparable(self.start_time)
         ):
             raise ValueError("end_time must be greater than or equal to start_time")
+        return self
+
+
+class TripTicketScanUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: str = Field(min_length=1, max_length=64)
+    expected_updated_at: str = Field(min_length=1, max_length=64)
+    seat_or_room: str | None = Field(None, min_length=1, max_length=64)
+    access_code: str | None = Field(None, min_length=1)
+    barcode_value: str | None = Field(None, min_length=1)
+    barcode_format: BarcodeFormat | None = None
+    price: Decimal | None = Field(None, ge=0, max_digits=12, decimal_places=2)
+    currency: str | None = Field(None, max_length=3)
+    metadata: dict[
+        Literal["gate", "terminal", "boarding_time", "coach", "platform"],
+        str,
+    ] = Field(default_factory=dict)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def normalize_scan_currency(cls, value: Any) -> Any:
+        if value is not None:
+            if not isinstance(value, str):
+                raise ValueError("Currency must be a 3-letter ISO code.")
+            value = value.strip().upper()
+            if not re.fullmatch(r"[A-Z]{3}", value):
+                raise ValueError("Currency must be a 3-letter ISO code.")
+        return value
+
+    @field_validator("seat_or_room", "access_code", "barcode_value")
+    @classmethod
+    def reject_blank_details(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Scanned details must not be blank")
+        return value
+
+    @model_validator(mode="after")
+    def validate_scan_price_pair(self) -> "TripTicketScanUpdate":
+        if (self.price is None) != (self.currency is None):
+            raise ValueError("Scanned prices require an amount and currency.")
         return self
 
 
@@ -250,3 +304,4 @@ class ScanResponse(BaseModel):
     drafts: list[TravelDocumentDraft]
     upload_id: str | None = None
     raw_text_excerpt: str | None = None
+    ticket_suggestions: list[dict[str, Any]] = Field(default_factory=list)
