@@ -17,7 +17,7 @@ interface ScanReviewModalProps {
   uploadId?: string;
   rawTextExcerpt?: string;
   failures?: ScanFileFailure[];
-  onConfirmDrafts: (drafts: TravelDocumentDraft[], uploadId?: string) => Promise<void>;
+  onConfirmDraft: (draft: TravelDocumentDraft, uploadId?: string) => Promise<void>;
 }
 
 export function ScanReviewModal({
@@ -27,7 +27,7 @@ export function ScanReviewModal({
   uploadId,
   rawTextExcerpt,
   failures = [],
-  onConfirmDrafts,
+  onConfirmDraft,
 }: ScanReviewModalProps) {
   const isMounted = useIsMounted();
   const [cachedDrafts, setCachedDrafts] = useState<TravelDocumentDraft[]>(drafts);
@@ -57,7 +57,7 @@ export function ScanReviewModal({
       uploadId={uploadId}
       rawTextExcerpt={rawTextExcerpt}
       failures={failures}
-      onConfirmDrafts={onConfirmDrafts}
+      onConfirmDraft={onConfirmDraft}
       dataState={dataState}
     />,
     document.body
@@ -70,7 +70,7 @@ function ScanReviewDialog({
   uploadId,
   rawTextExcerpt,
   failures,
-  onConfirmDrafts,
+  onConfirmDraft,
   dataState,
 }: {
   onClose: () => void;
@@ -78,7 +78,7 @@ function ScanReviewDialog({
   uploadId?: string;
   rawTextExcerpt?: string;
   failures: ScanFileFailure[];
-  onConfirmDrafts: (drafts: TravelDocumentDraft[], uploadId?: string) => Promise<void>;
+  onConfirmDraft: (draft: TravelDocumentDraft, uploadId?: string) => Promise<void>;
   dataState: 'open' | 'closing';
 }) {
   const { t } = useTranslation();
@@ -86,6 +86,7 @@ function ScanReviewDialog({
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
     new Set(drafts.map((_, idx) => idx))
   );
+  const [savedIndices, setSavedIndices] = useState(new Set<number>());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -118,8 +119,7 @@ function ScanReviewDialog({
   };
 
   const handleConfirm = async () => {
-    const toConfirm = editedDrafts.filter((_, idx) => selectedIndices.has(idx));
-    if (toConfirm.length === 0) {
+    if (selectedIndices.size === 0) {
       setErrorMsg(t('wallet.err_select_draft'));
       return;
     }
@@ -127,7 +127,15 @@ function ScanReviewDialog({
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      await onConfirmDrafts(toConfirm, uploadId);
+      for (const index of selectedIndices) {
+        await onConfirmDraft(editedDrafts[index], uploadId);
+        setSavedIndices((saved) => new Set(saved).add(index));
+        setSelectedIndices((selected) => {
+          const remaining = new Set(selected);
+          remaining.delete(index);
+          return remaining;
+        });
+      }
       onClose();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : t('wallet.err_import_drafts'));
@@ -179,7 +187,7 @@ function ScanReviewDialog({
         padding: '1rem',
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!isSubmitting && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -222,6 +230,7 @@ function ScanReviewDialog({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             aria-label={t('wallet.discard_scan_aria')}
             style={{
               background: 'var(--color-surface-card)',
@@ -293,6 +302,7 @@ function ScanReviewDialog({
           )}
 
           {editedDrafts.map((draft, idx) => {
+            if (savedIndices.has(idx)) return null;
             const isSelected = selectedIndices.has(idx);
             const typeConf = TICKET_TYPE_CONFIG[draft.ticket_type] || TICKET_TYPE_CONFIG.other;
             const confidenceMap = draft.field_confidence || {};
@@ -319,6 +329,7 @@ function ScanReviewDialog({
                     <input
                       type="checkbox"
                       checked={isSelected}
+                      disabled={isSubmitting}
                       onChange={() => toggleSelect(idx)}
                       style={{ cursor: 'pointer', accentColor: 'var(--color-accent-primary, #1E3A8A)' }}
                     />
@@ -412,6 +423,55 @@ function ScanReviewDialog({
                       style={inputStyle}
                     />
                   </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <label style={labelStyle}>
+                    {t('wallet.field_start_departure_checkin')}
+                    <input
+                      value={draft.start_time || ''}
+                      onChange={(e) => handleFieldChange(idx, 'start_time', e.target.value)}
+                      placeholder="YYYY-MM-DDTHH:mm"
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    {t('wallet.field_end_arrival_checkout')}
+                    <input
+                      value={draft.end_time || ''}
+                      onChange={(e) => handleFieldChange(idx, 'end_time', e.target.value)}
+                      placeholder="YYYY-MM-DDTHH:mm"
+                      style={inputStyle}
+                    />
+                  </label>
+                </div>
+
+                {/* Price & Currency */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <label style={labelStyle}>
+                    {t('wallet.field_price_paid')}
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={draft.price ?? ''}
+                      onChange={(e) =>
+                        handleFieldChange(idx, 'price', e.target.value === '' ? null : Number(e.target.value))
+                      }
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    {t('wallet.field_currency')}
+                    <input
+                      type="text"
+                      maxLength={3}
+                      value={draft.currency || ''}
+                      onChange={(e) => handleFieldChange(idx, 'currency', e.target.value.toUpperCase() || null)}
+                      placeholder="EUR"
+                      style={inputStyle}
+                    />
+                  </label>
                 </div>
 
                 {/* Seat/Room & Code */}
@@ -513,7 +573,7 @@ function ScanReviewDialog({
           }}
         >
           <span style={{ fontSize: '11px', color: 'var(--color-text-muted, #64748B)' }}>
-            {t('wallet.drafts_selected_count', { selected: selectedIndices.size, total: editedDrafts.length })}
+            {t('wallet.drafts_selected_count', { selected: selectedIndices.size, total: editedDrafts.length - savedIndices.size })}
           </span>
 
           <div style={{ display: 'flex', gap: '8px' }}>
