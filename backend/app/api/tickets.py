@@ -18,6 +18,7 @@ from app.schemas.ticket import (
     TripTicketsListResponse,
     TripTicketUpdate,
 )
+from app.services.settings_service import SettingsService
 from app.services.travel_document_scanner import scan_travel_document
 from app.services.wallet_storage import save_temp_upload
 from app.wallet.seeding import extract_itinerary_seeds, sync_trip_tickets
@@ -222,7 +223,13 @@ async def scan_ticket(
             trip_year = int(trip.start_date[:4])
 
     try:
-        drafts, excerpt = await scan_travel_document(content, filename, trip_year)
+        settings = await SettingsService.get_domain_settings(session, "swarm")
+        drafts, excerpt = await scan_travel_document(
+            content,
+            filename,
+            trip_year,
+            llm_session=session if settings["wallet_import_mode"] == "llm" else None,
+        )
     except ValueError as e:
         err_msg = str(e)
         if "maximum size limit" in err_msg:
