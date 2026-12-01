@@ -4370,6 +4370,7 @@
     "end_time_label": "结束时间",
     "err_import_drafts": "导入凭证草稿到票夹失败",
     "err_save_ticket": "保存票券失败",
+    "err_invalid_ticket_datetime": "请检查票券日期和时区。请选择该时区中实际存在的时间。",
     "err_select_draft": "请至少选择一份要添加的票券草稿。",
     "err_title_required": "票券标题为必填项。",
     "expiry_end": "到期 / 结束",

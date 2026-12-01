@@ -4370,6 +4370,7 @@
     "end_time_label": "Horário Final",
     "err_import_drafts": "Falha ao importar rascunhos para a carteira",
     "err_save_ticket": "Falha ao salvar bilhete",
+    "err_invalid_ticket_datetime": "Verifique as datas e os fusos horários do bilhete. Escolha uma hora que exista no respetivo fuso horário.",
     "err_select_draft": "Selecione pelo menos um rascunho de bilhete para adicionar.",
     "err_title_required": "O título do bilhete é obrigatório.",
     "expiry_end": "VALIDADE / FIM",
