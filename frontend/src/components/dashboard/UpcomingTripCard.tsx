@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { Trip } from '@/hooks/useTrips';
@@ -342,7 +343,7 @@ export function UpcomingTripCard({ trip, photoUrl: externalPhotoUrl, onAbort }: 
       {/* Landscape Image Banner with Countdown */}
       <div className={styles.imageContainer}>
         {photoUrl ? (
-          <img src={photoUrl} alt={title} className={styles.bannerImage} />
+          <Image src={photoUrl} alt={title} width={640} height={360} unoptimized className={styles.bannerImage} />
         ) : (
           <div className={styles.bannerPlaceholder}>
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

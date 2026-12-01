@@ -47,7 +47,6 @@ function MonitoringPageInner() {
     toggleRouteActive,
     deleteRoute,
     discardDeal,
-    triggerScan,
     triggerBackfill,
     fetchOverview,
     fetchRouteDetail,

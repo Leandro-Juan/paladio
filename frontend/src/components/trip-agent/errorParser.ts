@@ -1,5 +1,5 @@
 import { translate } from '@/stores/localeStore';
-import { AgentErrorCategory, AgentErrorInfo } from './types/agent';
+import { AgentErrorInfo } from './types/agent';
 
 /**
  * Extracts a numeric HTTP status code from raw error strings or payloads.

@@ -924,7 +924,6 @@ export function TripTransitTab({
           onCancelMapPick={onCancelMapPick}
           onRouteCalculated={onRouteCalculated}
           onInspectPoi={onInspectPoi}
-          onSelectTransitLine={handleLineClick}
         />
       ) : transitStatus === 'CHECKING' ? (
         <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
