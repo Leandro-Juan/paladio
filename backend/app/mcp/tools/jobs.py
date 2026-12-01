@@ -2,8 +2,8 @@
 
 from mcp.server.fastmcp import Context
 
-from app.mcp.context import get_user_context
 from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
 from app.mcp.schemas import ToolResult
 
 
@@ -18,6 +18,7 @@ async def get_job_status(
     result = None
     try:
         from celery.result import AsyncResult
+
         from app.tasks.celery_app import celery_app
 
         async_res = AsyncResult(job_id, app=celery_app)
@@ -52,6 +53,7 @@ async def cancel_job(
 
     try:
         from celery.result import AsyncResult
+
         from app.tasks.celery_app import celery_app
 
         async_res = AsyncResult(job_id, app=celery_app)

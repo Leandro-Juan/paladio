@@ -1,6 +1,7 @@
 """Pydantic schemas defining the .trip file package format and manifest."""
 
 from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 

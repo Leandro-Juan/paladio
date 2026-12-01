@@ -1,7 +1,6 @@
 """Unit tests for City domain entity and SqlCityRepository adapter."""
 
 import pytest
-
 from app.adapters.repositories.sql_city_repository import SqlCityRepository
 from app.domain.entities.city import City
 

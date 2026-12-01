@@ -5,11 +5,12 @@ import subprocess
 import sys
 
 from app.domain.city_key import (
+    LEGACY_ALIASES,
+    city_slug,
+    clean_ascii_slug,
     generate_city_key,
     normalize_to_canonical_city_key,
-    LEGACY_ALIASES,
 )
-
 
 COHORT_CITIES = [
     # Rich GTFS, large
@@ -167,3 +168,39 @@ def test_city_key_salt_independence():
     assert (
         len(set(outputs)) == 1
     ), f"city_key was not deterministic across hash seeds: {outputs}"
+
+
+def test_city_slug_transliteration_and_safety():
+    """Verify city_slug and clean_ascii_slug transliterate non-ASCII letters rather than stripping them."""
+    cases = [
+        ("Wrocław", "wroclaw"),
+        ("Łódź", "lodz"),
+        ("Kraków", "krakow"),
+        ("Gdańsk", "gdansk"),
+        ("München", "munchen"),
+        ("Zürich", "zurich"),
+        ("København", "kobenhavn"),
+        ("İstanbul", "istanbul"),
+        ("Diyarbakır", "diyarbakir"),
+        ("Großstadt", "grossstadt"),
+        ("Ærø", "aero"),
+        ("Cœur", "coeur"),
+        ("Þórshöfn", "thorshofn"),
+        ("Đakovo", "dakovo"),
+        ("Malmö", "malmo"),
+        ("Plzeň", "plzen"),
+        ("city_active", "city_active"),
+        ("../../etc/passwd", "etcpasswd"),
+    ]
+    for raw, expected in cases:
+        assert city_slug(raw) == expected, f"city_slug({raw!r}) mismatch"
+
+    assert clean_ascii_slug("Wrocław") == "wroclaw"
+    assert clean_ascii_slug("Łódź") == "lodz"
+    assert clean_ascii_slug("København") == "kobenhavn"
+    assert clean_ascii_slug("New York") == "new-york"
+    assert city_slug("../..") == ""
+    assert city_slug("   ") == ""
+    # Non-Latin city scripts resolve to non-empty ASCII slugs
+    assert city_slug("東京") == "tokyo"
+    assert city_slug("Москва") == "moscow"

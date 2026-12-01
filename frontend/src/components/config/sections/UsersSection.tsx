@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import Image from 'next/image';
 import { User, UserRole } from '@/types/auth';
 import { SHIPPED_LOCALES } from '@/utils/locales';
 import { SUPPORTED_CURRENCY_LIST } from '@/utils/currencyResolver';
@@ -219,9 +220,12 @@ export function UsersSection({
                             }}
                           >
                             {getSafeAvatarUrl(avatar) ? (
-                              <img
+                              <Image
                                 src={getSafeAvatarUrl(avatar)!}
                                 alt={u.username}
+                                width={32}
+                                height={32}
+                                unoptimized
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                               />
                             ) : (
@@ -368,9 +372,12 @@ export function UsersSection({
                   {(() => {
                     const safeCurrentAvatar = getSafeAvatarUrl(currentUser?.preferences?.avatar_url || currentUser?.preferences?.pfp);
                     return safeCurrentAvatar ? (
-                      <img
+                      <Image
                         src={safeCurrentAvatar}
-                        alt={currentUser?.username}
+                        alt={currentUser?.username || t('config.avatar_alt')}
+                        width={56}
+                        height={56}
+                        unoptimized
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     ) : (
@@ -692,9 +699,12 @@ export function UsersSection({
                     }}
                   >
                     {safePreviewAvatarUrl ? (
-                      <img
+                      <Image
                         src={encodeURI(safePreviewAvatarUrl)}
                         alt={editUsername || t('config.avatar_alt')}
+                        width={64}
+                        height={64}
+                        unoptimized
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     ) : (

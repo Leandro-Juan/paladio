@@ -12,10 +12,9 @@ Gates:
 import json
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import httpx
 import pytest
-from httpx import ASGITransport, AsyncClient
-
 from app.db.models import (
     MarketPriceTickModel,
     MarketSweepRunModel,
@@ -30,6 +29,7 @@ from app.engine.market.providers.base import (
     ProviderBlockedError,
 )
 from app.main import app
+from httpx import ASGITransport, AsyncClient
 
 
 @pytest.mark.asyncio
@@ -184,12 +184,14 @@ async def test_chaos_429_storm_and_rate_limit():
     mock_client.__aenter__.return_value = mock_client
     mock_client.get = AsyncMock(return_value=mock_resp)
 
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        with pytest.raises(ProviderBlockedError):
-            await provider._call_api_with_resilience(
-                url="https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
-                params={"origin": "MAD", "destination": "BCN"},
-            )
+    with (
+        patch("httpx.AsyncClient", return_value=mock_client),
+        pytest.raises(ProviderBlockedError),
+    ):
+        await provider._call_api_with_resilience(
+            url="https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
+            params={"origin": "MAD", "destination": "BCN"},
+        )
 
 
 @pytest.mark.asyncio
@@ -228,12 +230,14 @@ async def test_chaos_malformed_json_and_html_error_page():
     mock_client.__aenter__.return_value = mock_client
     mock_client.get = AsyncMock(return_value=mock_resp)
 
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        with pytest.raises(ParseDriftError):
-            await provider._call_api_with_resilience(
-                url="https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
-                params={"origin": "MAD", "destination": "BCN"},
-            )
+    with (
+        patch("httpx.AsyncClient", return_value=mock_client),
+        pytest.raises(ParseDriftError),
+    ):
+        await provider._call_api_with_resilience(
+            url="https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
+            params={"origin": "MAD", "destination": "BCN"},
+        )
 
 
 @pytest.mark.asyncio
@@ -247,12 +251,14 @@ async def test_chaos_slow_response_timeout():
         side_effect=httpx.ReadTimeout("Read timed out after 0.1s")
     )
 
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        with pytest.raises(httpx.TimeoutException):
-            await provider._call_api_with_resilience(
-                url="https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
-                params={"origin": "MAD", "destination": "BCN"},
-            )
+    with (
+        patch("httpx.AsyncClient", return_value=mock_client),
+        pytest.raises(httpx.TimeoutException),
+    ):
+        await provider._call_api_with_resilience(
+            url="https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
+            params={"origin": "MAD", "destination": "BCN"},
+        )
 
 
 @pytest.mark.asyncio

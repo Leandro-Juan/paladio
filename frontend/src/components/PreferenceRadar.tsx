@@ -1,6 +1,6 @@
 "use client";
 import React from 'react';
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip } from 'recharts';
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip, type TooltipContentProps } from 'recharts';
 import { chartTheme } from '@/utils/chartTheme';
 import { useTranslation } from '@/hooks/useTranslation';
 
@@ -35,7 +35,7 @@ export default function PreferenceRadar({
   const renderTooltip = ({
     active,
     payload,
-  }: any) => {
+  }: TooltipContentProps) => {
     if (active && payload && payload.length) {
       const val = payload[0].value;
       return (

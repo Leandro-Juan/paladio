@@ -4,7 +4,11 @@ import asyncio
 import json
 import logging
 import time
-from typing import Any, Optional
+from contextlib import suppress
+from typing import Any
+
+from redis.exceptions import RedisError
+
 from app.core.redis import get_redis
 
 logger = logging.getLogger(__name__)
@@ -33,12 +37,10 @@ async def get_session_history(trip_id: str, user_id: str) -> list[dict[str, Any]
         raw_items = await r.lrange(key, 0, -1)
         messages = []
         for item in raw_items:
-            try:
+            with suppress(ValueError, TypeError):
                 messages.append(json.loads(item))
-            except Exception:
-                pass
         return messages
-    except Exception as e:
+    except (RedisError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Error fetching session history from Redis: {e}")
         return []
 
@@ -48,7 +50,7 @@ async def append_session_message(
     user_id: str,
     role: str,
     content: str,
-    metadata: Optional[dict[str, Any]] = None,
+    metadata: dict[str, Any] | None = None,
     max_history: int = 14,
 ) -> None:
     """Appends a message to the Redis session thread and trims older messages."""
@@ -64,7 +66,7 @@ async def append_session_message(
         await r.rpush(key, json.dumps(entry))
         await r.ltrim(key, -max_history, -1)
         await r.expire(key, DEFAULT_SESSION_TTL)
-    except Exception as e:
+    except (RedisError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Error appending session message to Redis: {e}")
 
 
@@ -74,7 +76,7 @@ async def clear_session_history(trip_id: str, user_id: str) -> None:
         r = await get_redis()
         key = get_session_key(trip_id, user_id)
         await r.delete(key)
-    except Exception as e:
+    except (RedisError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Error clearing session history in Redis: {e}")
 
 
@@ -89,7 +91,7 @@ async def acquire_turn_lock(trip_id: str, user_id: str) -> bool:
         # SET NX EX
         acquired = await r.set(lock_key, user_id, nx=True, ex=LOCK_TTL)
         return bool(acquired)
-    except Exception as e:
+    except (RedisError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Error acquiring turn lock in Redis: {e}")
         return True  # Fallback to allow progress if Redis fails
 
@@ -100,7 +102,7 @@ async def release_turn_lock(trip_id: str) -> None:
         r = await get_redis()
         lock_key = get_lock_key(trip_id)
         await r.delete(lock_key)
-    except Exception as e:
+    except (RedisError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Error releasing turn lock in Redis: {e}")
 
 

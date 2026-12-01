@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -98,9 +99,13 @@ export default function LoginPage() {
         }}
       >
         <div style={{ padding: '3.5rem 3rem 0' }}>
-          <img
+          <Image
             src="/logo-horizontal-white.png"
             alt="Paladio"
+            width={180}
+            height={60}
+            priority
+            unoptimized
             style={{ height: '60px', width: 'auto', objectFit: 'contain' }}
           />
         </div>

@@ -3,19 +3,20 @@ import logging
 import re
 import time
 import unicodedata
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 from rapidfuzz import fuzz
 
+from app.domain.interfaces.embedding_provider import IEmbeddingProvider
 from app.engine.retrieval.query_rewriter import QueryRewriter
 from app.engine.scoring.features import TAG_KEYS, TAG_REGEX_MAP
 from app.engine.scoring.semantic_learning import (
     CATEGORY_ANCHORS,
     SemanticLearningEngine,
 )
-from app.infrastructure.providers.onnx_embedding_provider import OnnxEmbeddingProvider
 from app.schemas.rag_schema import RAGPromptAnalysis
+from app.services.embedding_service import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
@@ -190,17 +191,20 @@ def _normalize_text(text: str) -> str:
 class PromptIntentExtractor:
     """Deterministic, LLM-free prompt analyzer using ONNX 768D embeddings and DB catalogs."""
 
-    _city_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+    _city_cache: ClassVar[dict[str, tuple[float, list[dict[str, Any]]]]] = {}
     _city_cache_ttl: float = 600.0
     _anchor_embeddings: dict[str, list[float]] | None = None
     _anchor_lock = asyncio.Lock()
-    _embed_provider: OnnxEmbeddingProvider | None = None
+    _embed_provider: IEmbeddingProvider | None = None
 
     @classmethod
-    def _get_embedder(cls) -> OnnxEmbeddingProvider:
-        if cls._embed_provider is None:
-            cls._embed_provider = OnnxEmbeddingProvider()
-        return cls._embed_provider
+    def clear_embedding_cache(cls) -> None:
+        cls._anchor_embeddings = None
+        cls._embed_provider = None
+
+    @classmethod
+    def _get_embedder(cls) -> IEmbeddingProvider:
+        return EmbeddingService.get_provider()
 
     @classmethod
     async def _get_anchor_embeddings(cls) -> dict[str, list[float]]:
@@ -253,6 +257,7 @@ class PromptIntentExtractor:
         rows: list[dict[str, Any]] = []
         try:
             from sqlalchemy import func, select
+
             from app.db.models import AttractionModel
             from app.db.session import async_session
 
@@ -416,10 +421,14 @@ class PromptIntentExtractor:
                 negated_hit = False
                 for s in surfaces:
                     ns = _normalize_text(s)
-                    if ns and ns not in _GENERIC_SINGLE_WORDS and norm_negated:
-                        if re.search(rf"\b{re.escape(ns)}\b", norm_negated):
-                            negated_hit = True
-                            break
+                    if (
+                        ns
+                        and ns not in _GENERIC_SINGLE_WORDS
+                        and norm_negated
+                        and re.search(rf"\b{re.escape(ns)}\b", norm_negated)
+                    ):
+                        negated_hit = True
+                        break
                 if negated_hit:
                     continue
 

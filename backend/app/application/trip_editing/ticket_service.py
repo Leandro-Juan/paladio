@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
-
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
 
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import UserModel
@@ -12,16 +10,25 @@ from app.services.travel_document_scanner import scan_travel_document
 from app.wallet.seeding import sync_trip_tickets
 from app.wallet.service import (
     create_ticket as wallet_create_ticket,
+)
+from app.wallet.service import (
     delete_ticket as wallet_delete_ticket,
+)
+from app.wallet.service import (
     get_ticket as wallet_get_ticket,
+)
+from app.wallet.service import (
     list_tickets as wallet_list_tickets,
+)
+from app.wallet.service import (
     update_ticket as wallet_update_ticket,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
 
-def mask_secret(secret: Optional[str]) -> Optional[str]:
+def mask_secret(secret: str | None) -> str | None:
     """Masks secret barcodes, PNRs, or access codes (e.g. 'ZX••••9')."""
     if not secret:
         return None
@@ -43,7 +50,7 @@ class TicketService:
         trip_id: str,
         user: UserModel | None,
         session: AsyncSession,
-        ticket_type: Optional[str] = None,
+        ticket_type: str | None = None,
         redact_secrets: bool = True,
     ) -> list[dict[str, Any]]:
         await assert_trip_access(user, trip_id, TripAccessLevel.VIEWER, session)

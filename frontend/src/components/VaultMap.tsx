@@ -1371,7 +1371,8 @@ export default function VaultMap({ trips, focusCoords }: VaultMapProps) {
                 data-testid="deployed-trip-see-btn"
                 onClick={(e) => {
                   if (deployedCardData.tripId) {
-                    window.location.href = `/vault/${deployedCardData.tripId}`;
+                    e.preventDefault();
+                    router.push(`/vault/${deployedCardData.tripId}`);
                   }
                 }}
                 className="font-mono"

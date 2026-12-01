@@ -8,10 +8,10 @@ import L from 'leaflet';
 import { classifyPoiCategory, isCategoryMatch, PoiCategoryType } from '@/utils/poiCategory';
 import { computeClusterPolygon, computeCentroid, LatLngPoint } from '@/utils/clusterHull';
 import { TransitLeg, TransitStep } from '@/types/domain';
-import { formatPoiTime, formatTransitDuration } from '@/utils/date';
+import { formatTransitDuration } from '@/utils/date';
 import { VectorBasemap } from '@/components/VectorBasemap';
-import { InfoIcon, CrosshairIcon, CloseIcon, RadarIcon } from '@/components/icons';
-import { createRouteCardDragImage, startCustomDragPreview, cleanupCustomDragPreview, MainTabType } from './TripUnifiedSidebar';
+import { CrosshairIcon, CloseIcon, RadarIcon } from '@/components/icons';
+import { startCustomDragPreview, cleanupCustomDragPreview, MainTabType } from './TripUnifiedSidebar';
 import { usePoiPhotos } from '@/hooks/usePoiPhotos';
 import { ActiveTransitLineData } from '@/utils/transitColors';
 import { apiFetch, getApiBaseUrl, sanitizeImageUrl } from '@/utils/api';
@@ -291,7 +291,7 @@ function DirectionsMapEventsHandler({
       directionsRoute.activeLeg.geometry.forEach(([lat, lon]) => points.push([lat, lon]));
     }
     if (directionsRoute.activeLeg.steps) {
-      directionsRoute.activeLeg.steps.forEach((s: any) => {
+      directionsRoute.activeLeg.steps.forEach((s) => {
         if (s.geometry && Array.isArray(s.geometry)) {
           s.geometry.forEach(([lat, lon]: [number, number]) => {
             if (typeof lat === 'number' && typeof lon === 'number') {
@@ -482,7 +482,7 @@ function InteractiveSpatialCircleLayer({
     return () => {
       marker.unbindTooltip();
     };
-  }, []);
+  }, [spatialCircle.radiusMeters]);
 
   // Safely close popups on unmount only if marker is still attached to a map
   useEffect(() => {
@@ -1522,10 +1522,8 @@ export default function TripMapView({
   focusedPlace,
   onClearFocus,
   categoryFilter,
-  onCategoryFilterChange,
   transitMode = 'simple',
   categoryPois,
-  onSelectCategoryPoi,
   onInspectPoi,
   isSidebarOpen = true,
   sidebarTab = 'route',
@@ -1591,10 +1589,28 @@ export default function TripMapView({
       const targetCity = destinationCity || '';
       if (targetCity) {
         try {
-          const lineDetail = await apiFetch<any>(
+          interface LineStopPayload {
+            station_id?: string;
+            id?: string;
+            name: string;
+            lat: number;
+            lon: number;
+          }
+          interface LineDetailPayload {
+            id?: string;
+            short_name?: string;
+            color?: string;
+            stops?: LineStopPayload[];
+            patterns?: Array<{
+              geometry?: { coordinates?: [number, number][] };
+              coordinates?: [number, number][];
+              stops?: LineStopPayload[];
+            }>;
+          }
+          const lineDetail = await apiFetch<LineDetailPayload>(
             `/transit/${encodeURIComponent(targetCity)}/lines/${encodeURIComponent(cleanLine)}`
           );
-          if (lineDetail && (lineDetail.stops?.length > 0 || lineDetail.patterns?.length > 0)) {
+          if (lineDetail && ((lineDetail.stops?.length ?? 0) > 0 || (lineDetail.patterns?.length ?? 0) > 0)) {
             const primary = lineDetail.patterns?.[0];
             const patternStops = primary?.stops || lineDetail.stops || [];
             const polyline: [number, number][] =
@@ -1602,13 +1618,13 @@ export default function TripMapView({
                 ? primary.geometry.coordinates
                 : primary?.coordinates && primary.coordinates.length > 0
                 ? primary.coordinates
-                : patternStops.map((s: any) => [s.lat, s.lon] as [number, number]);
+                : patternStops.map((s) => [s.lat, s.lon] as [number, number]);
 
             const activeLineData = {
               line: lineDetail.short_name || lineDetail.id || cleanLine,
               color: color || lineDetail.color || '#007AFF',
               polyline,
-              stations: patternStops.map((s: any) => ({
+              stations: patternStops.map((s) => ({
                 id: s.station_id || s.id || `gtfs:${targetCity}:${s.name}`,
                 name: s.name,
                 lat: s.lat,
@@ -1712,8 +1728,7 @@ export default function TripMapView({
     return Math.min(Math.round(winWidth * 0.36), 420);
   }, [isSidebarOpen, sidebarTab]);
 
-  const [internalCatFilter, setInternalCatFilter] = useState<PoiCategoryType | null>(null);
-  const activeCategory = categoryFilter !== undefined ? categoryFilter : internalCatFilter;
+  const activeCategory = categoryFilter ?? null;
   const [mapStations, setMapStations] = useState<StationBboxItem[]>([]);
   const [mapZoom, setMapZoom] = useState<number>(13);
   const handleZoomThresholdChange = useCallback((z: number) => {
@@ -1806,12 +1821,6 @@ export default function TripMapView({
   const effectiveDisplayedHoveredDay = activeDay === 'all' ? displayedHoveredDay : null;
 
   const { getPhoto } = usePoiPhotos();
-
-  const handleCategoryToggle = (cat: PoiCategoryType) => {
-    const next = activeCategory === cat ? null : cat;
-    if (onCategoryFilterChange) onCategoryFilterChange(next);
-    else setInternalCatFilter(next);
-  };
 
   // Current active day data
   const activeDayData = useMemo(() => {
@@ -3330,14 +3339,14 @@ export default function TripMapView({
               activeDirectionsRoute.activeLeg.steps &&
               activeDirectionsRoute.activeLeg.steps
                 .filter(
-                  (s: any) =>
+                  (s) =>
                     ['transit_board', 'transit_transfer', 'transit_alight'].includes(s.type) &&
                     s.station_name &&
                     s.geometry &&
                     s.geometry.length > 0
                 )
-                .map((s: any, sIdx: number) => {
-                  const pos = s.geometry[0];
+                .map((s, sIdx: number) => {
+                  const pos = s.geometry?.[0];
                   if (!pos || typeof pos[0] !== 'number' || typeof pos[1] !== 'number') return null;
                   const role =
                     s.type === 'transit_board'
@@ -3397,13 +3406,13 @@ export default function TripMapView({
             {/* Intermediate Stop Markers along Directions Route */}
             {activeDirectionsRoute.activeLeg &&
               activeDirectionsRoute.activeLeg.steps &&
-              activeDirectionsRoute.activeLeg.steps.map((s: any, stepIdx: number) => {
+              activeDirectionsRoute.activeLeg.steps.map((s, stepIdx: number) => {
                 if (!s.intermediate_stop_details || !Array.isArray(s.intermediate_stop_details)) {
                   return null;
                 }
                 const lineColor = s.route_color || '#0F4C5C';
                 const totalStops = s.intermediate_stop_details.length;
-                return s.intermediate_stop_details.map((stop: any, stopIdx: number) => {
+                return s.intermediate_stop_details.map((stop, stopIdx: number) => {
                   if (typeof stop.lat !== 'number' || typeof stop.lon !== 'number') return null;
                   return (
                     <Marker
@@ -3465,9 +3474,9 @@ export default function TripMapView({
                 {/* 1. If individual steps have geometries, render them segment-by-segment */}
                 {activeDirectionsRoute.activeLeg.steps &&
                 activeDirectionsRoute.activeLeg.steps.some(
-                  (s: any) => s.geometry && s.geometry.length > 1
+                  (s) => s.geometry && s.geometry.length > 1
                 ) ? (
-                  activeDirectionsRoute.activeLeg.steps.map((s: any, idx: number) => {
+                  activeDirectionsRoute.activeLeg.steps.map((s, idx: number) => {
                     if (!s.geometry || s.geometry.length < 2) return null;
                     const isWalk =
                       s.type === 'walk' ||
@@ -3516,7 +3525,7 @@ export default function TripMapView({
                                   click: (e) => {
                                     L.DomEvent.stopPropagation(e);
                                     handleTransitLineClick(
-                                      s.transit_line,
+                                      s.transit_line || '',
                                       transitColor,
                                       s.geometry,
                                       s.station_name
@@ -3562,7 +3571,7 @@ export default function TripMapView({
                         (() => {
                           const fallbackColor =
                             activeDirectionsRoute.activeLeg.steps?.find(
-                              (s: any) => s.route_color
+                              (s) => s.route_color
                             )?.route_color || '#0F4C5C';
                           return (
                             <>

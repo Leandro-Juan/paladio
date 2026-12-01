@@ -1,7 +1,7 @@
 import json
 import logging
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -253,7 +253,7 @@ class TransitousService:
             chosen_itin = itineraries[0]
 
         total_duration_sec = chosen_itin.get("duration", 900)
-        total_duration_mins = max(1, int(round(total_duration_sec / 60)))
+        total_duration_mins = max(1, round(total_duration_sec / 60))
 
         legs = chosen_itin.get("legs", [])
         steps: list[TransitStep] = []
@@ -262,7 +262,7 @@ class TransitousService:
 
         for leg_idx, leg in enumerate(legs):
             mode = str(leg.get("mode", "WALK")).upper()
-            leg_duration_mins = max(1, int(round(leg.get("duration", 60) / 60)))
+            leg_duration_mins = max(1, round(leg.get("duration", 60) / 60))
             leg_dist_km = round(leg.get("distance", 0.0) / 1000.0, 2)
             points = leg.get("legGeometry", {}).get("points", "")
             leg_coords = decode_polyline6(points) if points else []

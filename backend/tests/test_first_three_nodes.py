@@ -1,10 +1,11 @@
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from app.schemas.itinerary import TravelConstraints
 from app.swarm.agents.ticket_parser import ticket_parser_node
 from app.swarm.nodes.constraint_builder import assemble_constraints_node
-from app.swarm.nodes.verify_constraints import verify_constraints_node
 from app.swarm.nodes.guardrails import guardrails_node
+from app.swarm.nodes.verify_constraints import verify_constraints_node
 from app.swarm.state import SwarmState
 from langgraph.graph import END, START, StateGraph
 
@@ -25,8 +26,8 @@ async def test_post_parser_nodes_pipeline(monkeypatch):
     monkeypatch.setattr(
         "app.swarm.nodes.guardrails._find_overlapping_trip", _no_overlap
     )
-    start_dt = date.today() + timedelta(days=10)
-    end_dt = date.today() + timedelta(days=15)
+    start_dt = datetime.now(timezone.utc).date() + timedelta(days=10)
+    end_dt = datetime.now(timezone.utc).date() + timedelta(days=15)
     start_str = start_dt.isoformat()
     end_str = end_dt.isoformat()
 
@@ -108,8 +109,8 @@ async def test_post_parser_nodes_pipeline(monkeypatch):
 @pytest.mark.asyncio
 async def test_guardrails_hard_errors():
     """Verify that hard guardrail violations result in ABORT status."""
-    future_start = date.today() + timedelta(days=10)
-    future_end = date.today() + timedelta(days=15)
+    future_start = datetime.now(timezone.utc).date() + timedelta(days=10)
+    future_end = datetime.now(timezone.utc).date() + timedelta(days=15)
     base_constraints = {
         "destination_city": "Paris",
         "origin_city": "New York",
@@ -123,7 +124,7 @@ async def test_guardrails_hard_errors():
     }
 
     # 1. Past departure date
-    past_date = (date.today() - timedelta(days=5)).isoformat()
+    past_date = (datetime.now(timezone.utc).date() - timedelta(days=5)).isoformat()
     past_state: SwarmState = {
         "validated_itinerary": {**base_constraints, "start_date": past_date},
     }
@@ -198,8 +199,8 @@ async def test_subgraph_execution(monkeypatch):
 
     compiled = subgraph.compile()
 
-    future_start = (date.today() + timedelta(days=10)).isoformat()
-    future_end = (date.today() + timedelta(days=15)).isoformat()
+    future_start = (datetime.now(timezone.utc).date() + timedelta(days=10)).isoformat()
+    future_end = (datetime.now(timezone.utc).date() + timedelta(days=15)).isoformat()
     state = {
         "booking_text": f"Flight from MAD to FCO on {future_start}. Return {future_end}. Hotel Hassler in Rome.",
         "manual_constraints": {

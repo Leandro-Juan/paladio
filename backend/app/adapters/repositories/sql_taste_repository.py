@@ -5,10 +5,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm.attributes import flag_modified
-
 from app.db.models import TasteEventModel, UserModel, UserTasteProfileModel
 from app.domain.entities.taste import (
     BehavioralParams,
@@ -23,6 +19,9 @@ from app.domain.entities.taste import (
 from app.domain.interfaces.taste_repository import ITasteProfileRepository
 from app.engine.scoring.features import TAG_KEYS
 from app.schemas.user import normalize_user_preferences
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +57,7 @@ class SqlTasteRepository(ITasteProfileRepository):
         try:
             lst = raw_emb.tolist() if hasattr(raw_emb, "tolist") else list(raw_emb)
             return [float(x) for x in lst] if len(lst) == 768 else None
-        except Exception:
+        except (ValueError, TypeError, AttributeError, RuntimeError):
             return None
 
     @classmethod

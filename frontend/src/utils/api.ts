@@ -607,6 +607,78 @@ export const unloadLlmModelApi = (
   });
 };
 
+export interface SupportedEmbeddingProviderMeta {
+  name: string;
+  default_base_url: string | null;
+  requires_key: boolean;
+  is_builtin?: boolean;
+  recommended_models: string[];
+  default_model: string;
+}
+
+export interface EmbeddingConfigResponse {
+  provider: string;
+  model: string;
+  base_url: string | null;
+  has_api_key: boolean;
+  masked_api_key: string | null;
+  dimension: number;
+  is_default_builtin: boolean;
+  supported_providers: Record<string, SupportedEmbeddingProviderMeta>;
+  configured_providers?: Record<string, ConfiguredProviderInfo>;
+}
+
+export interface TestEmbeddingConnectionResponse {
+  success: boolean;
+  latency_ms?: number;
+  dimensions?: number;
+  error?: string;
+  provider: string;
+  model: string;
+}
+
+export const fetchEmbeddingConfigApi = (): Promise<EmbeddingConfigResponse> => {
+  return apiFetch<EmbeddingConfigResponse>('/system/embeddings/config');
+};
+
+export const updateEmbeddingConfigApi = (
+  data: UpdateLLMConfigPayload
+): Promise<{ status: string; config: EmbeddingConfigResponse }> => {
+  return apiFetch<{ status: string; config: EmbeddingConfigResponse }>('/system/embeddings/config', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+};
+
+export const testEmbeddingConfigApi = (
+  data: TestLLMConnectionPayload
+): Promise<TestEmbeddingConnectionResponse> => {
+  return apiFetch<TestEmbeddingConnectionResponse>('/system/embeddings/test', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+};
+
+export const fetchEmbeddingProviderModelsApi = (
+  data: ListLLMModelsPayload
+): Promise<ListLLMModelsResponse> => {
+  return apiFetch<ListLLMModelsResponse>('/system/embeddings/models', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+};
+
+export const deleteEmbeddingProviderApi = (
+  provider: string
+): Promise<{ status: string; config: EmbeddingConfigResponse }> => {
+  return apiFetch<{ status: string; config: EmbeddingConfigResponse }>(
+    `/system/embeddings/provider/${encodeURIComponent(provider)}`,
+    {
+      method: 'DELETE',
+    }
+  );
+};
+
 export interface EngineConfigData {
   default_max_walking_km: number;
   pacing_tempo: 'leisurely' | 'balanced' | 'intense';

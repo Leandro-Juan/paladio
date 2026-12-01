@@ -1,5 +1,6 @@
-import pytest
 from datetime import datetime, timezone
+
+import pytest
 from app.adapters.repositories.sql_poi_repository import SqlPoiRepository
 from app.schemas.scraper import (
     Attraction,

@@ -13,10 +13,13 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
 from app.adapters.fares.base_fare_adapter import BaseFareAdapter
 from app.db.models import TransitFareQuoteModel
 from app.domain.reference.iso_currencies import to_minor_units
+from app.engine.market.providers.base import MarketProviderError
 from app.services.transit_fare_resilient_http import ResilientHttp
+from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +85,17 @@ class ODPTFareAdapter(BaseFareAdapter):
                 return []
 
             return self._parse_odpt_records(data, city)
-        except Exception as exc:
+        except (
+            httpx.HTTPError,
+            MarketProviderError,
+            SQLAlchemyError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            LookupError,
+            AttributeError,
+        ) as exc:
             logger.warning(f"ODPT query failed gracefully: {exc}")
             return []
 

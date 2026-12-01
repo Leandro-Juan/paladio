@@ -8,9 +8,11 @@ Strictly zero hardcoded mock data: 100% dynamic data from PostgreSQL/TimescaleDB
 import calendar
 import logging
 import uuid
+from contextlib import suppress
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
+import httpx
 from app.api.deps import get_optional_user
 from app.application.taste.taste_service import TasteService
 from app.db.models import (
@@ -43,9 +45,14 @@ from app.engine.market.deal_package_service import deal_package_service
 from app.engine.market.detector import run_deal_detection_scan
 from app.engine.market.ingest import ingest_flight_ticks
 from app.engine.market.verdict import classify_price
+from celery.exceptions import CeleryError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from kombu.exceptions import KombuError
+from primp import PrimpError
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 from sqlalchemy import delete, desc, func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -85,7 +92,15 @@ async def _resolve_alert_market_prefs(
             )
             if merged_tp.active_profile_count > 0:
                 user_prefs = {**user_prefs, **merged_tp.to_market_preferences()}
-        except Exception as exc:
+        except (
+            SQLAlchemyError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            LookupError,
+            AttributeError,
+        ) as exc:
             logger.debug("Alert market taste merge skipped: %s", exc)
     return user_prefs
 
@@ -649,8 +664,8 @@ class DailyReportResponse(BaseModel):
 
 @router.get("/summary", response_model=MarketSummaryResponse)
 async def get_market_summary(
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     routes_res = await session.execute(select(func.count(DealWatchAlertModel.id)))
     routes_cnt = routes_res.scalar() or 0
@@ -711,9 +726,9 @@ async def get_market_summary(
 
 @router.get("/routes", response_model=list[RouteItemResponse])
 async def list_monitored_routes(
+    session: Annotated[AsyncSession, Depends(get_db)],
     currency_param: str | None = Query(None, alias="currency"),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = select(DealWatchAlertModel).order_by(
         DealWatchAlertModel.is_active.desc(), DealWatchAlertModel.created_at.desc()
@@ -749,7 +764,7 @@ async def list_monitored_routes(
 
         # Resolve empirical baseline quantiles hierarchically
         today = datetime.now(timezone.utc).date()
-        quantiles, b_level, b_conf = await resolve_route_baseline_quantiles(
+        quantiles, _b_level, b_conf = await resolve_route_baseline_quantiles(
             session=session,
             origin_iata=a.origin_iata,
             destination_code=dest_code,
@@ -883,8 +898,8 @@ async def list_monitored_routes(
 )
 async def create_monitored_route(
     req: RouteCreateRequest,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     user_id = await _get_or_create_user_id(session, current_user)
     new_id = str(uuid.uuid4())
@@ -929,8 +944,8 @@ async def create_monitored_route(
     )
 
     from app.engine.market.flights.classifier import (
-        route_classifier,
         UnknownAirportError,
+        route_classifier,
     )
 
     try:
@@ -969,7 +984,7 @@ async def create_monitored_route(
         travelers=travelers_count,
         participants=req.participants,
         bags_needed=0,
-        max_budget_cents=int(round(req.max_budget_eur * 100)),
+        max_budget_cents=round(req.max_budget_eur * 100),
         currency=target_currency,
         is_active=True,
         last_scanned_at=datetime.now(timezone.utc),
@@ -992,15 +1007,23 @@ async def create_monitored_route(
         corpus_status_str = corpus_res.get("status", "ready")
         alert.last_scanned_at = datetime.now(timezone.utc)
         await session.commit()
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        httpx.HTTPError,
+        PrimpError,
+        RedisError,
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        RuntimeError,
+    ) as e:
         logger.warning(f"Initial route corpus backfill error: {e}")
         # Enqueue background task fallback
-        try:
+        with suppress(CeleryError, KombuError, OSError, RuntimeError):
             from app.tasks import backfill_route_corpus_task
 
             backfill_route_corpus_task.delay(alert.origin_iata, alert.destinations[0])
-        except Exception:
-            pass
 
     # Also ingest specific monitored window ticks
     try:
@@ -1019,7 +1042,17 @@ async def create_monitored_route(
             run_id=f"init-{new_id[:8]}",
         )
         ticks_ingested += window_ticks
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        httpx.HTTPError,
+        PrimpError,
+        RedisError,
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        RuntimeError,
+    ) as e:
         logger.warning(f"Initial flight window tick ingestion note: {e}")
 
     # Re-query latest ingested tick
@@ -1040,7 +1073,7 @@ async def create_monitored_route(
 
     # Resolve instant baseline and verdict
     today = datetime.now(timezone.utc).date()
-    quantiles, b_level, b_conf = await resolve_route_baseline_quantiles(
+    quantiles, _b_level, b_conf = await resolve_route_baseline_quantiles(
         session=session,
         origin_iata=alert.origin_iata,
         destination_code=alert.destinations[0],
@@ -1102,7 +1135,7 @@ async def create_monitored_route(
 async def update_monitored_route(
     route_id: str,
     req: RouteUpdateRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     res = await session.execute(stmt)
@@ -1113,7 +1146,7 @@ async def update_monitored_route(
     if req.is_active is not None:
         alert.is_active = req.is_active
     if req.max_budget_eur is not None:
-        alert.max_budget_cents = int(round(req.max_budget_eur * 100))
+        alert.max_budget_cents = round(req.max_budget_eur * 100)
 
     await session.commit()
     return {"status": "ok", "route_id": route_id, "is_active": alert.is_active}
@@ -1122,18 +1155,17 @@ async def update_monitored_route(
 @router.delete("/routes/{route_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_monitored_route(
     route_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = delete(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     await session.execute(stmt)
     await session.commit()
-    return None
 
 
 @router.post("/routes/{route_id}/scan")
 async def trigger_route_scan(
     route_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     res = await session.execute(stmt)
@@ -1155,14 +1187,32 @@ async def trigger_route_scan(
         )
         alert.last_scanned_at = datetime.now(timezone.utc)
         await session.commit()
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        httpx.HTTPError,
+        PrimpError,
+        RedisError,
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        RuntimeError,
+    ) as e:
         logger.error(f"Live scan failed for route {route_id}: {e}")
 
     deals_detected = 0
     try:
         deals = await run_deal_detection_scan(session)
         deals_detected = len(deals)
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        ValueError,
+        TypeError,
+        LookupError,
+        AttributeError,
+        RuntimeError,
+        OSError,
+    ) as e:
         logger.warning(f"Detection scan error: {e}")
 
     return {
@@ -1177,10 +1227,10 @@ async def trigger_route_scan(
 @router.get("/routes/{route_id}/history", response_model=HistoryResponse)
 async def get_route_price_history(
     route_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     range_param: str = Query("30d", alias="range"),
     currency_param: str | None = Query(None, alias="currency"),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     res = await session.execute(stmt)
@@ -1477,6 +1527,7 @@ async def get_route_price_history(
     best_props_by_date = {}
     if obs_rows:
         from collections import defaultdict
+
         from app.engine.market.lodging.ranking import HotelCandidate, rank_hotels
 
         city_stmt = (
@@ -1769,7 +1820,7 @@ async def get_route_price_history(
 @router.post("/routes/{route_id}/backfill")
 async def trigger_route_backfill(
     route_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """
     Triggers an on-demand forward calendar sweep backfill for the route,
@@ -1792,7 +1843,7 @@ async def trigger_route_backfill(
         from app.tasks import prewarm_route_lodging_task
 
         prewarm_route_lodging_task.delay(alert.origin_iata, dest_code, top_n=5)
-    except Exception as ex:
+    except (CeleryError, KombuError, OSError, RuntimeError) as ex:
         logger.warning(f"Could not enqueue prewarm_route_lodging_task: {ex}")
     return corpus_res
 
@@ -1800,7 +1851,7 @@ async def trigger_route_backfill(
 @router.get("/routes/{route_id}/corpus")
 async def get_route_corpus(
     route_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Returns the market corpus ingestion and baseline status for the route."""
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
@@ -1816,12 +1867,12 @@ async def get_route_corpus(
 @router.get("/routes/{route_id}/lodging", response_model=LodgingSummary)
 async def get_route_lodging_for_date(
     route_id: str,
-    check_in: date = Query(..., description="Check-in date (YYYY-MM-DD)"),
+    check_in: Annotated[date, Query(description="Check-in date (YYYY-MM-DD)")],
+    session: Annotated[AsyncSession, Depends(get_db)],
     nights: int = Query(3, ge=1, le=14, description="Stay duration in nights"),
     adults: int | None = Query(None, ge=1, le=16, description="Number of guests"),
     currency_param: str | None = Query(None, alias="currency"),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     """
     On-demand hotel observation endpoint for a specific route and travel date.
@@ -1845,7 +1896,7 @@ async def get_route_lodging_for_date(
         raise HTTPException(status_code=400, detail="Route has no destination code")
 
     def _build_lodging_summary(
-        nightly_cents_val: int | float,
+        nightly_cents_val: float,
         p_name: str | None,
         p_stars: int | None,
         r_score: float | None,
@@ -2097,7 +2148,7 @@ async def _fetch_corridor_quotes(
         dep_local_raw = st_meta.get("depart_local")
         arr_local_raw = st_meta.get("arrival_local")
         if dep_local_raw:
-            try:
+            with suppress(ValueError, TypeError):
                 dep_dt_parsed = datetime.fromisoformat(str(dep_local_raw))
                 dep_time_str = dep_dt_parsed.strftime("%H:%M")
                 if arr_local_raw:
@@ -2105,8 +2156,6 @@ async def _fetch_corridor_quotes(
                     dur_mins = max(
                         0, int((arr_dt_parsed - dep_dt_parsed).total_seconds() // 60)
                     )
-            except Exception:
-                pass
         fl_num = st_meta.get("flightNumber") or st_meta.get("flight_number")
         carrier = st_meta.get("airline") or st_meta.get("carrier") or st.source
 
@@ -2169,12 +2218,12 @@ async def _fetch_corridor_quotes(
 @router.get("/routes/{route_id}/calendar", response_model=CalendarResponse)
 async def get_route_calendar(
     route_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     months_count: int = Query(4, ge=1, le=12, alias="months"),
     view: str = Query("roundtrip", pattern="^(outbound|inbound|roundtrip)$"),
     pricing: str = Query("flights", pattern="^(flights|package)$"),
     currency_param: str | None = Query(None, alias="currency"),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     res = await session.execute(stmt)
@@ -2848,9 +2897,9 @@ async def get_route_calendar(
 @router.get("/routes/{route_id}/stats", response_model=RouteStatsResponse)
 async def get_route_stats(
     route_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     currency_param: str | None = Query(None, alias="currency"),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     res = await session.execute(stmt)
@@ -2865,7 +2914,7 @@ async def get_route_stats(
     dest_code = alert.destinations[0]
 
     today = datetime.now(timezone.utc).date()
-    quantiles, b_level, b_conf = await resolve_route_baseline_quantiles(
+    quantiles, _b_level, b_conf = await resolve_route_baseline_quantiles(
         session=session,
         origin_iata=alert.origin_iata,
         destination_code=dest_code,
@@ -3000,7 +3049,7 @@ async def get_route_stats(
 @router.get("/routes/{route_id}/events", response_model=list[RouteEventItem])
 async def get_route_events(
     route_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = select(DealWatchAlertModel).where(DealWatchAlertModel.id == route_id)
     res = await session.execute(stmt)
@@ -3085,10 +3134,10 @@ async def _format_deal_package_item(
 
 @router.get("/deals", response_model=list[DealPackageItem])
 async def list_active_deals(
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(10, ge=1, le=50),
     currency_param: str | None = Query(None, alias="currency"),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     user_model = current_user if isinstance(current_user, UserModel) else None
     target_curr = _resolve_target_currency(currency_param, user_model, default="EUR")
@@ -3102,10 +3151,10 @@ async def list_active_deals(
 
 @router.get("/routes-best-deals", response_model=list[DealPackageItem])
 async def list_routes_best_deals(
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
     limit_per_route: int = Query(3, ge=1, le=10),
     currency_param: str | None = Query(None, alias="currency"),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     user_model = current_user if isinstance(current_user, UserModel) else None
     target_curr = _resolve_target_currency(currency_param, user_model, default="EUR")
@@ -3127,10 +3176,10 @@ async def list_routes_best_deals(
 @router.get("/routes/{route_id}/deals", response_model=list[DealPackageItem])
 async def list_route_deals(
     route_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(5, ge=1, le=20),
     currency_param: str | None = Query(None, alias="currency"),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     user_model = current_user if isinstance(current_user, UserModel) else None
     target_curr = _resolve_target_currency(currency_param, user_model, default="EUR")
@@ -3144,7 +3193,7 @@ async def list_route_deals(
 @router.post("/deals/{deal_id}/discard")
 async def discard_deal_event(
     deal_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = select(DealEventModel).where(DealEventModel.id == deal_id)
     res = await session.execute(stmt)
@@ -3193,8 +3242,8 @@ class DealFeedbackRequest(BaseModel):
 async def record_deal_feedback(
     deal_id: str,
     body: DealFeedbackRequest,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = select(DealEventModel).where(DealEventModel.id == deal_id)
     deal = (await session.execute(stmt)).scalar_one_or_none()
@@ -3207,9 +3256,7 @@ async def record_deal_feedback(
     fb = body.feedback
     deal.user_feedback = fb
     deal.feedback_at = datetime.now(timezone.utc)
-    if fb in ("discarded", "dismissed"):
-        deal.status = fb
-    elif fb in ("accepted", "booked"):
+    if fb in ("discarded", "dismissed") or fb in ("accepted", "booked"):
         deal.status = fb
 
     await session.commit()
@@ -3219,9 +3266,7 @@ async def record_deal_feedback(
 
 
 @router.get("/providers/health", response_model=list[ProviderHealthItem])
-async def list_provider_health(
-    session: AsyncSession = Depends(get_db),
-):
+async def list_provider_health(session: Annotated[AsyncSession, Depends(get_db)]):
     from app.db.models import ProviderHealthModel
 
     stmt = select(ProviderHealthModel).order_by(
@@ -3248,15 +3293,14 @@ async def list_provider_health(
 
 
 @router.get("/telemetry/daily-report", response_model=DailyReportResponse)
-async def get_daily_market_report(
-    session: AsyncSession = Depends(get_db),
-):
+async def get_daily_market_report(session: Annotated[AsyncSession, Depends(get_db)]):
     """
     Daily Report API (PLAN.md P7.1):
     Calls made against the limit, success rate per provider, coverage per route and month,
     freshness histogram of found_at, count of stale rows, and drift on verified deals.
     """
     from datetime import datetime, timezone
+
     import numpy as np
     from app.db.models import (
         MarketPriceTickModel,
@@ -3392,9 +3436,9 @@ async def get_daily_market_report(
 @router.post("/holiday-matches", response_model=list[HolidayMatchedPackage])
 async def get_holiday_matched_packages(
     body: HolidayMatchesRequest,
+    session: Annotated[AsyncSession, Depends(get_db)],
     currency_param: str | None = Query(None, alias="currency"),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     """
     Finds monitored route packages that completely fit within the user's marked holiday dates.

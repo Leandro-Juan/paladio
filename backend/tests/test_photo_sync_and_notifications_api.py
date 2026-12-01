@@ -1,13 +1,12 @@
-import pytest
-from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI
-from app.api.system import router as system_router
-
-from app.core.security import create_access_token
-from app.db.models import UserModel
 import uuid
 
+import pytest
+from app.api.system import router as system_router
+from app.core.security import create_access_token
+from app.db.models import UserModel
 from app.db.session import get_db
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 
 app = FastAPI()
 app.include_router(system_router, prefix="/api/system")

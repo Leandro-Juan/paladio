@@ -8,6 +8,7 @@ import { ContextChip } from './ContextChip';
 import { ChangeToast } from './ChangeToast';
 import { AgentComposer } from './AgentComposer';
 import { AgentMessageList } from './AgentMessageList';
+import { AgentPoiItem } from './AgentPoiCards';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
 import { fetchLlmConfigApi, updateLlmConfigApi, LLMConfigResponse } from '@/utils/api';
 import { notify } from '@/utils/notify';
@@ -89,7 +90,7 @@ export function AgentDock({ tripId, uiContext, onTripUpdated }: AgentDockProps) 
     onTripUpdated,
   });
 
-  const handleAddPoiFromChat = (poi: any) => {
+  const handleAddPoiFromChat = (poi: AgentPoiItem) => {
     const dayStr = activeContext?.selected_day && activeContext.selected_day !== 'all' ? ` to Day ${activeContext.selected_day}` : '';
     sendMessage(`Add ${poi.name}${dayStr} to the itinerary`);
   };

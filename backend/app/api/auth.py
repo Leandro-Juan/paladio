@@ -1,7 +1,7 @@
 import logging
 import os
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
 from app.core.security import create_access_token, hash_password, verify_password
@@ -41,9 +41,7 @@ def _build_user_response(user: UserModel) -> UserResponse:
 
 
 @router.get("/setup-status", response_model=SetupStatusResponse)
-async def get_setup_status(
-    session: AsyncSession = Depends(get_db),
-) -> Any:
+async def get_setup_status(session: Annotated[AsyncSession, Depends(get_db)]) -> Any:
     repo = SqlUserRepository(session)
     count = await repo.count_users()
     return SetupStatusResponse(
@@ -57,7 +55,7 @@ async def get_setup_status(
 )
 async def setup_initial_admin(
     setup_in: MasterAdminSetup,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     repo = SqlUserRepository(session)
     count = await repo.count_users()
@@ -92,7 +90,7 @@ async def setup_initial_admin(
 )
 async def register(
     user_in: UserCreate,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     repo = SqlUserRepository(session)
     user_count = await repo.count_users()
@@ -151,7 +149,7 @@ async def register(
 @router.post("/login", response_model=TokenResponse)
 async def login(
     login_in: UserLogin,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     identifier = login_in.username_or_email.strip()
     logger.info(f"[AUTH] Login attempt received for identifier={identifier!r}")

@@ -68,9 +68,11 @@ async def test_onnx_rejects_uniform_vector():
     provider = OnnxEmbeddingProvider()
     uniform_vec = np.full(768, 1.0 / np.sqrt(768), dtype=np.float32)
 
-    with patch.object(provider, "_embed_sync", return_value=[uniform_vec]):
-        with pytest.raises(EmbeddingProviderError, match="uniform vector"):
-            await provider.embed_text("some text")
+    with (
+        patch.object(provider, "_embed_sync", return_value=[uniform_vec]),
+        pytest.raises(EmbeddingProviderError, match="uniform vector"),
+    ):
+        await provider.embed_text("some text")
 
 
 @pytest.mark.asyncio

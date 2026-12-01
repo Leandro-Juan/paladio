@@ -1,9 +1,9 @@
+import asyncio
 import csv
 import os
 import tempfile
-import pytest
-from sqlalchemy import select
 
+import pytest
 from app.db.models import (
     TransitCacheModel,
     TransitLineModel,
@@ -13,10 +13,11 @@ from app.db.models import (
 )
 from app.services.transit_derivation_service import (
     TransitDerivationService,
+    compute_contrast_text_color,
     map_gtfs_route_type,
     parse_gtfs_time_seconds,
-    compute_contrast_text_color,
 )
+from sqlalchemy import select
 
 
 def test_gtfs_helper_utilities():
@@ -47,296 +48,300 @@ def test_gtfs_helper_utilities():
     assert compute_contrast_text_color("#003399") == "#FFFFFF"
 
 
+def _write_synthetic_gtfs_feed(feed_dir: str) -> None:
+    os.makedirs(feed_dir, exist_ok=True)
+
+    # 1. agency.txt
+    with open(
+        os.path.join(feed_dir, "agency.txt"), "w", encoding="utf-8", newline=""
+    ) as f:
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "agency_id",
+                "agency_name",
+                "agency_url",
+                "agency_timezone",
+            ],
+        )
+        w.writeheader()
+        w.writerow(
+            {
+                "agency_id": "A1",
+                "agency_name": "Synth Transit",
+                "agency_url": "https://transit.synth",
+                "agency_timezone": "UTC",
+            }
+        )
+
+    # 2. routes.txt
+    with open(
+        os.path.join(feed_dir, "routes.txt"), "w", encoding="utf-8", newline=""
+    ) as f:
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "route_id",
+                "agency_id",
+                "route_short_name",
+                "route_long_name",
+                "route_type",
+                "route_color",
+            ],
+        )
+        w.writeheader()
+        w.writerow(
+            {
+                "route_id": "M1",
+                "agency_id": "A1",
+                "route_short_name": "M1",
+                "route_long_name": "Red Line",
+                "route_type": "1",
+                "route_color": "FF0000",
+            }
+        )
+        w.writerow(
+            {
+                "route_id": "R1",
+                "agency_id": "A1",
+                "route_short_name": "R1",
+                "route_long_name": "Express Rail",
+                "route_type": "108",
+                "route_color": "",
+            }
+        )
+
+    # 3. stops.txt (with parent station collapsing)
+    with open(
+        os.path.join(feed_dir, "stops.txt"), "w", encoding="utf-8", newline=""
+    ) as f:
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "stop_id",
+                "stop_name",
+                "stop_lat",
+                "stop_lon",
+                "location_type",
+                "parent_station",
+                "wheelchair_boarding",
+            ],
+        )
+        w.writeheader()
+        w.writerow(
+            {
+                "stop_id": "P_CENTRAL",
+                "stop_name": "Central Station",
+                "stop_lat": "48.8566",
+                "stop_lon": "2.3522",
+                "location_type": "1",
+                "parent_station": "",
+                "wheelchair_boarding": "1",
+            }
+        )
+        w.writerow(
+            {
+                "stop_id": "PL_1",
+                "stop_name": "Central Station Track 1",
+                "stop_lat": "48.8567",
+                "stop_lon": "2.3523",
+                "location_type": "0",
+                "parent_station": "P_CENTRAL",
+                "wheelchair_boarding": "1",
+            }
+        )
+        w.writerow(
+            {
+                "stop_id": "PL_2",
+                "stop_name": "Central Station Track 2",
+                "stop_lat": "48.8565",
+                "stop_lon": "2.3521",
+                "location_type": "0",
+                "parent_station": "P_CENTRAL",
+                "wheelchair_boarding": "1",
+            }
+        )
+        w.writerow(
+            {
+                "stop_id": "S_NORTH",
+                "stop_name": "North Gate",
+                "stop_lat": "48.8666",
+                "stop_lon": "2.3622",
+                "location_type": "0",
+                "parent_station": "",
+                "wheelchair_boarding": "0",
+            }
+        )
+        w.writerow(
+            {
+                "stop_id": "S_SOUTH",
+                "stop_name": "South Park",
+                "stop_lat": "48.8466",
+                "stop_lon": "2.3422",
+                "location_type": "0",
+                "parent_station": "",
+                "wheelchair_boarding": "",
+            }
+        )
+
+    # 4. calendar.txt
+    with open(
+        os.path.join(feed_dir, "calendar.txt"), "w", encoding="utf-8", newline=""
+    ) as f:
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "service_id",
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday",
+                "start_date",
+                "end_date",
+            ],
+        )
+        w.writeheader()
+        w.writerow(
+            {
+                "service_id": "SRV_WD",
+                "monday": 1,
+                "tuesday": 1,
+                "wednesday": 1,
+                "thursday": 1,
+                "friday": 1,
+                "saturday": 0,
+                "sunday": 0,
+                "start_date": 20260101,
+                "end_date": 20261231,
+            }
+        )
+
+    # 5. trips.txt
+    with open(
+        os.path.join(feed_dir, "trips.txt"), "w", encoding="utf-8", newline=""
+    ) as f:
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "trip_id",
+                "route_id",
+                "service_id",
+                "trip_headsign",
+                "direction_id",
+            ],
+        )
+        w.writeheader()
+        w.writerow(
+            {
+                "trip_id": "T1",
+                "route_id": "M1",
+                "service_id": "SRV_WD",
+                "trip_headsign": "Northbound",
+                "direction_id": 0,
+            }
+        )
+        w.writerow(
+            {
+                "trip_id": "T2",
+                "route_id": "M1",
+                "service_id": "SRV_WD",
+                "trip_headsign": "Northbound",
+                "direction_id": 0,
+            }
+        )
+        w.writerow(
+            {
+                "trip_id": "T3",
+                "route_id": "M1",
+                "service_id": "SRV_WD",
+                "trip_headsign": "Northbound",
+                "direction_id": 0,
+            }
+        )
+
+    # 6. stop_times.txt (times with headway sequence)
+    with open(
+        os.path.join(feed_dir, "stop_times.txt"), "w", encoding="utf-8", newline=""
+    ) as f:
+        w = csv.DictWriter(
+            f,
+            fieldnames=[
+                "trip_id",
+                "stop_id",
+                "stop_sequence",
+                "arrival_time",
+                "departure_time",
+            ],
+        )
+        w.writeheader()
+        # T1 at 08:00
+        w.writerow(
+            {
+                "trip_id": "T1",
+                "stop_id": "PL_1",
+                "stop_sequence": 1,
+                "arrival_time": "08:00:00",
+                "departure_time": "08:00:00",
+            }
+        )
+        w.writerow(
+            {
+                "trip_id": "T1",
+                "stop_id": "S_NORTH",
+                "stop_sequence": 2,
+                "arrival_time": "08:10:00",
+                "departure_time": "08:10:00",
+            }
+        )
+        # T2 at 08:15
+        w.writerow(
+            {
+                "trip_id": "T2",
+                "stop_id": "PL_1",
+                "stop_sequence": 1,
+                "arrival_time": "08:15:00",
+                "departure_time": "08:15:00",
+            }
+        )
+        w.writerow(
+            {
+                "trip_id": "T2",
+                "stop_id": "S_NORTH",
+                "stop_sequence": 2,
+                "arrival_time": "08:25:00",
+                "departure_time": "08:25:00",
+            }
+        )
+        # T3 at 08:30
+        w.writerow(
+            {
+                "trip_id": "T3",
+                "stop_id": "PL_1",
+                "stop_sequence": 1,
+                "arrival_time": "08:30:00",
+                "departure_time": "08:30:00",
+            }
+        )
+        w.writerow(
+            {
+                "trip_id": "T3",
+                "stop_id": "S_NORTH",
+                "stop_sequence": 2,
+                "arrival_time": "08:40:00",
+                "departure_time": "08:40:00",
+            }
+        )
+
+
 @pytest.mark.asyncio
 async def test_transit_derivation_full_pipeline(db_session):
     with tempfile.TemporaryDirectory() as tmp_base:
         city = "synthcity"
         feed_dir = os.path.join(tmp_base, city)
-        os.makedirs(feed_dir, exist_ok=True)
-
-        # 1. agency.txt
-        with open(
-            os.path.join(feed_dir, "agency.txt"), "w", encoding="utf-8", newline=""
-        ) as f:
-            w = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "agency_id",
-                    "agency_name",
-                    "agency_url",
-                    "agency_timezone",
-                ],
-            )
-            w.writeheader()
-            w.writerow(
-                {
-                    "agency_id": "A1",
-                    "agency_name": "Synth Transit",
-                    "agency_url": "https://transit.synth",
-                    "agency_timezone": "UTC",
-                }
-            )
-
-        # 2. routes.txt
-        with open(
-            os.path.join(feed_dir, "routes.txt"), "w", encoding="utf-8", newline=""
-        ) as f:
-            w = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "route_id",
-                    "agency_id",
-                    "route_short_name",
-                    "route_long_name",
-                    "route_type",
-                    "route_color",
-                ],
-            )
-            w.writeheader()
-            w.writerow(
-                {
-                    "route_id": "M1",
-                    "agency_id": "A1",
-                    "route_short_name": "M1",
-                    "route_long_name": "Red Line",
-                    "route_type": "1",
-                    "route_color": "FF0000",
-                }
-            )
-            w.writerow(
-                {
-                    "route_id": "R1",
-                    "agency_id": "A1",
-                    "route_short_name": "R1",
-                    "route_long_name": "Express Rail",
-                    "route_type": "108",
-                    "route_color": "",
-                }
-            )
-
-        # 3. stops.txt (with parent station collapsing)
-        with open(
-            os.path.join(feed_dir, "stops.txt"), "w", encoding="utf-8", newline=""
-        ) as f:
-            w = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "stop_id",
-                    "stop_name",
-                    "stop_lat",
-                    "stop_lon",
-                    "location_type",
-                    "parent_station",
-                    "wheelchair_boarding",
-                ],
-            )
-            w.writeheader()
-            w.writerow(
-                {
-                    "stop_id": "P_CENTRAL",
-                    "stop_name": "Central Station",
-                    "stop_lat": "48.8566",
-                    "stop_lon": "2.3522",
-                    "location_type": "1",
-                    "parent_station": "",
-                    "wheelchair_boarding": "1",
-                }
-            )
-            w.writerow(
-                {
-                    "stop_id": "PL_1",
-                    "stop_name": "Central Station Track 1",
-                    "stop_lat": "48.8567",
-                    "stop_lon": "2.3523",
-                    "location_type": "0",
-                    "parent_station": "P_CENTRAL",
-                    "wheelchair_boarding": "1",
-                }
-            )
-            w.writerow(
-                {
-                    "stop_id": "PL_2",
-                    "stop_name": "Central Station Track 2",
-                    "stop_lat": "48.8565",
-                    "stop_lon": "2.3521",
-                    "location_type": "0",
-                    "parent_station": "P_CENTRAL",
-                    "wheelchair_boarding": "1",
-                }
-            )
-            w.writerow(
-                {
-                    "stop_id": "S_NORTH",
-                    "stop_name": "North Gate",
-                    "stop_lat": "48.8666",
-                    "stop_lon": "2.3622",
-                    "location_type": "0",
-                    "parent_station": "",
-                    "wheelchair_boarding": "0",
-                }
-            )
-            w.writerow(
-                {
-                    "stop_id": "S_SOUTH",
-                    "stop_name": "South Park",
-                    "stop_lat": "48.8466",
-                    "stop_lon": "2.3422",
-                    "location_type": "0",
-                    "parent_station": "",
-                    "wheelchair_boarding": "",
-                }
-            )
-
-        # 4. calendar.txt
-        with open(
-            os.path.join(feed_dir, "calendar.txt"), "w", encoding="utf-8", newline=""
-        ) as f:
-            w = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "service_id",
-                    "monday",
-                    "tuesday",
-                    "wednesday",
-                    "thursday",
-                    "friday",
-                    "saturday",
-                    "sunday",
-                    "start_date",
-                    "end_date",
-                ],
-            )
-            w.writeheader()
-            w.writerow(
-                {
-                    "service_id": "SRV_WD",
-                    "monday": 1,
-                    "tuesday": 1,
-                    "wednesday": 1,
-                    "thursday": 1,
-                    "friday": 1,
-                    "saturday": 0,
-                    "sunday": 0,
-                    "start_date": 20260101,
-                    "end_date": 20261231,
-                }
-            )
-
-        # 5. trips.txt
-        with open(
-            os.path.join(feed_dir, "trips.txt"), "w", encoding="utf-8", newline=""
-        ) as f:
-            w = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "trip_id",
-                    "route_id",
-                    "service_id",
-                    "trip_headsign",
-                    "direction_id",
-                ],
-            )
-            w.writeheader()
-            w.writerow(
-                {
-                    "trip_id": "T1",
-                    "route_id": "M1",
-                    "service_id": "SRV_WD",
-                    "trip_headsign": "Northbound",
-                    "direction_id": 0,
-                }
-            )
-            w.writerow(
-                {
-                    "trip_id": "T2",
-                    "route_id": "M1",
-                    "service_id": "SRV_WD",
-                    "trip_headsign": "Northbound",
-                    "direction_id": 0,
-                }
-            )
-            w.writerow(
-                {
-                    "trip_id": "T3",
-                    "route_id": "M1",
-                    "service_id": "SRV_WD",
-                    "trip_headsign": "Northbound",
-                    "direction_id": 0,
-                }
-            )
-
-        # 6. stop_times.txt (times with headway sequence)
-        with open(
-            os.path.join(feed_dir, "stop_times.txt"), "w", encoding="utf-8", newline=""
-        ) as f:
-            w = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "trip_id",
-                    "stop_id",
-                    "stop_sequence",
-                    "arrival_time",
-                    "departure_time",
-                ],
-            )
-            w.writeheader()
-            # T1 at 08:00
-            w.writerow(
-                {
-                    "trip_id": "T1",
-                    "stop_id": "PL_1",
-                    "stop_sequence": 1,
-                    "arrival_time": "08:00:00",
-                    "departure_time": "08:00:00",
-                }
-            )
-            w.writerow(
-                {
-                    "trip_id": "T1",
-                    "stop_id": "S_NORTH",
-                    "stop_sequence": 2,
-                    "arrival_time": "08:10:00",
-                    "departure_time": "08:10:00",
-                }
-            )
-            # T2 at 08:15
-            w.writerow(
-                {
-                    "trip_id": "T2",
-                    "stop_id": "PL_1",
-                    "stop_sequence": 1,
-                    "arrival_time": "08:15:00",
-                    "departure_time": "08:15:00",
-                }
-            )
-            w.writerow(
-                {
-                    "trip_id": "T2",
-                    "stop_id": "S_NORTH",
-                    "stop_sequence": 2,
-                    "arrival_time": "08:25:00",
-                    "departure_time": "08:25:00",
-                }
-            )
-            # T3 at 08:30
-            w.writerow(
-                {
-                    "trip_id": "T3",
-                    "stop_id": "PL_1",
-                    "stop_sequence": 1,
-                    "arrival_time": "08:30:00",
-                    "departure_time": "08:30:00",
-                }
-            )
-            w.writerow(
-                {
-                    "trip_id": "T3",
-                    "stop_id": "S_NORTH",
-                    "stop_sequence": 2,
-                    "arrival_time": "08:40:00",
-                    "departure_time": "08:40:00",
-                }
-            )
+        await asyncio.to_thread(_write_synthetic_gtfs_feed, feed_dir)
 
         session = db_session
         service = TransitDerivationService(session, gtfs_base_dir=tmp_base)

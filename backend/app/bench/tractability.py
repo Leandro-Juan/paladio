@@ -1,8 +1,8 @@
 import time
-import numpy as np
 from typing import Any
-import paladio_core
 
+import numpy as np
+import paladio_core
 
 PACE_DURATIONS = {
     "LEISURELY": 90,
@@ -139,7 +139,7 @@ def derive_tractable_nodes_table(
     and timed_out is False.
     """
     table: dict[int, int] = {}
-    windows = sorted(list({r["window_mins"] for r in records}))
+    windows = sorted({r["window_mins"] for r in records})
     for w in windows:
         w_records = [
             r

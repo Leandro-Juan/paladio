@@ -1,5 +1,5 @@
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
 from app.api.deps import get_current_admin_user, get_current_user, get_optional_user
@@ -35,8 +35,8 @@ class CollaboratorOption(BaseModel):
 
 @router.get("/collaborators/options", response_model=list[CollaboratorOption])
 async def list_collaborator_options(
-    session: AsyncSession = Depends(get_db),
-    _current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> Any:
     """List registered users available to be added as collaborators on trips."""
     stmt = (
@@ -71,10 +71,10 @@ def _user_to_response(u: UserModel) -> UserResponse:
 
 @router.get("/", response_model=list[UserResponse])
 async def list_users(
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
     limit: int = 50,
     offset: int = 0,
-    _admin: UserModel = Depends(get_current_admin_user),
-    session: AsyncSession = Depends(get_db),
 ) -> Any:
     """List all registered users (Master Admin access required)."""
     repo = SqlUserRepository(session)
@@ -85,8 +85,8 @@ async def list_users(
 @router.post("/", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user_by_admin(
     user_in: UserCreate,
-    _admin: UserModel = Depends(get_current_admin_user),
-    session: AsyncSession = Depends(get_db),
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     """Provision a new user account (Master Admin access required)."""
     repo = SqlUserRepository(session)
@@ -130,7 +130,7 @@ async def create_user_by_admin(
 
 @router.get("/me", response_model=UserResponse)
 async def read_user_me(
-    current_user: UserModel = Depends(get_current_user),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
 ) -> Any:
     return _user_to_response(current_user)
 
@@ -138,8 +138,8 @@ async def read_user_me(
 @router.patch("/me", response_model=UserResponse)
 async def update_user_me(
     profile_in: UserProfileUpdate,
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     """Allow any authenticated user to update their own profile (username, email, password, avatar_url, preferences)."""
     repo = SqlUserRepository(session)
@@ -202,8 +202,8 @@ async def update_user_me(
 async def update_user_by_admin(
     user_id: str,
     update_in: UserAdminUpdate,
-    admin: UserModel = Depends(get_current_admin_user),
-    session: AsyncSession = Depends(get_db),
+    admin: Annotated[UserModel, Depends(get_current_admin_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     """Update user role, active status, credentials, or profile (Master Admin access required)."""
     repo = SqlUserRepository(session)
@@ -284,8 +284,8 @@ async def update_user_by_admin(
 @router.delete("/{user_id}")
 async def delete_user_by_admin(
     user_id: str,
-    admin: UserModel = Depends(get_current_admin_user),
-    session: AsyncSession = Depends(get_db),
+    admin: Annotated[UserModel, Depends(get_current_admin_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     """Permanently delete a user account (Master Admin access required)."""
     if user_id == admin.id:
@@ -307,8 +307,8 @@ async def delete_user_by_admin(
 @router.put("/me/preferences", response_model=UserResponse)
 async def update_preferences(
     pref_in: UserPreferencesUpdate,
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     repo = SqlUserRepository(session)
     updated_user = await repo.update_preferences(current_user.id, pref_in.preferences)
@@ -325,8 +325,8 @@ async def update_preferences(
 
 @router.get("/me/embedding")
 async def get_embedding(
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     repo = SqlUserRepository(session)
     embedding = await repo.get_embedding(current_user.id)
@@ -348,8 +348,8 @@ async def get_embedding(
 @router.put("/me/embedding")
 async def update_embedding(
     body: UserEmbeddingUpdate,
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     repo = SqlUserRepository(session)
     user_id = current_user.id
@@ -364,16 +364,16 @@ async def update_embedding(
 
 @router.get("/me/taste")
 async def export_my_taste_profile(
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     return await TasteService.export_user_taste_data(session, current_user.id)
 
 
 @router.post("/me/taste/reset")
 async def reset_my_taste_profile(
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     prof = await TasteService.reset_user_taste_profile(session, current_user.id)
     return {
@@ -386,8 +386,8 @@ async def reset_my_taste_profile(
 
 @router.delete("/me/taste")
 async def delete_my_taste_data(
-    current_user: UserModel = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> Any:
     await TasteService.delete_user_taste_data(session, current_user.id)
     return {"status": "deleted", "user_id": current_user.id}

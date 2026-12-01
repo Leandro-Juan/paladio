@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
-
 from app.domain.entities.taste import (
     InferredReason,
     TasteEvent,

@@ -4,7 +4,7 @@ import os
 import time
 from pathlib import Path
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.paths import resolve_runtime_data_dir
 
@@ -38,7 +38,7 @@ def _load_or_generate_wallet_key() -> str:
                     return content
                 time.sleep(0.05)
             raise RuntimeError("Existing wallet encryption key file is empty.")
-    except Exception:
+    except (OSError, RuntimeError, ValueError):
         if env == "production" or app_env == "production":
             raise RuntimeError(
                 "WALLET_ENCRYPTION_KEY must be explicitly configured or data volume must be writable."
@@ -80,6 +80,6 @@ def decrypt_wallet_secret(ciphertext: str | None) -> str | None:
     f = get_fernet()
     try:
         return f.decrypt(ciphertext.encode("utf-8")).decode("utf-8")
-    except Exception:
+    except (InvalidToken, ValueError, TypeError, AttributeError):
         # If decryption fails (e.g. legacy plain text), return as-is
         return ciphertext
