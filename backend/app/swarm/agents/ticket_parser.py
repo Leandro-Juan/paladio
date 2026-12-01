@@ -1,6 +1,6 @@
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 
 import dateparser
 from app.schemas.itinerary import BookingAnchors, FlightSegment, HotelAnchor
@@ -58,7 +58,9 @@ _DURATION_MIN_RE = re.compile(
     re.IGNORECASE,
 )
 
-_TIME_ONLY_RE = re.compile(r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})\b", re.I)
+_TIME_ONLY_RE = re.compile(
+    r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})\b", re.IGNORECASE
+)
 
 _HOTEL_PATTERNS = [
     # "<Hotel Name> booked in <City> from <d1> to <d2>"
@@ -134,7 +136,7 @@ def _extract_clause_datetimes(
 ) -> tuple[str | None, str | None, int | None]:
     """Extracts (departure_time, arrival_time, duration_minutes) from a flight clause."""
     arr_split = re.split(
-        r"\barriv(?:ing|al)\s+(?:at\s+)?", clause, maxsplit=1, flags=re.I
+        r"\barriv(?:ing|al)\s+(?:at\s+)?", clause, maxsplit=1, flags=re.IGNORECASE
     )
     dep_part = arr_split[0]
     arr_part = arr_split[1] if len(arr_split) > 1 else ""
@@ -174,8 +176,12 @@ def _extract_clause_datetimes(
 
     if duration_mins is None and dep_dt and arr_dt:
         try:
-            d0 = datetime.strptime(dep_dt, "%Y-%m-%d %H:%M")
-            d1 = datetime.strptime(arr_dt, "%Y-%m-%d %H:%M")
+            d0 = datetime.strptime(dep_dt, "%Y-%m-%d %H:%M").replace(
+                tzinfo=timezone.utc
+            )
+            d1 = datetime.strptime(arr_dt, "%Y-%m-%d %H:%M").replace(
+                tzinfo=timezone.utc
+            )
             diff = int((d1 - d0).total_seconds() // 60)
             if 15 <= diff <= 1800:
                 duration_mins = diff
@@ -251,7 +257,7 @@ def _extract_hotel_anchor(
                 r"^(?:and\s+)?(?:staying|booked|reserved)\s+(?:at|in)\s+(?:the\s+)?",
                 "",
                 raw_name,
-                flags=re.I,
+                flags=re.IGNORECASE,
             ).strip()
             raw_cin = (
                 m.group(3) if m.lastindex and m.lastindex >= 3 and m.group(3) else None
@@ -328,7 +334,7 @@ def parse_booking_text(text: str) -> BookingAnchors | None:
             re.search(
                 r"\b(?:return(?:ing)?|coming\s+back|flight\s+back|inbound)\b",
                 clause,
-                re.I,
+                re.IGNORECASE,
             )
         )
         route_m = _ROUTE_RE.search(clause)
@@ -370,7 +376,7 @@ def parse_booking_text(text: str) -> BookingAnchors | None:
                         r"^(?:i\s+have\s+a|have\s+a|a|the)\s+",
                         "",
                         candidate_airline,
-                        flags=re.I,
+                        flags=re.IGNORECASE,
                     ).title()
 
             is_reverse_of_outbound = (

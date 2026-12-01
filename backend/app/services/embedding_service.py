@@ -2,13 +2,9 @@ import asyncio
 import logging
 import os
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import httpx
-from pydantic import BaseModel
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.domain.interfaces.embedding_provider import IEmbeddingProvider
 from app.infrastructure.providers.onnx_embedding_provider import (
     DEFAULT_ONNX_MODEL,
@@ -25,13 +21,16 @@ from app.services.llm_service import (
     mask_api_key,
     resolve_ollama_base_url,
 )
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
 EMBEDDING_CONFIG_KEY = "embedding_config"
 REQUIRED_EMBEDDING_DIMENSION = 768
 
-SUPPORTED_EMBEDDING_PROVIDERS: Dict[str, Dict[str, Any]] = {
+SUPPORTED_EMBEDDING_PROVIDERS: dict[str, dict[str, Any]] = {
     "onnx": {
         "name": "Shipped ONNX (Local CPU)",
         "default_base_url": None,
@@ -118,11 +117,11 @@ SUPPORTED_EMBEDDING_PROVIDERS: Dict[str, Dict[str, Any]] = {
 class EmbeddingConfig(BaseModel):
     provider: str = "onnx"
     model: str = DEFAULT_ONNX_MODEL
-    api_key: Optional[str] = None
-    base_url: Optional[str] = None
+    api_key: str | None = None
+    base_url: str | None = None
 
 
-def _get_embedding_env_api_key(provider: str) -> Optional[str]:
+def _get_embedding_env_api_key(provider: str) -> str | None:
     specific = os.getenv("EMBEDDING_API_KEY", "").strip()
     if specific:
         return specific
@@ -140,7 +139,7 @@ class EmbeddingService:
     - All providers produce L2-normalized 768D vectors compatible with Paladio's pgvector schema.
     """
 
-    _cached_config: Optional[EmbeddingConfig] = None
+    _cached_config: EmbeddingConfig | None = None
 
     @classmethod
     def _invalidate_downstream_caches(cls) -> None:
@@ -165,9 +164,7 @@ class EmbeddingService:
             pass
 
     @classmethod
-    def get_default_onnx_config(
-        cls, model_name: Optional[str] = None
-    ) -> EmbeddingConfig:
+    def get_default_onnx_config(cls, model_name: str | None = None) -> EmbeddingConfig:
         model = model_name or os.getenv("FASTEMBED_MODEL") or DEFAULT_ONNX_MODEL
         return EmbeddingConfig(
             provider="onnx",
@@ -204,9 +201,7 @@ class EmbeddingService:
 
         effective_model = model or meta.get("default_model", DEFAULT_ONNX_MODEL)
         if provider == "ollama":
-            effective_base_url: Optional[str] = resolve_ollama_base_url(
-                base_url or None
-            )
+            effective_base_url: str | None = resolve_ollama_base_url(base_url or None)
         else:
             effective_base_url = base_url or meta.get("default_base_url")
 
@@ -289,8 +284,8 @@ class EmbeddingService:
         session: AsyncSession,
         provider: str,
         model: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
     ) -> EmbeddingConfig:
         """Update and persist active embedding configuration in PostgreSQL."""
         from app.db.models import SystemConfigModel
@@ -311,10 +306,10 @@ class EmbeddingService:
         result = await session.execute(stmt)
         record = result.scalar_one_or_none()
 
-        val: Dict[str, Any] = dict(record.value) if record and record.value else {}
-        provider_keys: Dict[str, str] = dict(val.get("provider_keys", {}))
-        provider_base_urls: Dict[str, str] = dict(val.get("provider_base_urls", {}))
-        provider_models: Dict[str, str] = dict(val.get("provider_models", {}))
+        val: dict[str, Any] = dict(record.value) if record and record.value else {}
+        provider_keys: dict[str, str] = dict(val.get("provider_keys", {}))
+        provider_base_urls: dict[str, str] = dict(val.get("provider_base_urls", {}))
+        provider_models: dict[str, str] = dict(val.get("provider_models", {}))
 
         if clean_provider == "onnx":
             provider_models["onnx"] = clean_model
@@ -359,7 +354,7 @@ class EmbeddingService:
             stripped_url = base_url.strip()
             if stripped_url:
                 if clean_provider == "ollama":
-                    effective_base_url: Optional[str] = resolve_ollama_base_url(
+                    effective_base_url: str | None = resolve_ollama_base_url(
                         stripped_url
                     )
                 else:
@@ -433,10 +428,10 @@ class EmbeddingService:
         if record is None or not record.value:
             return await cls.get_config_from_db(session)
 
-        val: Dict[str, Any] = dict(record.value)
-        provider_keys: Dict[str, str] = dict(val.get("provider_keys", {}))
-        provider_base_urls: Dict[str, str] = dict(val.get("provider_base_urls", {}))
-        provider_models: Dict[str, str] = dict(val.get("provider_models", {}))
+        val: dict[str, Any] = dict(record.value)
+        provider_keys: dict[str, str] = dict(val.get("provider_keys", {}))
+        provider_base_urls: dict[str, str] = dict(val.get("provider_base_urls", {}))
+        provider_models: dict[str, str] = dict(val.get("provider_models", {}))
 
         provider_keys.pop(clean_provider, None)
         provider_base_urls.pop(clean_provider, None)
@@ -461,7 +456,7 @@ class EmbeddingService:
     @classmethod
     async def get_configured_providers(
         cls, session: AsyncSession
-    ) -> Dict[str, Dict[str, Any]]:
+    ) -> dict[str, dict[str, Any]]:
         """Return map of configured/ready embedding providers and their available models."""
         from app.db.models import SystemConfigModel
 
@@ -471,12 +466,12 @@ class EmbeddingService:
         result = await session.execute(stmt)
         record = result.scalar_one_or_none()
 
-        db_provider_keys: Dict[str, str] = {}
-        provider_base_urls: Dict[str, str] = {}
-        provider_models: Dict[str, str] = {}
+        db_provider_keys: dict[str, str] = {}
+        provider_base_urls: dict[str, str] = {}
+        provider_models: dict[str, str] = {}
         active_provider = "onnx"
         active_model = DEFAULT_ONNX_MODEL
-        active_base_url: Optional[str] = None
+        active_base_url: str | None = None
 
         if record and record.value:
             val = record.value
@@ -491,7 +486,7 @@ class EmbeddingService:
             if val.get("provider") and active_base_url:
                 provider_base_urls[active_provider] = active_base_url
 
-        provider_keys: Dict[str, str] = dict(db_provider_keys)
+        provider_keys: dict[str, str] = dict(db_provider_keys)
         for prov_key in SUPPORTED_EMBEDDING_PROVIDERS:
             if prov_key == "onnx":
                 continue
@@ -506,7 +501,7 @@ class EmbeddingService:
             active_base_url if active_provider == "ollama" else None
         )
         ollama_root_url = _resolve_ollama_root_url(ollama_custom_url)
-        ollama_headers: Dict[str, str] = {}
+        ollama_headers: dict[str, str] = {}
         if provider_keys.get("ollama"):
             ollama_headers["Authorization"] = f"Bearer {provider_keys['ollama']}"
         try:
@@ -534,7 +529,7 @@ class EmbeddingService:
         except Exception:
             ollama_reachable = False
 
-        result_map: Dict[str, Dict[str, Any]] = {}
+        result_map: dict[str, dict[str, Any]] = {}
         for prov_key, meta in SUPPORTED_EMBEDDING_PROVIDERS.items():
             is_active = prov_key == active_provider
             has_key = bool(provider_keys.get(prov_key))
@@ -632,9 +627,7 @@ class EmbeddingService:
         )
 
     @classmethod
-    def get_provider(
-        cls, config: Optional[EmbeddingConfig] = None
-    ) -> IEmbeddingProvider:
+    def get_provider(cls, config: EmbeddingConfig | None = None) -> IEmbeddingProvider:
         """Synchronously resolves the active IEmbeddingProvider."""
         active_config = config or cls._cached_config or cls.get_fallback_config()
         meta = SUPPORTED_EMBEDDING_PROVIDERS.get(active_config.provider, {})
@@ -644,7 +637,7 @@ class EmbeddingService:
 
     @classmethod
     async def get_provider_async(
-        cls, session: Optional[AsyncSession] = None
+        cls, session: AsyncSession | None = None
     ) -> IEmbeddingProvider:
         """Asynchronously resolves the active IEmbeddingProvider, refreshing from DB if session is provided."""
         if session is not None:
@@ -661,10 +654,10 @@ class EmbeddingService:
     async def _resolve_provider_credentials(
         cls,
         provider: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        session: Optional[AsyncSession] = None,
-    ) -> Tuple[Optional[str], Optional[str]]:
+        api_key: str | None = None,
+        base_url: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> tuple[str | None, str | None]:
         """Resolve effective API key and base URL without leaking stored keys to untrusted URLs."""
         clean_provider = provider.lower().strip()
         meta = SUPPORTED_EMBEDDING_PROVIDERS.get(clean_provider, {})
@@ -683,7 +676,7 @@ class EmbeddingService:
         )
         effective_base_url = explicit_base_url
 
-        db_val: Dict[str, Any] = {}
+        db_val: dict[str, Any] = {}
         if session is not None and (not effective_key or not effective_base_url):
             from app.db.models import SystemConfigModel
 
@@ -758,10 +751,10 @@ class EmbeddingService:
         cls,
         provider: str,
         model: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        session: Optional[AsyncSession] = None,
-    ) -> Dict[str, Any]:
+        api_key: str | None = None,
+        base_url: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> dict[str, Any]:
         """Generate a test 768D embedding vector and verify dimension and latency."""
         clean_provider = provider.lower().strip()
         clean_model = model.strip()
@@ -834,10 +827,10 @@ class EmbeddingService:
     async def list_provider_models(
         cls,
         provider: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        session: Optional[AsyncSession] = None,
-    ) -> Dict[str, Any]:
+        api_key: str | None = None,
+        base_url: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> dict[str, Any]:
         """Query the live provider models endpoint and return embedding-capable model IDs."""
         clean_provider = provider.lower().strip()
         if clean_provider not in SUPPORTED_EMBEDDING_PROVIDERS:
@@ -897,7 +890,7 @@ class EmbeddingService:
                 timeout=10.0,
                 headers={"User-Agent": "Paladio/3.0"},
             ) as client:
-                models: List[str] = []
+                models: list[str] = []
 
                 if clean_provider == "google":
                     resp = await client.get(
@@ -913,11 +906,7 @@ class EmbeddingService:
                         if methods is not None and "embedContent" not in methods:
                             continue
                         raw_name = str(item.get("name") or "")
-                        model_id = (
-                            raw_name[len("models/") :]
-                            if raw_name.startswith("models/")
-                            else raw_name
-                        )
+                        model_id = raw_name.removeprefix("models/")
                         if model_id:
                             models.append(model_id)
 

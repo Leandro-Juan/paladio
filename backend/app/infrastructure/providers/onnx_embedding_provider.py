@@ -6,7 +6,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 from app.domain.interfaces.embedding_provider import IEmbeddingProvider
@@ -89,8 +89,8 @@ class OnnxEmbeddingProvider(IEmbeddingProvider):
     """
 
     _model_lock = threading.Lock()
-    _shared_models: dict[tuple[str, str | None, int], Any] = {}
-    _last_used: dict[tuple[str, str | None, int], float] = {}
+    _shared_models: ClassVar[dict[tuple[str, str | None, int], Any]] = {}
+    _last_used: ClassVar[dict[tuple[str, str | None, int], float]] = {}
 
     def __init__(
         self,

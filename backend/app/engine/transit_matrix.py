@@ -45,9 +45,10 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
     city_clean = city_slug(city_raw)
 
     try:
+        from sqlalchemy import select
+
         from app.db.models import TransitCacheModel, TransitCacheStatus
         from app.db.session import async_session
-        from sqlalchemy import select
     except (ImportError, ModuleNotFoundError) as e:
         logger.warning(f"Database session unavailable for transit cache check: {e}")
         return True
@@ -69,6 +70,7 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
                 if not cache_entry:
                     if not triggered:
                         import os
+
                         import redis
 
                         cancelled = False

@@ -5,6 +5,7 @@ Quotes have is_live=False and can NEVER trigger deals; used solely for baseline 
 """
 
 from datetime import date
+
 from app.db.models import LodgingOfferModel
 from app.engine.market.ports import LodgingQuote
 from app.engine.market.providers.base import BaseQuoteProvider, NoDataError
@@ -48,11 +49,8 @@ class HistoryQuoteProvider(BaseQuoteProvider):
                 f"No historical lodging records exist in database for {dest_upper}"
             )
 
-        nightly_cents = int(
-            round(
-                offer.price_total_cents
-                / max((offer.check_out - offer.check_in).days, 1)
-            )
+        nightly_cents = round(
+            offer.price_total_cents / max((offer.check_out - offer.check_in).days, 1)
         )
 
         return LodgingQuote(
@@ -100,8 +98,8 @@ class HistoryQuoteProvider(BaseQuoteProvider):
 
         quotes = []
         for o in offers:
-            nightly = int(
-                round(o.price_total_cents / max((o.check_out - o.check_in).days, 1))
+            nightly = round(
+                o.price_total_cents / max((o.check_out - o.check_in).days, 1)
             )
             quotes.append(
                 LodgingQuote(

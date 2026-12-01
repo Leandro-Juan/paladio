@@ -84,11 +84,11 @@ class RecomputeService:
                 leg = next_stop.transit_from_previous
                 transit_mins = 15  # Default reasonable transfer
                 if isinstance(leg, dict) and leg.get("duration_minutes"):
-                    transit_mins = int(round(float(leg["duration_minutes"])))
+                    transit_mins = round(float(leg["duration_minutes"]))
                 elif hasattr(leg, "duration_minutes") and getattr(
                     leg, "duration_minutes", 0
                 ):
-                    transit_mins = int(round(float(getattr(leg, "duration_minutes"))))
+                    transit_mins = round(float(leg.duration_minutes))
                 curr_time += transit_mins
                 total_time_mins += transit_mins
 
@@ -107,13 +107,13 @@ class RecomputeService:
                 if d.get("day") == day:
                     enriched_path = d.get("itinerary", {}).get("path", [])
                     for idx, p_item in enumerate(enriched_path):
-                        if idx < len(day_plan.itinerary.path):
-                            if "transit_from_previous" in p_item:
-                                day_plan.itinerary.path[
-                                    idx
-                                ].transit_from_previous = p_item[
-                                    "transit_from_previous"
-                                ]
+                        if (
+                            idx < len(day_plan.itinerary.path)
+                            and "transit_from_previous" in p_item
+                        ):
+                            day_plan.itinerary.path[idx].transit_from_previous = p_item[
+                                "transit_from_previous"
+                            ]
         except Exception as e:
             logger.warning(f"Could not refresh walking legs for Day {day}: {e}")
 

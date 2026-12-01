@@ -1,8 +1,8 @@
 """Unit tests for GoogleMapsRatingResolver without external network calls."""
 
 from unittest.mock import AsyncMock, patch
-import pytest
 
+import pytest
 from app.services.google_maps_rating_resolver import GoogleMapsRatingResolver
 
 
@@ -40,15 +40,21 @@ async def test_resolve_rating_live_scrape():
         "source": "google_maps",
         "fetched_at": "2026-10-25T14:00:00Z",
     }
-    with patch.object(
-        GoogleMapsRatingResolver, "get_cached_rating", new=AsyncMock(return_value=None)
-    ), patch.object(
-        GoogleMapsRatingResolver,
-        "scrape_rating",
-        new=AsyncMock(return_value=scraped_payload),
-    ), patch.object(
-        GoogleMapsRatingResolver, "set_cached_rating", new=AsyncMock()
-    ) as mock_set_cache:
+    with (
+        patch.object(
+            GoogleMapsRatingResolver,
+            "get_cached_rating",
+            new=AsyncMock(return_value=None),
+        ),
+        patch.object(
+            GoogleMapsRatingResolver,
+            "scrape_rating",
+            new=AsyncMock(return_value=scraped_payload),
+        ),
+        patch.object(
+            GoogleMapsRatingResolver, "set_cached_rating", new=AsyncMock()
+        ) as mock_set_cache,
+    ):
         result = await GoogleMapsRatingResolver.resolve_rating(
             poi_id="test-poi-456",
             name="Sensō-ji",

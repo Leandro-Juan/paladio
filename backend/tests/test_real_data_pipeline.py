@@ -7,7 +7,7 @@ baseline generation, and full 6-stage deal detection producing real trip proposa
 import os
 import sys
 import uuid
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from app.db.models import (
@@ -45,9 +45,7 @@ def _is_explicitly_called() -> bool:
         return True
     if any(a == "-k" or a.startswith("-k=") for a in args):
         return True
-    if any("::" in a for a in args):
-        return True
-    return False
+    return bool(any("::" in a for a in args))
 
 
 explicitly_called_only = pytest.mark.skipif(
@@ -62,7 +60,7 @@ explicitly_called_only = pytest.mark.skipif(
 async def test_ryanair_feed_live_without_api_keys():
     """Verifies that flight feed returns live, unauthenticated flight quotes."""
     feed = CompositeFlightFeed(timeout_sec=15.0)
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     date_from = today + timedelta(days=7)
     date_to = today + timedelta(days=28)
 
@@ -87,7 +85,7 @@ async def test_ryanair_feed_live_without_api_keys():
 async def test_open_lodging_feed_destination_summary():
     """Verifies destination-level lodging summary sampling without API keys."""
     feed = OpenLodgingFeed()
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     check_in = today + timedelta(days=14)
     check_out = check_in + timedelta(days=4)
 
@@ -107,7 +105,7 @@ async def test_real_flight_and_lodging_ingestion_and_daily_rollup(
 ):
     """Verifies live ingestion into market_price_ticks and price_daily rollup."""
     feed = CompositeFlightFeed()
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     date_from = today + timedelta(days=7)
     date_to = today + timedelta(days=21)
 
@@ -209,7 +207,7 @@ async def test_end_to_end_deal_detection_and_proposal_creation(
     await db_session.flush()
 
     # 2. Create DealWatchAlert
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     earliest = today + timedelta(days=7)
     latest = today + timedelta(days=28)
     alert_id = str(uuid.uuid4())

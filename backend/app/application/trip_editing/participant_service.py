@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any, Optional
-
-from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
 
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import TripExpenseModel, TripParticipantModel, UserModel
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +42,8 @@ class ParticipantService:
         name: str,
         user: UserModel | None,
         session: AsyncSession,
-        email: Optional[str] = None,
-        linked_user_id: Optional[str] = None,
+        email: str | None = None,
+        linked_user_id: str | None = None,
         role: str = "traveler",
     ) -> TripParticipantModel:
         await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)

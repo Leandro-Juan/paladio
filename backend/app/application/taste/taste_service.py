@@ -5,9 +5,6 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.adapters.repositories.sql_taste_repository import SqlTasteRepository
 from app.db.models import AttractionModel, TripParticipantModel, UserModel
 from app.domain.entities.taste import (
@@ -29,6 +26,8 @@ from app.engine.scoring.taste_engine import (
     TripTasteAggregator,
 )
 from app.services.embedding_service import EmbeddingService
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

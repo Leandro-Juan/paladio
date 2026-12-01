@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import numpy as np
 import pytest
-
 from app.core.security import create_access_token
 from app.db.models import SystemConfigModel, UserModel
 from app.infrastructure.providers.onnx_embedding_provider import (
@@ -17,8 +16,8 @@ from app.infrastructure.providers.remote_embedding_provider import (
 )
 from app.services.embedding_service import (
     EMBEDDING_CONFIG_KEY,
-    EmbeddingService,
     SUPPORTED_EMBEDDING_PROVIDERS,
+    EmbeddingService,
 )
 
 

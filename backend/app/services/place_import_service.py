@@ -13,9 +13,6 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.application.taste.taste_service import TasteService
 from app.db.models import (
     AttractionModel,
@@ -27,6 +24,8 @@ from app.infrastructure.providers.onnx_embedding_provider import (
     EmbeddingProviderError,
 )
 from app.services.embedding_service import EmbeddingService
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -273,11 +272,7 @@ def parse_google_maps_urls(urls: list[str]) -> list[ImportedPlaceCandidate]:
             ]
             dir_coords: list[tuple[float, float, str]] = []
             for seg in segments:
-                if (
-                    seg in ("maps", "dir")
-                    or seg.startswith("@")
-                    or seg.startswith("data=")
-                ):
+                if seg in ("maps", "dir") or seg.startswith(("@", "data=")):
                     continue
                 coord_m = re.match(
                     r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$", seg
@@ -488,16 +483,12 @@ def parse_place_import_payload(
             candidates.extend(parse_kml_or_kmz(content, is_kmz=True))
         elif fname.endswith(".kml") or b"<kml" in content[:1024].lower():
             candidates.extend(parse_kml_or_kmz(content, is_kmz=False))
-        elif (
-            fname.endswith(".json")
-            or fname.endswith(".geojson")
-            or fname.endswith(".csv")
-        ):
+        elif fname.endswith((".json", ".geojson", ".csv")):
             candidates.extend(parse_google_takeout_or_json(content, fname))
         else:
             # Try JSON then XML fallback
             stripped = content.lstrip()
-            if stripped.startswith(b"{") or stripped.startswith(b"["):
+            if stripped.startswith((b"{", b"[")):
                 candidates.extend(parse_google_takeout_or_json(content, "import.json"))
             else:
                 raise ValueError(
@@ -557,13 +548,16 @@ async def import_places_to_collection(
             loc = attr.location or {}
             a_lat = loc.get("latitude") if "latitude" in loc else loc.get("lat")
             a_lon = loc.get("longitude") if "longitude" in loc else loc.get("lng")
-            if a_lat is not None and a_lon is not None:
-                if (
+            if (
+                a_lat is not None
+                and a_lon is not None
+                and (
                     _haversine_meters(cand.lat, cand.lon, float(a_lat), float(a_lon))
                     <= 120.0
-                ):
-                    matched_id = attr.id
-                    break
+                )
+            ):
+                matched_id = attr.id
+                break
         if matched_id:
             matched_count += 1
             resolved_poi_ids.append(matched_id)

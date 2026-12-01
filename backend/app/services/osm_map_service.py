@@ -20,13 +20,11 @@ def _point_in_polygon(x: float, y: float, poly: list) -> bool:
     p1x, p1y = poly[0]
     for i in range(n + 1):
         p2x, p2y = poly[i % n]
-        if y > min(p1y, p2y):
-            if y <= max(p1y, p2y):
-                if x <= max(p1x, p2x):
-                    if p1y != p2y:
-                        xinters = (y - p1y) * (p2x - p1x) / (p2y - p1y) + p1x
-                    if p1x == p2x or x <= xinters:
-                        inside = not inside
+        if y > min(p1y, p2y) and y <= max(p1y, p2y) and x <= max(p1x, p2x):
+            if p1y != p2y:
+                xinters = (y - p1y) * (p2x - p1x) / (p2y - p1y) + p1x
+            if p1x == p2x or x <= xinters:
+                inside = not inside
         p1x, p1y = p2x, p2y
     return inside
 
@@ -226,18 +224,22 @@ class OSMMapService:
                     all_lons: list[float] = []
                     all_lats: list[float] = []
 
-                    def _extract(c: Any) -> None:
+                    def _extract(
+                        c: Any,
+                        lons: list[float] = all_lons,
+                        lats: list[float] = all_lats,
+                    ) -> None:
                         if isinstance(c, (list, tuple)):
                             if (
                                 len(c) == 2
                                 and isinstance(c[0], (float, int))
                                 and isinstance(c[1], (float, int))
                             ):
-                                all_lons.append(float(c[0]))
-                                all_lats.append(float(c[1]))
+                                lons.append(float(c[0]))
+                                lats.append(float(c[1]))
                             else:
                                 for sub in c:
-                                    _extract(sub)
+                                    _extract(sub, lons, lats)
 
                     _extract(coords)
                     if all_lons and all_lats:

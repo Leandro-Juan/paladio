@@ -185,6 +185,7 @@ async def test_poi_search_hotel_and_airport_anchors(
 ):
     """Verifies that querying 'hotel' or 'airport' returns trip-specific anchors."""
     import uuid
+
     from app.db.models import TripModel
 
     trip_id = f"test-trip-anchors-{uuid.uuid4()}"
@@ -397,6 +398,7 @@ async def test_poi_search_prioritizes_richer_info(
 async def test_poi_search_erased_city_and_download_flow(async_client: AsyncClient):
     """Verifies that an erased city database returns city_total_pois == 0, and that download/status endpoints work."""
     import os
+
     import redis
 
     redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")

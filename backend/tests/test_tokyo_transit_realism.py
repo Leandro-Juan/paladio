@@ -1,7 +1,7 @@
 import pytest
 from app.services.gtfs_route_service import (
-    get_gtfs_route_finder,
     calculate_haversine_km,
+    get_gtfs_route_finder,
 )
 from app.services.transit_service import synthesize_fallback_transit_leg
 

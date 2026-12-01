@@ -12,12 +12,13 @@ Assigns globally selected POIs to calendar days:
 from typing import Any
 
 import numpy as np
-from app.engine.transit_matrix import haversine_distance
-from app.engine.selection import SelectedPoi, _is_spatial_duplicate
-from app.engine.trip_frame import DayFrame, TripFrame
-from app.schemas.user import PacePreference
 from pydantic import BaseModel, Field
 from scipy.optimize import linear_sum_assignment
+
+from app.engine.selection import SelectedPoi, _is_spatial_duplicate
+from app.engine.transit_matrix import haversine_distance
+from app.engine.trip_frame import DayFrame, TripFrame
+from app.schemas.user import PacePreference
 
 
 class AssignedDay(BaseModel):

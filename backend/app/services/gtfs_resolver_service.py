@@ -6,6 +6,8 @@ import os
 import time
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import ClassVar
 
 import httpx
 from app.domain.city_key import (
@@ -87,8 +89,8 @@ class GTFSResolverService:
     - Zero mocked fallback guarantee: returns None if no feed is available.
     """
 
-    _catalog_cache: list[GTFSFeedInfo] = []
-    _inactive_catalog_cache: list[GTFSFeedInfo] = []
+    _catalog_cache: ClassVar[list[GTFSFeedInfo]] = []
+    _inactive_catalog_cache: ClassVar[list[GTFSFeedInfo]] = []
     _last_loaded_timestamp: float = 0.0
     _load_lock: asyncio.Lock = asyncio.Lock()
 
@@ -148,8 +150,9 @@ class GTFSResolverService:
                         resp = await client.get(CATALOG_REMOTE_URL, headers=headers)
                         resp.raise_for_status()
                         tmp_path = f"{catalog_path}.tmp"
-                        with open(tmp_path, "wb") as f:
-                            f.write(resp.content)
+                        await asyncio.to_thread(
+                            Path(tmp_path).write_bytes, resp.content
+                        )
                         os.replace(tmp_path, catalog_path)
                         logger.info(
                             f"Global GTFS catalog successfully saved ({len(resp.content)} bytes)."

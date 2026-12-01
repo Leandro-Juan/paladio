@@ -262,7 +262,7 @@ async def get_detailed_transit_leg(
 
             trip = data.get("trip", {})
             summary = trip.get("summary", {})
-            total_duration_mins = max(1, int(round(summary.get("time", 900) / 60)))
+            total_duration_mins = max(1, round(summary.get("time", 900) / 60))
 
             has_transit_step = False
             legs = trip.get("legs", [])
@@ -296,7 +296,7 @@ async def get_detailed_transit_leg(
 
                 for m_idx, m in enumerate(leg.get("maneuvers", [])):
                     instruction = m.get("instruction", "")
-                    m_time_mins = max(1, int(round(m.get("time", 60) / 60)))
+                    m_time_mins = max(1, round(m.get("time", 60) / 60))
                     m_dist_km = round(m.get("length", 0.0), 2)
                     transit_info = m.get("transit_info")
 
@@ -456,7 +456,7 @@ async def get_detailed_walking_leg(
 
             trip = data.get("trip", {})
             summary = trip.get("summary", {})
-            total_duration_mins = max(1, int(round(summary.get("time", 60) / 60)))
+            total_duration_mins = max(1, round(summary.get("time", 60) / 60))
 
             legs = trip.get("legs", [])
             full_geometry: list[list[float]] = []
@@ -473,7 +473,7 @@ async def get_detailed_walking_leg(
 
                 for m in leg.get("maneuvers", []):
                     instruction = m.get("instruction", "")
-                    m_time_mins = max(1, int(round(m.get("time", 60) / 60)))
+                    m_time_mins = max(1, round(m.get("time", 60) / 60))
                     m_dist_km = round(m.get("length", 0.0), 2)
                     b_idx = m.get("begin_shape_index", 0)
                     e_idx = m.get("end_shape_index", b_idx)
@@ -555,7 +555,7 @@ async def calculate_point_to_point_directions(
         dist_km = calculate_haversine_km(
             float(orig_lat), float(orig_lon), float(dest_lat), float(dest_lon)
         )
-        est_walk_mins = max(1, int(round((dist_km / 4.5) * 60)))
+        est_walk_mins = max(1, round((dist_km / 4.5) * 60))
 
         # Build progressive turn maneuvers when offline routing tiles are not loaded
         walk_steps: list[TransitStep] = []
@@ -576,7 +576,7 @@ async def calculate_point_to_point_directions(
             # Multi-segment pedestrian steps
             # 1. Depart origin
             d1_km = round(min(0.3, dist_km * 0.15), 2)
-            t1 = max(2, int(round(d1_km / 4.5 * 60)))
+            t1 = max(2, round(d1_km / 4.5 * 60))
             lat1 = float(orig_lat) + (float(dest_lat) - float(orig_lat)) * 0.15
             lon1 = float(orig_lon) + (float(dest_lon) - float(orig_lon)) * 0.15
             walk_steps.append(
@@ -592,9 +592,7 @@ async def calculate_point_to_point_directions(
             d2_km = round(dist_km - d1_km - min(0.3, dist_km * 0.15), 2)
             t2 = max(
                 3,
-                est_walk_mins
-                - t1
-                - max(2, int(round(min(0.3, dist_km * 0.15) / 4.5 * 60))),
+                est_walk_mins - t1 - max(2, round(min(0.3, dist_km * 0.15) / 4.5 * 60)),
             )
             lat2 = float(orig_lat) + (float(dest_lat) - float(orig_lat)) * 0.85
             lon2 = float(orig_lon) + (float(dest_lon) - float(orig_lon)) * 0.85
@@ -805,8 +803,8 @@ def synthesize_fallback_transit_leg(
         r_type = gtfs_res["route_1"].get("type", "Metro")
         w1_km = gtfs_res.get("walk1_km", walk1_dist)
         w2_km = gtfs_res.get("walk2_km", walk2_dist)
-        w1_dur = max(2, int(round(w1_km / 4.5 * 60)))
-        w2_dur = max(2, int(round(w2_km / 4.5 * 60)))
+        w1_dur = max(2, round(w1_km / 4.5 * 60))
+        w2_dur = max(2, round(w2_km / 4.5 * 60))
         t_dur = max(5, dur_mins - w1_dur - w2_dur)
 
         # Build transit geometry along the actual intermediate station coordinates
@@ -914,12 +912,10 @@ def synthesize_fallback_transit_leg(
         w2_km = gtfs_res.get("walk2_km", walk2_dist)
         walk_transfer_km = gtfs_res.get("walk_transfer_km", 0.0)
         transfer_walk_mins = (
-            max(1, int(round(walk_transfer_km / 4.5 * 60)))
-            if walk_transfer_km > 0.03
-            else 0
+            max(1, round(walk_transfer_km / 4.5 * 60)) if walk_transfer_km > 0.03 else 0
         )
-        w1_dur = max(2, int(round(w1_km / 4.5 * 60)))
-        w2_dur = max(2, int(round(w2_km / 4.5 * 60)))
+        w1_dur = max(2, round(w1_km / 4.5 * 60))
+        w2_dur = max(2, round(w2_km / 4.5 * 60))
         remaining_dur = max(8, dur_mins - w1_dur - w2_dur - transfer_walk_mins - 3)
         t1_dur = max(4, int(remaining_dur * 0.5))
         t2_dur = max(4, remaining_dur - t1_dur)
@@ -1086,8 +1082,8 @@ def synthesize_fallback_transit_leg(
         r_type = gtfs_res["route_1"].get("type", "Metro")
         w1_km = gtfs_res.get("walk1_km", walk1_dist)
         w2_km = gtfs_res.get("walk2_km", walk2_dist)
-        w1_dur = max(2, int(round(w1_km / 4.5 * 60)))
-        w2_dur = max(2, int(round(w2_km / 4.5 * 60)))
+        w1_dur = max(2, round(w1_km / 4.5 * 60))
+        w2_dur = max(2, round(w2_km / 4.5 * 60))
         t_dur = max(5, dur_mins - w1_dur - w2_dur)
 
         walk1_geom = (
@@ -1386,7 +1382,7 @@ async def ensure_walking_legs_populated(
                 else:
                     leg_geometry: list[list[float]] = []
                     trans_dur = (
-                        int(round(float(existing_transit.get("duration_mins", 20))))
+                        round(float(existing_transit.get("duration_mins", 20)))
                         if isinstance(existing_transit, dict)
                         and existing_transit.get("duration_mins") is not None
                         else 20
@@ -1415,7 +1411,7 @@ async def ensure_walking_legs_populated(
                                     c_trip = c_resp.json().get("trip", {})
                                     c_summary = c_trip.get("summary", {})
                                     trans_dur = max(
-                                        1, int(round(c_summary.get("time", 1200) / 60))
+                                        1, round(c_summary.get("time", 1200) / 60)
                                     )
                                     c_legs = c_trip.get("legs", [])
                                     for cl in c_legs:
@@ -1563,9 +1559,7 @@ class TransitService:
             or derived_status in ("BUILDING", "QUEUED")
             or status in ("BUILDING", "QUEUED")
         ):
-            if not task_alive and is_stale_build:
-                final_status = "FAILED"
-            elif not task_alive:
+            if not task_alive and is_stale_build or not task_alive:
                 final_status = "FAILED"
             else:
                 final_status = (
@@ -1579,9 +1573,11 @@ class TransitService:
             derived_status == "FAILED" or gtfs_status == "FAILED" or status == "FAILED"
         ):
             final_status = "FAILED"
-        elif is_stale_build and derived_status != "READY":
-            final_status = "NOT_REQUESTED"
-        elif derived_status in ("PENDING", "NOT_REQUESTED"):
+        elif (
+            is_stale_build
+            and derived_status != "READY"
+            or derived_status in ("PENDING", "NOT_REQUESTED")
+        ):
             final_status = "NOT_REQUESTED"
         else:
             final_status = derived_status

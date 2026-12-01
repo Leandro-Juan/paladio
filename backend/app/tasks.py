@@ -237,10 +237,10 @@ async def _run_enrich_tier12_city_pois(
     from app.engine.hydration.document_builder import PoiDocumentBuilder
     from app.engine.hydration.facet_extractor import FacetExtractor
     from app.infrastructure.providers.neighborhood_resolver import NeighborhoodResolver
-    from app.services.embedding_service import EmbeddingService
     from app.infrastructure.providers.wikimedia_enrichment_provider import (
         WikimediaEnrichmentProvider,
     )
+    from app.services.embedding_service import EmbeddingService
     from app.services.poi_pricing_service import PoiPricingService
     from app.utils.opening_hours_parser import parse_osm_opening_hours
 
@@ -568,10 +568,10 @@ async def _run_enrich_long_tail_city_pois(
     from app.db.models import AttractionModel, CityModel
     from app.engine.hydration.document_builder import PoiDocumentBuilder
     from app.engine.hydration.facet_extractor import FacetExtractor
-    from app.services.embedding_service import EmbeddingService
     from app.infrastructure.providers.wikimedia_enrichment_provider import (
         WikimediaEnrichmentProvider,
     )
+    from app.services.embedding_service import EmbeddingService
     from app.utils.opening_hours_parser import parse_osm_opening_hours
 
     name = " ".join(city_name.strip().split()).title()
@@ -919,7 +919,7 @@ def hydrate_city_pipeline_task(self, city_name: str, force: bool = False):
             "stage3": stage3_result,
         }
     except Exception as exc:
-        logger.error(f"Hydration pipeline failed for {city_name}: {exc}", exc_info=True)
+        logger.exception("Hydration pipeline failed for %s", city_name)
         _publish_city_hydration_event(
             "HYDRATION_FAILED",
             city_id=city_clean,
@@ -1810,10 +1810,9 @@ def cleanup_city_gtfs_resources(city_clean: str) -> None:
         gtfs_dest_dir.startswith(gtfs_base_prefix)
         and gtfs_dest_dir != gtfs_base
         and os.path.commonpath([gtfs_base, gtfs_dest_dir]) == gtfs_base
-    ):
-        if os.path.exists(gtfs_dest_dir):
-            shutil.rmtree(gtfs_dest_dir, ignore_errors=True)
-            logger.info(f"Removed GTFS feed directory: {gtfs_dest_dir}")
+    ) and os.path.exists(gtfs_dest_dir):
+        shutil.rmtree(gtfs_dest_dir, ignore_errors=True)
+        logger.info(f"Removed GTFS feed directory: {gtfs_dest_dir}")
 
     tmp_base = os.path.realpath("/tmp")
     tmp_base_prefix = os.path.join(tmp_base, "")
@@ -1822,12 +1821,11 @@ def cleanup_city_gtfs_resources(city_clean: str) -> None:
         zip_tmp.startswith(tmp_base_prefix)
         and zip_tmp != tmp_base
         and os.path.commonpath([tmp_base, zip_tmp]) == tmp_base
-    ):
-        if os.path.exists(zip_tmp):
-            try:
-                os.remove(zip_tmp)
-            except OSError:
-                pass
+    ) and os.path.exists(zip_tmp):
+        try:
+            os.remove(zip_tmp)
+        except OSError:
+            pass
 
     # Valhalla container restart no longer needed (transit compilation decommissioned)
 
@@ -2081,11 +2079,13 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                 ),
                 "Accept": "application/zip, application/octet-stream, */*",
             }
-            with httpx.Client(follow_redirects=True, timeout=60.0) as client:
-                with client.stream("GET", gtfs_url, headers=download_headers) as resp:
-                    resp.raise_for_status()
-                    with open(zip_tmp, "wb") as out_f:
-                        out_f.writelines(resp.iter_bytes(chunk_size=65536))
+            with (
+                httpx.Client(follow_redirects=True, timeout=60.0) as client,
+                client.stream("GET", gtfs_url, headers=download_headers) as resp,
+            ):
+                resp.raise_for_status()
+                with open(zip_tmp, "wb") as out_f:
+                    out_f.writelines(resp.iter_bytes(chunk_size=65536))
 
             with zipfile.ZipFile(zip_tmp, "r") as zip_ref:
                 target_base = os.path.abspath(gtfs_dest_dir)
@@ -2453,6 +2453,7 @@ def daily_market_pipeline_task(
     Guarded by Redis lock 'paladio:market:daily_chain_lock' to prevent overlapping runs.
     """
     import redis
+
     from app.celery_app import redis_url
     from app.engine.market.baselines import compute_route_baselines
     from app.engine.market.config import config

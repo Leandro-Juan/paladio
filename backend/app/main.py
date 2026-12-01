@@ -4,7 +4,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.agent import trip_agent_router
 from app.api.auth import router as auth_router
 from app.api.calendar import router as calendar_router
 from app.api.currency import router as currency_router
@@ -21,11 +23,10 @@ from app.infrastructure.scoring.hybrid_scorer import HybridSovereignScorer
 from app.services.trip_generation_manager import TripGenerationManager
 from app.services.updater_service import get_current_installed_version
 from app.swarm.graph import create_swarm
-from app.agent import trip_agent_router
 
 try:
     from app.mcp import mount_mcp_app
-except (ImportError, Exception):
+except (ImportError, OSError, RuntimeError, ValueError, TypeError):
     mount_mcp_app = None
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,14 @@ async def lifespan(app: FastAPI):
         logger.info(
             "Dynamically initialized POI price catalog and city currencies from PostgreSQL"
         )
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        OSError,
+        ValueError,
+        TypeError,
+        RuntimeError,
+        ImportError,
+    ) as e:
         logger.warning(f"Could not initialize catalog from DB on startup: {e}")
 
     # Dynamically initialize active LLM & Embedding configurations from PostgreSQL
@@ -83,17 +91,25 @@ async def lifespan(app: FastAPI):
         logger.info(
             f"Dynamically initialized Embedding Service: {active_embed_cfg.provider} / {active_embed_cfg.model}"
         )
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        OSError,
+        ValueError,
+        TypeError,
+        RuntimeError,
+        ImportError,
+    ) as e:
         logger.warning(
             f"Could not initialize LLM/Embedding configuration from DB on startup: {e}"
         )
 
     # Dynamically initialize external API secrets from PostgreSQL
     try:
-        from app.db.session import async_session
-        from app.db.models import SystemConfigModel
-        from app.engine.market.config import set_runtime_aviasales_token
         from sqlalchemy import select
+
+        from app.db.models import SystemConfigModel
+        from app.db.session import async_session
+        from app.engine.market.config import set_runtime_aviasales_token
 
         async with async_session() as db_session:
             res = await db_session.execute(
@@ -107,7 +123,15 @@ async def lifespan(app: FastAPI):
                     logger.info(
                         "Dynamically initialized Aviasales API token from database"
                     )
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        OSError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        RuntimeError,
+        ImportError,
+    ) as e:
         logger.warning(f"Could not initialize secrets from DB on startup: {e}")
 
     app.state.trip_generation_manager = TripGenerationManager(app)
@@ -119,7 +143,7 @@ async def lifespan(app: FastAPI):
             logger.info(
                 f"Reconciled {reconciled} interrupted trip generation job(s) on startup"
             )
-    except Exception as e:
+    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Could not reconcile interrupted trip generation jobs: {e}")
 
     yield
@@ -197,5 +221,5 @@ app.include_router(trip_agent_router)
 if mount_mcp_app:
     try:
         mount_mcp_app(app, "/mcp")
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, TypeError, AttributeError) as e:
         logger.warning(f"Could not mount MCP app: {e}")

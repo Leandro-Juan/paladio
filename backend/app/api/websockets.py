@@ -3,7 +3,9 @@ import json
 import logging
 import os
 import uuid
+from contextlib import suppress
 
+import anyio
 from app.core.security import decode_access_token
 from app.services.trip_generation_manager import TripGenerationManager
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -81,10 +83,26 @@ async def websocket_endpoint(websocket: WebSocket):
                 msg = await outbound_queue.get()
                 try:
                     await websocket.send_text(json.dumps(msg, default=str))
-                except Exception as e:
+                except (
+                    WebSocketDisconnect,
+                    anyio.EndOfStream,
+                    anyio.ClosedResourceError,
+                    anyio.BrokenResourceError,
+                    OSError,
+                    RuntimeError,
+                    TypeError,
+                    ValueError,
+                ) as e:
                     logger.error(f"Failed to serialize/send websocket message: {e}")
                 outbound_queue.task_done()
-        except Exception as e:
+        except (
+            WebSocketDisconnect,
+            anyio.EndOfStream,
+            anyio.ClosedResourceError,
+            anyio.BrokenResourceError,
+            OSError,
+            RuntimeError,
+        ) as e:
             logger.debug(f"Writer task closed: {e}")
 
     writer = asyncio.create_task(writer_task())
@@ -202,7 +220,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     except asyncio.CancelledError:
                         pass
                     except Exception as exc:
-                        logger.error(f"Feedback error: {exc}", exc_info=True)
+                        logger.exception("Feedback error")
                         try:
                             outbound_queue.put_nowait(
                                 {"event": "ERROR", "status": str(exc)}
@@ -217,14 +235,19 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         logger.info("WebSocket client disconnected")
     except Exception as e:
-        logger.error(f"Internal server error: {e}", exc_info=True)
+        logger.exception("Internal server error")
         error_msg = str(e)
         if len(error_msg) > 120:
             error_msg = error_msg[:117] + "..."
-        try:
+        with suppress(
+            WebSocketDisconnect,
+            anyio.EndOfStream,
+            anyio.ClosedResourceError,
+            anyio.BrokenResourceError,
+            OSError,
+            RuntimeError,
+        ):
             await websocket.close(code=1011, reason=error_msg)
-        except Exception:
-            pass
     finally:
         manager.unregister_ws(outbound_queue)
         heartbeat.cancel()

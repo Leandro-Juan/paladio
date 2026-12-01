@@ -8,19 +8,22 @@ Powered by HybridRetriever:
 """
 
 import asyncio
-from difflib import SequenceMatcher
 import json
 import logging
 import math
+import os
 import re
 import unicodedata
 import uuid
-from typing import Any
+from contextlib import suppress
+from difflib import SequenceMatcher
+from typing import Annotated, Any
 
+import httpx
+import redis
 from app.adapters.repositories.sql_city_repository import SqlCityRepository
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
 from app.api.deps import get_optional_user
-from app.domain.city_key import city_slug
 from app.db.models import (
     AttractionModel,
     CityModel,
@@ -29,6 +32,7 @@ from app.db.models import (
     UserModel,
 )
 from app.db.session import get_db
+from app.domain.city_key import city_slug
 from app.engine.retrieval.hybrid_retriever import (
     HybridRetriever,
     compute_info_richness_score,
@@ -41,9 +45,16 @@ from app.services.wikimedia_photo_resolver import (
     is_generic_placeholder_poi,
 )
 from app.utils.opening_hours_parser import parse_osm_opening_hours
+from celery.exceptions import CeleryError
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from google.genai.errors import APIError
+from kombu.exceptions import KombuError
+from openai import OpenAIError
+from primp import PrimpError
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 from sqlalchemy import Float, and_, case, cast, delete, func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -594,7 +605,7 @@ def _extract_transit_info(
 
     return {
         "type": transit_mode,
-        "lines": sorted(list(dict.fromkeys(lines))) if lines else [],
+        "lines": sorted(dict.fromkeys(lines)) if lines else [],
         "operator": operator,
         "network": tags.get("network") or operator,
         "station_type": station_type,
@@ -748,12 +759,21 @@ async def _enrich_items_with_photos(items: list[PoiSearchItem], city: str = "") 
             if cached and len(cached) > 0:
                 item.photo_url = cached[0].get("url")
                 item.thumbnail_url = cached[0].get("thumbnail_url") or item.photo_url
-        except Exception as e:
+        except (
+            SQLAlchemyError,
+            RedisError,
+            OSError,
+            ValueError,
+            TypeError,
+            LookupError,
+            RuntimeError,
+        ) as e:
             logger.debug(f"Failed to check photo cache for {item.name}: {e}")
 
 
 @router.get("/search", response_model=PoiSearchResponse)
 async def search_pois(
+    session: Annotated[AsyncSession, Depends(get_db)],
     city: str = Query(..., description="Destination city name (e.g. Madrid)"),
     query: str = Query("", description="Search query: POI name or natural language"),
     category: str | None = Query(
@@ -785,8 +805,7 @@ async def search_pois(
     custom_only: bool = Query(
         False, description="Filter to only user-created custom POIs"
     ),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     # Normalize parameter values when called programmatically (where Query/Depends objects remain default)
     if hasattr(current_user, "dependency") or not isinstance(current_user, UserModel):
@@ -885,10 +904,7 @@ async def search_pois(
 
     # Check if city hydration is currently active
     is_hydrating = False
-    try:
-        import os
-        import redis
-
+    with suppress(RedisError, OSError, ValueError, TypeError):
         redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
         r = redis.from_url(redis_url)
         if city_total_pois == 0:
@@ -898,8 +914,6 @@ async def search_pois(
             )
         else:
             is_hydrating = bool(r.exists(f"paladio:lock:hydrate_city:{city_clean}"))
-    except Exception:
-        pass
 
     def _make_search_response(**kwargs) -> PoiSearchResponse:
         kwargs.setdefault("city_total_pois", city_total_pois)
@@ -1018,7 +1032,7 @@ async def search_pois(
                 parts = [float(x.strip()) for x in pair.split(",") if x.strip()]
                 if len(parts) == 2:
                     polygon_pts.append((parts[0], parts[1]))
-        except Exception as e:
+        except (ValueError, TypeError, AttributeError) as e:
             logger.debug(f"Failed to parse polygon parameter: {e}")
 
     day_bounds: tuple[float, float, float, float] | None = None
@@ -1027,7 +1041,7 @@ async def search_pois(
             parts = [float(x.strip()) for x in bounds.split(",")]
             if len(parts) == 4:
                 day_bounds = (parts[0], parts[1], parts[2], parts[3])
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             day_bounds = None
 
     if not day_bounds and polygon_pts:
@@ -1072,7 +1086,14 @@ async def search_pois(
                             max(lats) + 0.015,
                             max(lngs) + 0.015,
                         )
-        except Exception as e:
+        except (
+            SQLAlchemyError,
+            OSError,
+            ValueError,
+            TypeError,
+            LookupError,
+            AttributeError,
+        ) as e:
             logger.debug(f"Failed to resolve day territory bounds: {e}")
 
     if circle_bounds and not bounds:
@@ -1499,7 +1520,14 @@ async def search_pois(
                         "destination_iata"
                     ) or itin.get("destination_iata")
                     if dest_iata:
-                        try:
+                        with suppress(
+                            OSError,
+                            ValueError,
+                            TypeError,
+                            LookupError,
+                            AttributeError,
+                            RuntimeError,
+                        ):
                             from app.services.airport_service import get_airport_service
 
                             ap_info = get_airport_service().get_airport(str(dest_iata))
@@ -1507,8 +1535,6 @@ async def search_pois(
                                 a_name = f"{ap_info.name} ({ap_info.iata_code})"
                                 a_lat = float(ap_info.latitude)
                                 a_lng = float(ap_info.longitude)
-                        except Exception:
-                            pass
                 if a_name:
                     airport_item = PoiSearchItem(
                         id=f"trip_airport_{trip_id}",
@@ -1686,7 +1712,7 @@ async def search_pois(
                         loaded = json.loads(p_emb)
                         if isinstance(loaded, list):
                             emb_list = [float(x) for x in loaded]
-                    except Exception as parse_err:
+                    except (ValueError, TypeError) as parse_err:
                         logger.debug(
                             "Failed parsing embedding JSON string: %s", parse_err
                         )
@@ -1759,7 +1785,15 @@ async def search_pois(
         query_vector = await embedding_provider.embed_text(
             clean_query, input_type="query"
         )
-    except Exception:
+    except (
+        httpx.HTTPError,
+        OpenAIError,
+        APIError,
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+    ):
         query_vector = None
 
     candidates = await HybridRetriever.search_hybrid(
@@ -1850,7 +1884,7 @@ async def search_pois(
             select(func.count()).select_from(AttractionModel).where(*count_filters)
         )
         db_total = (await session.execute(count_stmt)).scalar() or 0
-    except Exception:
+    except (SQLAlchemyError, OSError, ValueError, RuntimeError):
         db_total = 0
 
     target_cats_set = {c.lower() for c in (sq.target_categories or [])}
@@ -1948,7 +1982,7 @@ async def search_pois(
 @router.post("/{city}/download")
 async def download_city_pois(
     city: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """
     Triggers asynchronous POI download and hydration for the specified city.
@@ -1963,11 +1997,10 @@ async def download_city_pois(
 
         task = hydrate_city_pipeline_task.delay(city_name=city.strip(), force=True)
         task_id = task.id
-    except Exception as e:
+    except (CeleryError, KombuError, OSError, RuntimeError) as e:
         logger.warning(
             f"Could not queue Celery hydration task for {city}: {e}. Running in-process fallback."
         )
-        import asyncio
         from app.tasks import (
             _run_enrich_long_tail_city_pois,
             _run_enrich_tier12_city_pois,
@@ -1986,15 +2019,10 @@ async def download_city_pois(
         task_id = "in_process"
 
     # Set active hydration flag in Redis
-    try:
-        import os
-        import redis
-
+    with suppress(RedisError, OSError, ValueError, TypeError):
         redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
         r = redis.from_url(redis_url)
         r.set(f"paladio:city_hydration_active:{city_clean}", "1", ex=1800)
-    except Exception:
-        pass
 
     return {
         "status": "initiated",
@@ -2007,7 +2035,7 @@ async def download_city_pois(
 @router.get("/city/{city}/status")
 async def get_city_pois_status(
     city: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """
     Checks the status and total POIs count for a city database.
@@ -2030,10 +2058,7 @@ async def get_city_pois_status(
     count = (await session.execute(stmt)).scalar() or 0
 
     is_hydrating = False
-    try:
-        import os
-        import redis
-
+    with suppress(RedisError, OSError, ValueError, TypeError):
         redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
         r = redis.from_url(redis_url)
         if count == 0:
@@ -2043,8 +2068,6 @@ async def get_city_pois_status(
             )
         else:
             is_hydrating = bool(r.exists(f"paladio:lock:hydrate_city:{city_clean}"))
-    except Exception:
-        pass
 
     return {
         "city": city.strip(),
@@ -2056,7 +2079,7 @@ async def get_city_pois_status(
 @router.post("/batch-photos", response_model=BatchPhotoResponse)
 async def batch_resolve_photos(
     req: BatchPhotoRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> BatchPhotoResponse:
     """Resolves photos for a batch of POIs concurrently, using Redis cache and Wikimedia."""
     resolved: dict[str, PoiPhotoItem | None] = {}
@@ -2125,7 +2148,18 @@ async def batch_resolve_photos(
                         resolved[key] = PoiPhotoItem(**photos[0])
                     else:
                         resolved[key] = None
-                except Exception as err:
+                except (
+                    SQLAlchemyError,
+                    RedisError,
+                    httpx.HTTPError,
+                    PrimpError,
+                    OSError,
+                    ValueError,
+                    TypeError,
+                    LookupError,
+                    AttributeError,
+                    RuntimeError,
+                ) as err:
                     logger.debug(f"Failed to resolve photo for {it.name}: {err}")
                     resolved[key] = None
 
@@ -2422,11 +2456,11 @@ def _haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> flo
 
 @router.get("/check-duplicate", response_model=PoiDuplicateCheckResponse)
 async def check_duplicate_poi(
+    session: Annotated[AsyncSession, Depends(get_db)],
     city: str = Query(..., description="Destination city name"),
     name: str = Query(..., min_length=1, description="Proposed POI name"),
     lat: float | None = Query(None, description="Proposed latitude"),
     lng: float | None = Query(None, description="Proposed longitude"),
-    session: AsyncSession = Depends(get_db),
 ) -> PoiDuplicateCheckResponse:
     """Checks if a similar POI already exists in the database by name or proximity."""
     clean_city = city.strip()
@@ -2520,6 +2554,7 @@ async def check_duplicate_poi(
 @router.get("/{poi_id}", response_model=PoiDetailResponse)
 async def get_poi_details(
     poi_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     name: str | None = Query(
         None, description="Optional POI name for fallback photo resolution"
     ),
@@ -2539,8 +2574,7 @@ async def get_poi_details(
         None, description="Preferred language ISO code, e.g. 'en', 'es', 'ja', 'fr'"
     ),
     request: Request = None,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> PoiDetailResponse:
     """Retrieves full POI details and dynamically resolves real photos and localized descriptions from Wikimedia/Wikipedia."""
     from app.services.translation_service import (
@@ -2892,7 +2926,17 @@ async def get_poi_details(
             )
             if resolved_rating:
                 scoring_dict = resolved_rating
-        except Exception as r_err:
+        except (
+            SQLAlchemyError,
+            httpx.HTTPError,
+            PrimpError,
+            OSError,
+            ValueError,
+            TypeError,
+            LookupError,
+            AttributeError,
+            RuntimeError,
+        ) as r_err:
             logger.debug(f"Live rating resolution failed for {poi.id}: {r_err}")
 
     if not poi.wikidata_id and tags.get("wikidata"):
@@ -3006,7 +3050,7 @@ async def get_poi_details(
                 updated_meta["tags"] = updated_tags
                 poi.metadata_field = updated_meta
             await session.commit()
-        except Exception as e:
+        except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
             logger.debug(f"Failed to persist description for poi {poi.id}: {e}")
 
     attrs = _extract_poi_attributes(poi, meta, tags)
@@ -3064,7 +3108,7 @@ async def get_poi_details(
 @router.post("", response_model=PoiDetailResponse)
 async def create_poi(
     poi_in: PoiCreateRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> PoiDetailResponse:
     """Creates a custom POI and persists it in PostgreSQL."""
     clean_city = poi_in.city.strip()
@@ -3089,7 +3133,7 @@ async def create_poi(
         try:
             hh, mm = map(int, val.strip().split(":"))
             return max(0, min(1440, hh * 60 + mm))
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             return None
 
     if poi_in.weekly_hours and len(poi_in.weekly_hours) == 7:
@@ -3269,7 +3313,7 @@ async def create_poi(
 async def update_poi(
     poi_id: str,
     update_in: PoiUpdateRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> PoiDetailResponse:
     """Updates an existing POI attributes in PostgreSQL."""
     attraction = await session.get(AttractionModel, poi_id)
@@ -3437,7 +3481,7 @@ class PoiTranslateResponse(BaseModel):
 async def translate_poi_description(
     poi_id: str,
     payload: PoiTranslateRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> PoiTranslateResponse:
     """Translates a POI description into target_lang on demand and caches it in PostgreSQL."""
     from app.services.translation_service import (
@@ -3522,7 +3566,13 @@ async def translate_poi_description(
             updated_meta["tags"] = updated_tags
             attraction.metadata_field = updated_meta
             await session.commit()
-        except Exception as cache_err:
+        except (
+            SQLAlchemyError,
+            OSError,
+            ValueError,
+            TypeError,
+            RuntimeError,
+        ) as cache_err:
             logger.debug(f"Failed to cache translation for poi {poi_id}: {cache_err}")
 
     return PoiTranslateResponse(
@@ -3537,7 +3587,7 @@ async def translate_poi_description(
 @router.delete("/{poi_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_poi(
     poi_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
     """Deletes a manually created custom POI."""
     res = await session.execute(
@@ -3566,4 +3616,3 @@ async def delete_poi(
 
     await session.delete(attraction)
     await session.commit()
-    return None

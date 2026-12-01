@@ -101,7 +101,7 @@ async def generate_health_report(city: str | None = None) -> None:
         target_uniform_val = 1.0 / np.sqrt(768)
 
         for row in rows:
-            p_id, p_name, p_cat, emb = row
+            p_id, p_name, _p_cat, emb = row
             if emb is not None:
                 if isinstance(emb, str):
                     try:
@@ -205,7 +205,7 @@ async def verify_invented_vector(
     print("⚡ Generating 768D dense embedding via OnnxEmbeddingProvider (fastembed)...")
     vector = await provider.embed_text(query_prompt, input_type="query")
     print(
-        f"✓ Vector generated: dim={len(vector)}, L2-norm={sum(x*x for x in vector)**0.5:.4f}"
+        f"✓ Vector generated: dim={len(vector)}, L2-norm={sum(x * x for x in vector) ** 0.5:.4f}"
     )
 
     engine = create_async_engine(DATABASE_URL, poolclass=NullPool, echo=False)

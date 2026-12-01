@@ -1,6 +1,6 @@
 import asyncio
 import uuid
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -103,8 +103,8 @@ async def test_generate_trip_persists_without_websocket_and_preserves_metadata(
     token = create_access_token(subject=uid)
     headers = {"Authorization": f"Bearer {token}"}
 
-    start_d = (date.today() + timedelta(days=10)).isoformat()
-    end_d = (date.today() + timedelta(days=12)).isoformat()
+    start_d = (datetime.now(timezone.utc).date() + timedelta(days=10)).isoformat()
+    end_d = (datetime.now(timezone.utc).date() + timedelta(days=12)).isoformat()
 
     async def handler(action, data, user_msg, thread_id):
         yield {"event": "STARTING_INFERENCE", "status": "running"}
@@ -234,8 +234,8 @@ async def test_interrupt_resume_preserves_metadata_and_user_isolation(
     headers_a = {"Authorization": f"Bearer {create_access_token(subject=uid_a)}"}
     headers_b = {"Authorization": f"Bearer {create_access_token(subject=uid_b)}"}
 
-    start_d = (date.today() + timedelta(days=20)).isoformat()
-    end_d = (date.today() + timedelta(days=21)).isoformat()
+    start_d = (datetime.now(timezone.utc).date() + timedelta(days=20)).isoformat()
+    end_d = (datetime.now(timezone.utc).date() + timedelta(days=21)).isoformat()
 
     async def handler(action, data, user_msg, thread_id):
         if action == "chat":
@@ -492,10 +492,12 @@ def test_websocket_disconnect_does_not_cancel_manager_tasks():
     manager = TripGenerationManager(app)
     app.state.trip_generation_manager = manager
     try:
-        with TestClient(app) as client:
-            with client.websocket_connect("/api/ws/stream") as ws:
-                ws.send_json({"action": "ping"})
-                assert ws.receive_json()["event"] == "PONG"
+        with (
+            TestClient(app) as client,
+            client.websocket_connect("/api/ws/stream") as ws,
+        ):
+            ws.send_json({"action": "ping"})
+            assert ws.receive_json()["event"] == "PONG"
         # Disconnecting above must leave manager subscribers clean
         assert len(manager._ws_subscribers) == 0
     finally:

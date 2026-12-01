@@ -1,4 +1,5 @@
 from unittest.mock import AsyncMock, patch
+
 import pytest
 from app.db.models import AttractionModel, CityModel
 from httpx import AsyncClient

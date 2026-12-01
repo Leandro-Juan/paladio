@@ -1,8 +1,9 @@
 """Pydantic schemas and metadata annotations for MCP tools."""
 
 from typing import Any
-from pydantic import BaseModel, Field
+
 import mcp.types as mcp_types
+from pydantic import BaseModel, Field
 
 
 def make_annotations(

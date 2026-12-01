@@ -5,7 +5,8 @@ import os
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, Optional
+from typing import Any
+
 import psutil
 
 logger = logging.getLogger(__name__)
@@ -19,15 +20,15 @@ class HardwareProfile:
     cpu_logical_cores: int
     cpu_physical_cores: int
     has_gpu: bool
-    gpu_name: Optional[str]
+    gpu_name: str | None
     tier: str  # "low" | "medium" | "high"
     recommended_model: str
     recommended_num_ctx: int
     recommended_num_thread: int
     keep_alive: str
-    memory_warning: Optional[str] = None
+    memory_warning: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -39,7 +40,7 @@ class HardwareService:
     """
 
     @staticmethod
-    def _detect_gpu() -> tuple[bool, Optional[str]]:
+    def _detect_gpu() -> tuple[bool, str | None]:
         """Inspects whether an NVIDIA or other acceleration GPU is reachable."""
         # 1. Probe nvidia-smi if available in PATH
         if shutil.which("nvidia-smi"):
@@ -49,6 +50,7 @@ class HardwareService:
                     capture_output=True,
                     text=True,
                     timeout=1.5,
+                    check=False,
                 )
                 if res.returncode == 0 and res.stdout.strip():
                     first_gpu = res.stdout.strip().split("\n")[0].strip()
@@ -91,7 +93,7 @@ class HardwareService:
 
         # Determine Tier
         # If running CPU-only with no swap, memory is strictly constrained.
-        warning: Optional[str] = None
+        warning: str | None = None
         if swap_total_gb == 0 and total_ram_gb <= 16.0 and not has_gpu:
             warning = (
                 f"Host has {total_ram_gb}GB RAM with 0 swap on CPU. "

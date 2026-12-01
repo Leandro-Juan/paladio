@@ -144,7 +144,7 @@ class SemiAutomatedLabeler:
             try:
                 with open(p, encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except (OSError, ValueError, TypeError) as e:
                 logger.warning(f"Failed to load cache {p}: {e}")
         return {}
 
@@ -153,7 +153,7 @@ class SemiAutomatedLabeler:
         try:
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
-        except Exception as e:
+        except (OSError, TypeError, ValueError) as e:
             logger.warning(f"Failed to write cache {p}: {e}")
 
     async def label_query_candidates(
@@ -219,7 +219,15 @@ class SemiAutomatedLabeler:
                 for cid, g in raw_grades.items():
                     if isinstance(g, (int, float)):
                         grades[str(cid)] = int(max(0, min(3, g)))
-        except Exception as exc:
+        except (
+            httpx.HTTPError,
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            RuntimeError,
+        ) as exc:
             logger.debug(f"LLM labeling failed for query '{query}': {exc}")
             for c in candidates:
                 cid = c.get("id", "")

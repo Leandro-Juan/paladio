@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import date
 from typing import Any
 
 from app.db.models import (
@@ -564,7 +564,7 @@ class SQLTransitRepository(ITransitRepository):
         city = city_slug(city)
         # Resolve day of week and active service_ids for target_date
         try:
-            dt = datetime.strptime(target_date, "%Y-%m-%d")
+            dt = date.fromisoformat(target_date)
             date_int = int(dt.strftime("%Y%m%d"))
             weekday_idx = dt.weekday()  # 0=Monday, 6=Sunday
         except ValueError:

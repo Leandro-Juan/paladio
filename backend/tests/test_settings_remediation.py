@@ -4,8 +4,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 import pytest
-from sqlalchemy import delete
-
 from app.core.security import create_access_token
 from app.db.models import SystemConfigModel, UserModel
 from app.engine.scoring.features import TAG_KEYS
@@ -16,6 +14,7 @@ from app.swarm.critic import CriticIssueType, planner_critic_node
 from app.swarm.nodes.constraint_builder import assemble_constraints_node
 from app.swarm.repair import planner_repair_node
 from app.trip_package import TripUnpacker
+from sqlalchemy import delete
 
 
 async def _create_user_headers(db_session, role: str) -> tuple[str, dict[str, str]]:

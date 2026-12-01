@@ -1,6 +1,6 @@
+import app.services.osm_map_service as osm_mod
 import httpx
 import pytest
-import app.services.osm_map_service as osm_mod
 from app.domain.city_key import city_slug
 from app.services.osm_map_service import OSMMapService
 

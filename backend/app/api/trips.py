@@ -9,11 +9,11 @@ import tempfile
 import uuid
 import zipfile
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Annotated, Any
 
+from app.api.collections import router as collections_router
 from app.api.deps import get_optional_user
 from app.api.tickets import router as tickets_router
-from app.api.collections import router as collections_router
 from app.application.trip_editing.expense_service import ExpenseService
 from app.application.trip_editing.participant_service import ParticipantService
 from app.application.trip_editing.revision_diff import (
@@ -22,7 +22,6 @@ from app.application.trip_editing.revision_diff import (
     extract_trip_title,
 )
 from app.core.access import TripAccessLevel, assert_trip_access
-from app.domain.city_key import city_slug
 from app.db.models import (
     AttractionModel,
     CityModel,
@@ -38,6 +37,25 @@ from app.db.models import (
     UserModel,
 )
 from app.db.session import get_db
+from app.domain.city_key import city_slug
+from app.services.airport_service import get_airport_service
+from app.services.photo_storage import (
+    delete_photo_file,
+    find_photo_file,
+    save_trip_photo,
+)
+from app.services.photo_sync_service import PhotoSyncService
+from app.services.settings_service import SettingsService
+from app.services.travel_document_scanner import (
+    scan_expense_receipt,
+    scan_travel_document,
+)
+from app.trip_package import (
+    MIMETYPE_STR,
+    TripPackager,
+    TripPackageValidationError,
+    TripUnpacker,
+)
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -52,29 +70,9 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import delete, func, text, or_
+from sqlalchemy import delete, func, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-
-from app.services.travel_document_scanner import (
-    scan_expense_receipt,
-    scan_travel_document,
-)
-from app.services.airport_service import get_airport_service
-from app.services.photo_storage import (
-    save_trip_photo,
-    find_photo_file,
-    delete_photo_file,
-)
-from app.services.photo_sync_service import PhotoSyncService
-from app.services.settings_service import SettingsService
-
-from app.trip_package import (
-    TripPackager,
-    MIMETYPE_STR,
-    TripUnpacker,
-    TripPackageValidationError,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -1131,9 +1129,9 @@ async def _run_receipt_scan(
     summary="Scan a receipt image or PDF via OCR to pre-fill an expense",
 )
 async def scan_receipt_generic(
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File()],
     default_currency: str = Form("EUR"),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await _run_receipt_scan(file, default_currency)
 
@@ -1144,7 +1142,7 @@ async def scan_receipt_generic(
     summary="Scan travel document (flight boarding pass or hotel booking) to extract origin, destination, dates, and hours",
 )
 async def scan_new_trip_boarding_pass(
-    file: UploadFile | None = File(None),
+    file: Annotated[UploadFile | None, File()] = None,
     raw_text: str | None = Form(None),
 ):
     content: bytes
@@ -1679,7 +1677,7 @@ def _get_trip_generation_manager(request: Request):
 async def start_trip_generation(
     req: TripGenerateRequest,
     request: Request,
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     manager = _get_trip_generation_manager(request)
     payload = req.model_dump()
@@ -1691,7 +1689,7 @@ async def start_trip_generation(
 @router.get("/generation-jobs", response_model=list[TripGenerationJobResponse])
 async def list_trip_generation_jobs(
     request: Request,
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     manager = _get_trip_generation_manager(request)
     user_id = current_user.id if current_user else None
@@ -1702,7 +1700,7 @@ async def list_trip_generation_jobs(
 async def get_trip_generation_job(
     job_id: str,
     request: Request,
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     manager = _get_trip_generation_manager(request)
     user_id = current_user.id if current_user else None
@@ -1720,7 +1718,7 @@ async def resume_trip_generation_job(
     job_id: str,
     req: TripGenerationResumeRequest,
     request: Request,
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     manager = _get_trip_generation_manager(request)
     user_id = current_user.id if current_user else None
@@ -1744,7 +1742,7 @@ async def resume_trip_generation_job(
 async def cancel_trip_generation_job(
     job_id: str,
     request: Request,
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     manager = _get_trip_generation_manager(request)
     user_id = current_user.id if current_user else None
@@ -1761,21 +1759,20 @@ async def cancel_trip_generation_job(
 async def acknowledge_trip_generation_job(
     job_id: str,
     request: Request,
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     manager = _get_trip_generation_manager(request)
     user_id = current_user.id if current_user else None
     ok = await manager.acknowledge_job(job_id=job_id, user_id=user_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Trip generation job not found")
-    return None
 
 
 @router.post("/", response_model=TripResponse, status_code=status.HTTP_201_CREATED)
 async def create_trip(
     trip: TripCreate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     db_trip = await persist_trip_record(
         session=session,
@@ -1794,11 +1791,11 @@ router.include_router(collections_router)
 
 @router.get("/", response_model=list[TripResponse])
 async def get_trips(
+    session: Annotated[AsyncSession, Depends(get_db)],
     include_proposals: bool = Query(
         False, description="Include deal proposals and superseded items"
     ),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = select(TripModel).order_by(TripModel.start_date.asc())
     if not include_proposals:
@@ -1840,8 +1837,8 @@ async def get_trips(
 
 @router.get("/transit-status", response_model=TransitStatusResponse)
 async def get_transit_status_by_city(
+    session: Annotated[AsyncSession, Depends(get_db)],
     city: str = Query(..., description="Destination city name"),
-    session: AsyncSession = Depends(get_db),
 ):
     city_clean = city_slug(city)
     stmt = select(TransitCacheModel).where(TransitCacheModel.city == city_clean)
@@ -1872,7 +1869,7 @@ async def get_transit_status_by_city(
 @router.get("/{trip_id}/transit-status", response_model=TransitStatusResponse)
 async def get_transit_status_by_trip(
     trip_id: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = select(TripModel).where(TripModel.id == trip_id)
     res = await session.execute(stmt)
@@ -1908,7 +1905,7 @@ async def get_transit_status_by_trip(
 
 @router.get("/transit/planned-status", response_model=list[PlannedTripTransitItem])
 async def get_planned_trips_transit_status(
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     stmt = select(TripModel).order_by(TripModel.start_date.asc())
     res = await session.execute(stmt)
@@ -1936,13 +1933,16 @@ async def get_planned_trips_transit_status(
         gtfs_status_val = rec.gtfs_status if rec else "PENDING"
         osm_status_val = rec.osm_status if rec else "PENDING"
 
-        if rec and (
-            gtfs_status_val in ("BUILDING", "QUEUED")
-            or status_val in ("BUILDING", "QUEUED")
+        if (
+            rec
+            and (
+                gtfs_status_val in ("BUILDING", "QUEUED")
+                or status_val in ("BUILDING", "QUEUED")
+            )
+            and not is_transit_task_alive(city_clean)
         ):
-            if not is_transit_task_alive(city_clean):
-                gtfs_status_val = "FAILED"
-                status_val = "FAILED"
+            gtfs_status_val = "FAILED"
+            status_val = "FAILED"
 
         is_queued = bool(gtfs_status_val == "QUEUED" or status_val == "QUEUED")
         is_building = not is_queued and (
@@ -1983,9 +1983,10 @@ async def get_planned_trips_transit_status(
 @router.post("/transit/sync-planned", response_model=SyncPlannedGtfsResponse)
 async def sync_planned_trips_gtfs(
     req: SyncPlannedGtfsRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     import os
+
     import redis
     from app.tasks import (
         _publish_transit_event,
@@ -2021,13 +2022,16 @@ async def sync_planned_trips_gtfs(
             already_ready.append(city_clean)
             continue
 
-        if record and record.gtfs_status in ("BUILDING", "QUEUED"):
-            if is_transit_task_alive(city_clean):
-                if record.gtfs_status == "QUEUED":
-                    queued.append(city_clean)
-                else:
-                    triggered.append(city_clean)
-                continue
+        if (
+            record
+            and record.gtfs_status in ("BUILDING", "QUEUED")
+            and is_transit_task_alive(city_clean)
+        ):
+            if record.gtfs_status == "QUEUED":
+                queued.append(city_clean)
+            else:
+                triggered.append(city_clean)
+            continue
 
         is_locked = False
         if r:
@@ -2117,7 +2121,7 @@ async def sync_planned_trips_gtfs(
 
 
 @router.get("/transit/registry", response_model=GtfsRegistryResponse)
-async def get_transit_registry(session: AsyncSession = Depends(get_db)):
+async def get_transit_registry(session: Annotated[AsyncSession, Depends(get_db)]):
     # 1. Fetch all registered cities
     stmt_cities = select(CityModel).order_by(CityModel.name.asc())
     res_cities = await session.execute(stmt_cities)
@@ -2219,7 +2223,7 @@ async def get_transit_registry(session: AsyncSession = Depends(get_db)):
     for c in all_cities_db:
         clean_k = city_slug(c.name)
         all_city_keys.add(clean_k)
-    for k in gtfs_disk_sizes.keys():
+    for k in gtfs_disk_sizes:
         all_city_keys.add(k)
     sorted_city_keys = sorted(all_city_keys)
 
@@ -2417,13 +2421,13 @@ async def get_transit_registry(session: AsyncSession = Depends(get_db)):
 @router.post("/transit/compile")
 async def trigger_city_gtfs_compile(
     req: CompileCityRequest,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     city_clean = city_slug(req.city)
-    from app.db.models import TransitCacheStatus
-
     import os
+
     import redis
+    from app.db.models import TransitCacheStatus
 
     # Check if compiler lock is currently held to set initial status
     is_locked = False
@@ -2516,7 +2520,7 @@ async def trigger_city_gtfs_compile(
 @router.delete("/transit/{city}")
 async def delete_city_gtfs(
     city: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     city_clean = city_slug(city)
     city_raw_lower = city.strip().lower()
@@ -2526,6 +2530,7 @@ async def delete_city_gtfs(
     import base64
     import json
     import os
+
     import redis
     from app.celery_app import app as celery_app
     from app.tasks import _publish_transit_event, cleanup_city_gtfs_resources
@@ -2613,7 +2618,7 @@ async def delete_city_gtfs(
         reserved_tasks = inspect.reserved() or {}
         scheduled_tasks = inspect.scheduled() or {}
         for worker_tasks in [active_tasks, reserved_tasks, scheduled_tasks]:
-            for _, tasks in worker_tasks.items():
+            for tasks in worker_tasks.values():
                 for t in tasks:
                     t_name = t.get("name", "")
                     if "transit" in t_name or "city" in t_name:
@@ -2751,7 +2756,7 @@ async def delete_city_gtfs(
 @router.delete("/pois/{city}")
 async def delete_city_pois(
     city: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """
     Deletes all ingested POIs / attractions and price records for a city.
@@ -2795,6 +2800,7 @@ async def delete_city_pois(
     # Clear any active POI hydration state for this city
     try:
         import os
+
         import redis
 
         redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -2816,7 +2822,7 @@ async def delete_city_pois(
 @router.post("/pois/{city}/download")
 async def download_city_pois_route(
     city: str,
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Triggers downloading the POI database for a city."""
     from app.api.pois import download_city_pois
@@ -2827,8 +2833,8 @@ async def download_city_pois_route(
 @router.get("/{trip_id}", response_model=TripResponse)
 async def get_trip(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
     trip = result.scalar_one_or_none()
@@ -2941,8 +2947,8 @@ def _itinerary_paths_changed(
 async def update_trip(
     trip_id: str,
     update_data: TripUpdate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip = await assert_trip_access(
         current_user, trip_id, TripAccessLevel.EDITOR, session
@@ -3090,13 +3096,13 @@ async def update_trip(
 @router.post("/{trip_id}/reoptimize", response_model=TripResponse)
 async def reoptimize_trip_route(
     trip_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     update_data: TripUpdate | None = None,
     day: int | None = Query(
         None,
         description="Specific day number to re-optimize (1-indexed). If omitted, all days are re-optimized.",
     ),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
     trip = result.scalar_one_or_none()
@@ -3224,8 +3230,8 @@ async def reoptimize_trip_route(
 @router.get("/{trip_id}/participants", response_model=list[TripParticipantResponse])
 async def list_trip_participants(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     participants = await ParticipantService.list_participants(
         trip_id, current_user, session
@@ -3241,8 +3247,8 @@ async def list_trip_participants(
 async def add_trip_participant(
     trip_id: str,
     participant_in: TripParticipantCreate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     # Prevent duplicate participants on this trip
     existing = await ParticipantService.list_participants(
@@ -3325,8 +3331,8 @@ async def add_trip_participant(
 async def remove_trip_participant(
     trip_id: str,
     participant_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     existing = await ParticipantService.list_participants(
         trip_id, current_user, session
@@ -3397,10 +3403,10 @@ async def remove_trip_participant(
 )
 async def scan_trip_expense_receipt(
     trip_id: str,
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File()],
+    session: Annotated[AsyncSession, Depends(get_db)],
     default_currency: str = Form("EUR"),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await assert_trip_access(current_user, trip_id, TripAccessLevel.EDITOR, session)
     return await _run_receipt_scan(file, default_currency)
@@ -3409,8 +3415,8 @@ async def scan_trip_expense_receipt(
 @router.get("/{trip_id}/expenses", response_model=list[TripExpenseResponse])
 async def list_trip_expenses(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     expenses = await ExpenseService.list_expenses(trip_id, current_user, session)
     participants = await ParticipantService.list_participants(
@@ -3447,8 +3453,8 @@ async def list_trip_expenses(
 async def create_trip_expense(
     trip_id: str,
     expense_in: TripExpenseCreate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     splits_data = (
         [s.model_dump() for s in expense_in.splits] if expense_in.splits else None
@@ -3502,8 +3508,8 @@ async def update_trip_expense(
     trip_id: str,
     expense_id: str,
     expense_in: TripExpenseCreate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     splits_data = (
         [s.model_dump() for s in expense_in.splits] if expense_in.splits else None
@@ -3553,8 +3559,8 @@ async def update_trip_expense(
 async def delete_trip_expense(
     trip_id: str,
     expense_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await ExpenseService.delete_expense(trip_id, expense_id, current_user, session)
     return {"status": "success", "message": "Expense deleted"}
@@ -3563,11 +3569,11 @@ async def delete_trip_expense(
 @router.get("/{trip_id}/settlement", response_model=TripSettlementResponse)
 async def get_trip_settlement(
     trip_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     simplify: bool = Query(
         True, description="Whether to simplify debts into minimal net transactions"
     ),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     res = await ExpenseService.get_settlement(
         trip_id=trip_id,
@@ -3602,8 +3608,8 @@ async def get_trip_settlement(
 @router.delete("/{trip_id}")
 async def delete_trip(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await assert_trip_access(current_user, trip_id, TripAccessLevel.OWNER, session)
     await session.execute(delete(TripModel).where(TripModel.id == trip_id))
@@ -3645,8 +3651,8 @@ async def _build_trip_response(trip: TripModel, session: AsyncSession) -> TripRe
 async def shift_trip_dates_endpoint(
     trip_id: str,
     req: ShiftTripDatesRequest,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     from app.application.trip_editing.trip_service import TripService
 
@@ -3669,9 +3675,9 @@ async def shift_trip_dates_endpoint(
 )
 async def duplicate_trip_endpoint(
     trip_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     req: DuplicateTripRequest | None = None,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     from app.application.trip_editing.trip_service import TripService
 
@@ -3689,8 +3695,8 @@ async def duplicate_trip_endpoint(
 @router.post("/{trip_id}/upgrade-transit", response_model=TripResponse)
 async def upgrade_trip_transit(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     from app.services.transit_service import TransitRoutingError
     from app.use_cases.upgrade_trip_transit import UpgradeTripTransitUseCase
@@ -3726,9 +3732,9 @@ async def upgrade_trip_transit(
 async def upload_trip_photos(
     trip_id: str,
     background_tasks: BackgroundTasks,
-    files: list[UploadFile] = File(...),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    files: Annotated[list[UploadFile], File()],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
     trip = result.scalar_one_or_none()
@@ -3813,8 +3819,8 @@ async def get_trip_photo(
 async def delete_trip_photo(
     trip_id: str,
     photo_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
     trip = result.scalar_one_or_none()
@@ -3849,11 +3855,11 @@ async def delete_trip_photo(
 async def export_trip(
     trip_id: str,
     background_tasks: BackgroundTasks,
+    session: Annotated[AsyncSession, Depends(get_db)],
     profile: str | None = Query(None, pattern="^(full_vault|community_shareable)$"),
     include_attachments: bool = Query(True),
     include_photos: bool = Query(True),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     """
     Exports a trip as a self-contained, air-gappable .trip file.
@@ -3927,9 +3933,9 @@ async def export_trip(
     "/import", response_model=TripResponse, status_code=status.HTTP_201_CREATED
 )
 async def import_trip(
-    file: UploadFile = File(...),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    file: Annotated[UploadFile, File()],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     """
     Imports a full .trip archive, unpacking and reconstructing the trip,
@@ -4155,8 +4161,8 @@ def _resolve_revision_actor_name(
 @router.get("/{trip_id}/revisions", response_model=TripRevisionListResponse)
 async def list_trip_revisions(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip = await assert_trip_access(
         current_user, trip_id, TripAccessLevel.VIEWER, session
@@ -4351,8 +4357,8 @@ async def list_trip_revisions(
 async def revert_trip_revision(
     trip_id: str,
     revision_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip = await assert_trip_access(
         current_user, trip_id, TripAccessLevel.EDITOR, session
@@ -4573,8 +4579,8 @@ async def revert_trip_revision(
 async def restore_trip_version(
     trip_id: str,
     target_revision: int,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip = await assert_trip_access(
         current_user, trip_id, TripAccessLevel.EDITOR, session

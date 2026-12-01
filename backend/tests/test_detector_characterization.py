@@ -3,9 +3,10 @@ Characterization tests for Deal Engine detector funnel (Phase 0.3).
 Locks in baseline behavior and guards against regressions during refactoring.
 """
 
-import pytest
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 from app.engine.market.detector import run_deal_detection_scan
 
 
@@ -30,7 +31,7 @@ async def test_detector_no_candidates_returns_empty():
     fake_alert.is_active = True
     fake_alert.origin_iata = "MAD"
     fake_alert.destinations = ["FCO"]
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     fake_alert.earliest_date = today
     fake_alert.latest_date = today + timedelta(days=30)
     fake_alert.user_id = "user-123"

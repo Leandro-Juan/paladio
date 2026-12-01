@@ -61,9 +61,7 @@ class RemoteEmbeddingProvider(IEmbeddingProvider):
     def _should_send_dimensions(self) -> bool:
         if self._omit_dimensions:
             return False
-        if self.provider in ("openai", "openrouter", "custom_openai", "ollama"):
-            return True
-        return False
+        return self.provider in ("openai", "openrouter", "custom_openai", "ollama")
 
     @staticmethod
     def _is_dimensions_unsupported_error(status_code: int, body_text: str) -> bool:
@@ -147,11 +145,7 @@ class RemoteEmbeddingProvider(IEmbeddingProvider):
         base = (self.base_url or "https://generativelanguage.googleapis.com").rstrip(
             "/"
         )
-        model_id = (
-            self.model[len("models/") :]
-            if self.model.startswith("models/")
-            else self.model
-        )
+        model_id = self.model.removeprefix("models/")
         task_type = "RETRIEVAL_QUERY" if input_type == "query" else "RETRIEVAL_DOCUMENT"
         headers = {
             "Content-Type": "application/json",

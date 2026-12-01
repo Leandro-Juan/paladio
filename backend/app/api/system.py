@@ -1,27 +1,32 @@
 import logging
-from typing import Any
+from typing import Annotated, Any
 
+import httpx
 from app.api.deps import get_current_admin_user, get_current_user, get_optional_user
 from app.db.models import UserModel
 from app.db.session import get_db
+from app.schemas.settings import DOMAIN_CONFIG_MAP
 from app.services.embedding_service import (
     REQUIRED_EMBEDDING_DIMENSION,
     SUPPORTED_EMBEDDING_PROVIDERS,
     EmbeddingService,
 )
 from app.services.llm_service import (
-    LLMService,
     SUPPORTED_PROVIDERS,
+    LLMService,
     mask_api_key,
 )
-from app.services.settings_service import SettingsService
-from app.services.photo_sync_service import PhotoSyncService
 from app.services.notification_relay_service import NotificationRelayService
-from app.schemas.settings import DOMAIN_CONFIG_MAP
+from app.services.photo_sync_service import PhotoSyncService
+from app.services.settings_service import SettingsService
 from app.services.updater_service import UpdaterService
-
+from celery.exceptions import CeleryError
 from fastapi import APIRouter, Depends, HTTPException, status
+from kombu.exceptions import KombuError
+from primp import PrimpError
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -48,14 +53,14 @@ class ManualDownloadPayload(BaseModel):
 
 @router.get("/update/status")
 async def get_update_status(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel = Depends(get_current_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel, Depends(get_current_user)],
 ) -> dict[str, Any]:
     """Retrieve the current software version, update telemetry, and auto-updater settings."""
     try:
         return await UpdaterService.get_state(session)
     except Exception as e:
-        logger.exception(f"Failed to fetch update status: {e}")
+        logger.exception("Failed to fetch update status")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to load updater status: {e}",
@@ -65,8 +70,8 @@ async def get_update_status(
 @router.post("/update/config")
 async def update_updater_configuration(
     payload: UpdateConfigPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """
     Update auto-updater preferences, including the option to stop/disable automatic updates (Admin Only).
@@ -85,7 +90,7 @@ async def update_updater_configuration(
             detail=str(e),
         )
     except Exception as e:
-        logger.exception(f"Failed to update updater configuration: {e}")
+        logger.exception("Failed to update updater configuration")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to save updater configuration: {e}",
@@ -94,9 +99,9 @@ async def update_updater_configuration(
 
 @router.post("/update/check")
 async def trigger_update_check(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
     force_download: bool = False,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """
     Manually check GitHub for the latest release/tag (Admin Only).
@@ -110,7 +115,7 @@ async def trigger_update_check(
         )
         return {"status": "success", "telemetry": result}
     except Exception as e:
-        logger.exception(f"Error checking GitHub update: {e}")
+        logger.exception("Error checking GitHub update")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to check for updates: {e}",
@@ -119,9 +124,9 @@ async def trigger_update_check(
 
 @router.post("/update/download")
 async def trigger_update_download(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
     payload: ManualDownloadPayload | None = None,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """
     Manually download the latest release archive from GitHub (Admin Only).
@@ -141,7 +146,7 @@ async def trigger_update_download(
             detail=str(e),
         )
     except Exception as e:
-        logger.exception(f"Error downloading update: {e}")
+        logger.exception("Error downloading update")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to download update: {e}",
@@ -187,8 +192,8 @@ def _build_llm_config_payload(
 
 @router.get("/llm/config")
 async def get_llm_configuration(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel = Depends(get_current_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel, Depends(get_current_user)],
 ) -> dict[str, Any]:
     """Retrieve current LLM provider configuration and catalog of supported providers."""
     try:
@@ -197,7 +202,7 @@ async def get_llm_configuration(
         hardware = LLMService.get_hardware_profile()
         return _build_llm_config_payload(config, configured_providers, hardware)
     except Exception as e:
-        logger.exception(f"Failed to retrieve LLM configuration: {e}")
+        logger.exception("Failed to retrieve LLM configuration")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to load LLM config: {e}",
@@ -207,8 +212,8 @@ async def get_llm_configuration(
 @router.post("/llm/config")
 async def update_llm_configuration(
     payload: UpdateLLMConfigPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Update active LLM provider, model, API key, or custom endpoint URL (Admin Only)."""
     try:
@@ -226,7 +231,7 @@ async def update_llm_configuration(
             "config": _build_llm_config_payload(saved, configured_providers, hardware),
         }
     except Exception as e:
-        logger.exception(f"Failed to update LLM configuration: {e}")
+        logger.exception("Failed to update LLM configuration")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to update LLM config: {e}",
@@ -236,8 +241,8 @@ async def update_llm_configuration(
 @router.post("/llm/test")
 async def test_llm_connection(
     payload: TestLLMConnectionPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Test connectivity and authentication against an LLM provider (Admin Only)."""
     try:
@@ -249,8 +254,8 @@ async def test_llm_connection(
             session=session,
         )
         return result
-    except Exception as e:
-        logger.exception(f"Failed during LLM connection test: {e}")
+    except Exception:
+        logger.exception("Failed during LLM connection test")
         return {
             "success": False,
             "error": "LLM connection test failed. Check server logs for details.",
@@ -262,8 +267,8 @@ async def test_llm_connection(
 @router.post("/llm/models")
 async def list_llm_provider_models(
     payload: ListLLMModelsPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Fetch live model IDs from the designated LLM provider API (Admin Only)."""
     try:
@@ -286,8 +291,8 @@ async def list_llm_provider_models(
             "models": [],
             "error": err_msg,
         }
-    except Exception as e:
-        logger.exception(f"Failed to list LLM models for '{payload.provider}': {e}")
+    except Exception:
+        logger.exception("Failed to list LLM models for '%s'", payload.provider)
         return {
             "success": False,
             "provider": payload.provider,
@@ -299,8 +304,8 @@ async def list_llm_provider_models(
 @router.delete("/llm/provider/{provider}")
 async def delete_llm_provider_credentials(
     provider: str,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Delete stored API credentials, base URL, and saved model for a provider (Admin Only)."""
     try:
@@ -315,7 +320,7 @@ async def delete_llm_provider_credentials(
             "config": _build_llm_config_payload(active, configured_providers, hardware),
         }
     except Exception as e:
-        logger.exception(f"Failed to delete credentials for '{provider}': {e}")
+        logger.exception("Failed to delete credentials for '%s'", provider)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to remove provider credentials: {e}",
@@ -330,8 +335,8 @@ class UnloadModelPayload(BaseModel):
 
 @router.post("/llm/unload")
 async def unload_local_model(
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
     payload: UnloadModelPayload | None = None,
-    _admin: UserModel = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """Unload resident local Ollama model to immediately reclaim system memory."""
     target_model = payload.model if payload else None
@@ -367,8 +372,8 @@ def _build_embedding_config_payload(
 
 @router.get("/embeddings/config")
 async def get_embedding_configuration(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel = Depends(get_current_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel, Depends(get_current_user)],
 ) -> dict[str, Any]:
     """Retrieve current embedding engine configuration and catalog of supported providers."""
     try:
@@ -376,7 +381,7 @@ async def get_embedding_configuration(
         configured_providers = await EmbeddingService.get_configured_providers(session)
         return _build_embedding_config_payload(config, configured_providers)
     except Exception as e:
-        logger.exception(f"Failed to retrieve embedding configuration: {e}")
+        logger.exception("Failed to retrieve embedding configuration")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to load embedding config: {e}",
@@ -386,8 +391,8 @@ async def get_embedding_configuration(
 @router.post("/embeddings/config")
 async def update_embedding_configuration(
     payload: UpdateLLMConfigPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Update active embedding provider, model, API key, or custom endpoint URL (Admin Only)."""
     try:
@@ -404,7 +409,7 @@ async def update_embedding_configuration(
             "config": _build_embedding_config_payload(saved, configured_providers),
         }
     except Exception as e:
-        logger.exception(f"Failed to update embedding configuration: {e}")
+        logger.exception("Failed to update embedding configuration")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to update embedding config: {e}",
@@ -414,8 +419,8 @@ async def update_embedding_configuration(
 @router.post("/embeddings/test")
 async def test_embedding_connection(
     payload: TestLLMConnectionPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Test connectivity, auth, and 768D vector output against an embedding provider (Admin Only)."""
     try:
@@ -426,8 +431,8 @@ async def test_embedding_connection(
             base_url=payload.base_url,
             session=session,
         )
-    except Exception as e:
-        logger.exception(f"Failed during embedding connection test: {e}")
+    except Exception:
+        logger.exception("Failed during embedding connection test")
         return {
             "success": False,
             "error": "Embedding connection test failed. Check server logs for details.",
@@ -439,8 +444,8 @@ async def test_embedding_connection(
 @router.post("/embeddings/models")
 async def list_embedding_provider_models(
     payload: ListLLMModelsPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Fetch live embedding model IDs from the designated provider API (Admin Only)."""
     try:
@@ -465,10 +470,8 @@ async def list_embedding_provider_models(
             "models": [],
             "error": err_msg,
         }
-    except Exception as e:
-        logger.exception(
-            f"Failed to list embedding models for '{payload.provider}': {e}"
-        )
+    except Exception:
+        logger.exception("Failed to list embedding models for '%s'", payload.provider)
         return {
             "success": False,
             "provider": payload.provider,
@@ -480,8 +483,8 @@ async def list_embedding_provider_models(
 @router.delete("/embeddings/provider/{provider}")
 async def delete_embedding_provider_credentials(
     provider: str,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Delete stored embedding API credentials, base URL, and saved model for a provider (Admin Only)."""
     try:
@@ -495,9 +498,7 @@ async def delete_embedding_provider_credentials(
             "config": _build_embedding_config_payload(active, configured_providers),
         }
     except Exception as e:
-        logger.exception(
-            f"Failed to delete embedding credentials for '{provider}': {e}"
-        )
+        logger.exception("Failed to delete embedding credentials for '%s'", provider)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to remove embedding provider credentials: {e}",
@@ -546,8 +547,8 @@ class NotificationRelayPayload(BaseModel):
 @router.get("/settings/{domain}")
 async def get_domain_settings(
     domain: str,
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Retrieve system settings for a specific domain (engine, swarm, vault, notifications)."""
     if domain not in DOMAIN_CONFIG_MAP:
@@ -557,18 +558,19 @@ async def get_domain_settings(
         )
 
     # Sensitive infrastructure domains require administrator role
-    if domain in ("vault", "notifications"):
-        if not _user or getattr(_user, "role", "user") != "admin":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Administrator privileges required to access infrastructure domain settings",
-            )
+    if domain in ("vault", "notifications") and (
+        not _user or getattr(_user, "role", "user") != "admin"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator privileges required to access infrastructure domain settings",
+        )
 
     try:
         data = await SettingsService.get_domain_settings(session, domain)
         return {"status": "success", "domain": domain, "config": data}
     except Exception as e:
-        logger.exception(f"Failed to fetch domain settings for '{domain}': {e}")
+        logger.exception("Failed to fetch domain settings for '%s'", domain)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to load settings: {e}",
@@ -579,8 +581,8 @@ async def get_domain_settings(
 async def update_domain_settings(
     domain: str,
     payload: dict[str, Any],
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Update system settings for a domain (engine, swarm, vault, notifications) - Admin Only."""
     if not _user or getattr(_user, "role", "user") != "admin":
@@ -598,7 +600,7 @@ async def update_domain_settings(
         updated = await SettingsService.update_domain_settings(session, domain, payload)
         return {"status": "success", "domain": domain, "config": updated}
     except Exception as e:
-        logger.exception(f"Failed to update domain settings for '{domain}': {e}")
+        logger.exception("Failed to update domain settings for '%s'", domain)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to update settings: {e}",
@@ -608,7 +610,7 @@ async def update_domain_settings(
 @router.post("/photo-sync/test")
 async def test_photo_sync_endpoint(
     payload: PhotoSyncTestPayload,
-    _admin: UserModel = Depends(get_current_admin_user),
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Test Immich or Synology connection and authentication (Admin Only)."""
     provider = payload.provider.strip().lower()
@@ -633,9 +635,9 @@ async def test_photo_sync_endpoint(
 
 @router.post("/photo-sync/sync-all")
 async def sync_all_vault_photos_endpoint(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
     payload: PhotoSyncAllPayload | None = None,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """Manually trigger photo synchronization across all vault trips (Admin Only)."""
     trip_id = payload.trip_id if payload else None
@@ -647,7 +649,7 @@ async def sync_all_vault_photos_endpoint(
 @router.post("/notifications/test")
 async def test_notification_relay_endpoint(
     payload: NotificationTestPayload,
-    _admin: UserModel = Depends(get_current_admin_user),
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Send a diagnostic ping message to verify a notification relay provider (Admin Only)."""
     return await NotificationRelayService.test_relay(
@@ -659,8 +661,8 @@ async def test_notification_relay_endpoint(
 @router.post("/notifications/relay")
 async def relay_notification_endpoint(
     payload: NotificationRelayPayload,
-    session: AsyncSession = Depends(get_db),
-    _admin: UserModel = Depends(get_current_admin_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
 ) -> dict[str, Any]:
     """Dispatch a notification event to all configured notification relays."""
     return await NotificationRelayService.dispatch(
@@ -761,14 +763,15 @@ def _build_secret_item(
 
 @router.get("/secrets")
 async def get_system_secrets(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Retrieve status and obfuscated values of configured external API secrets (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to manage system secrets")
     import os
+
     from app.db.models import SystemConfigModel
-    from app.engine.market.config import get_travelpayouts_token, config
+    from app.engine.market.config import config, get_travelpayouts_token
     from sqlalchemy import select
 
     stmt = select(SystemConfigModel).where(SystemConfigModel.key == "secrets")
@@ -837,14 +840,15 @@ async def get_system_secrets(
 @router.post("/secrets")
 async def update_system_secret(
     payload: UpdateSecretPayload,
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Persist or update an external API secret and update runtime engine state (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to manage system secrets")
+    from datetime import datetime, timezone
+
     from app.db.models import SystemConfigModel
     from app.engine.market.config import set_runtime_aviasales_token
-    from datetime import datetime, timezone
     from sqlalchemy import select
 
     secret_type = payload.secret_type.strip().lower()
@@ -918,8 +922,8 @@ async def update_system_secret(
 @router.delete("/secrets/{secret_type}")
 async def delete_system_secret(
     secret_type: str,
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Delete a configured external API secret and clear it from the runtime engine (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to manage system secrets")
@@ -964,13 +968,12 @@ async def delete_system_secret(
 @router.post("/secrets/test/{secret_type}")
 async def test_system_secret(
     secret_type: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     payload: TestSecretPayload | None = None,
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Test connectivity of an API secret with live provider validation (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to manage system secrets")
-    import httpx
     from app.db.models import SystemConfigModel
     from app.engine.market.config import get_travelpayouts_token
     from app.engine.market.providers.aviasales import AviasalesProvider
@@ -1031,7 +1034,7 @@ async def test_system_secret(
                     "success": False,
                     "message": f"LibreTranslate responded with HTTP {resp.status_code}.",
                 }
-        except Exception as err:
+        except (httpx.HTTPError, OSError, ValueError, TypeError) as err:
             logger.warning(f"LibreTranslate connection failed: {err}")
             return {
                 "success": False,
@@ -1067,7 +1070,14 @@ async def test_system_secret(
             "success": True,
             "message": "Successfully validated Aviasales token format and connectivity.",
         }
-    except Exception as e:
+    except (
+        httpx.HTTPError,
+        PrimpError,
+        OSError,
+        ValueError,
+        TypeError,
+        RuntimeError,
+    ) as e:
         logger.warning(f"Aviasales connection test failed: {e}")
         return {
             "success": False,
@@ -1117,8 +1127,8 @@ async def _load_taste_anchors(
 
 @router.get("/taste-profile")
 async def get_taste_profile(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Retrieve the authenticated user's live 768-D semantic taste profile projections."""
     if not _user:
@@ -1129,9 +1139,9 @@ async def get_taste_profile(
             "affinities": [],
         }
 
+    import numpy as np
     from app.application.taste.taste_service import TasteService
     from app.engine.scoring.semantic_learning import SemanticLearningEngine
-    import numpy as np
 
     prof = await TasteService.get_or_create_profile(session, _user.id)
     embedding = prof.embedding
@@ -1170,7 +1180,14 @@ async def get_taste_profile(
             }
             for tag, score in projected.items()
         ]
-    except Exception as e:
+    except (
+        SQLAlchemyError,
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        RuntimeError,
+    ) as e:
         logger.warning(
             f"Failed projecting user taste embedding onto category anchors: {e}"
         )
@@ -1185,8 +1202,8 @@ async def get_taste_profile(
 
 @router.post("/taste-profile/reset")
 async def reset_taste_profile(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Reset the authenticated user's semantic taste vector back to the neutral prior."""
     if not _user:
@@ -1209,15 +1226,16 @@ async def reset_taste_profile(
 
 @router.post("/deals/sweep")
 async def trigger_deal_sweep(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Trigger an immediate background deal sweep (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to trigger a deal sweep")
 
     from datetime import datetime, timezone
-    from sqlalchemy import select
+
     from app.db.models import SystemConfigModel
+    from sqlalchemy import select
 
     now_iso = datetime.now(timezone.utc).isoformat()
     stmt = select(SystemConfigModel).where(SystemConfigModel.key == "engine_runtime")
@@ -1239,7 +1257,7 @@ async def trigger_deal_sweep(
 
         daily_flight_sweep_task.delay()
         dispatched_task = True
-    except Exception as e:
+    except (CeleryError, KombuError, OSError, RuntimeError) as e:
         logger.debug(f"Celery deal sweep dispatch skipped (broker unavailable): {e}")
 
     return {
@@ -1255,15 +1273,16 @@ async def trigger_deal_sweep(
 
 @router.post("/vault/snapshot")
 async def create_vault_snapshot(
-    session: AsyncSession = Depends(get_db),
-    _user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Record an instant configuration and database vault snapshot (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to create vault snapshots")
 
     from datetime import datetime, timezone
-    from sqlalchemy import select
+
     from app.db.models import SystemConfigModel
+    from sqlalchemy import select
 
     now_iso = datetime.now(timezone.utc).isoformat()
     domains = list(DOMAIN_CONFIG_MAP.keys())
@@ -1301,7 +1320,7 @@ async def create_vault_snapshot(
 
 @router.post("/cache/purge")
 async def purge_system_cache(
-    _user: UserModel | None = Depends(get_optional_user),
+    _user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """Clear Valhalla route and tile cache keys from Redis (Admin Only)."""
     _require_admin(_user, "Administrator privileges required to purge system caches")
@@ -1320,7 +1339,7 @@ async def purge_system_cache(
             matched = list(client.scan_iter(match=pattern, count=200))
             if matched:
                 keys_cleared += int(client.delete(*matched))
-    except Exception as e:
+    except (RedisError, OSError, ValueError, TypeError) as e:
         logger.debug(f"Redis cache purge skipped or unavailable: {e}")
 
     return {

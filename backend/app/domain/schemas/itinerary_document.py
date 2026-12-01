@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Optional
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class TransitStep(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    instruction: Optional[str] = None
-    distance_km: Optional[float] = None
-    duration_minutes: Optional[float] = None
-    street_name: Optional[str] = None
+    instruction: str | None = None
+    distance_km: float | None = None
+    duration_minutes: float | None = None
+    street_name: str | None = None
 
 
 class TransitLeg(BaseModel):
@@ -22,12 +23,12 @@ class TransitLeg(BaseModel):
     distance_km: float = 0.0
     cost_usd: float = 0.0
     steps: list[TransitStep | dict[str, Any]] = Field(default_factory=list)
-    geometry: Optional[str | list[Any]] = None
-    from_poi_name: Optional[str] = None
-    to_poi_name: Optional[str] = None
-    route_short_name: Optional[str] = None
-    headsign: Optional[str] = None
-    cost_is_estimated: Optional[bool] = False
+    geometry: str | list[Any] | None = None
+    from_poi_name: str | None = None
+    to_poi_name: str | None = None
+    route_short_name: str | None = None
+    headsign: str | None = None
+    cost_is_estimated: bool | None = False
 
 
 class Stop(BaseModel):
@@ -35,21 +36,20 @@ class Stop(BaseModel):
 
     stop_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     poi: dict[str, Any] = Field(default_factory=dict)
-    scheduled_start: Optional[int | str] = None
-    scheduled_end: Optional[int | str] = None
-    duration: Optional[int] = 60
-    transit_from_previous: Optional[TransitLeg | dict[str, Any]] = None
-    is_locked: Optional[bool] = False
-    is_fixed: Optional[bool] = False
-    notes: Optional[str] = None
-    custom_stop: Optional[bool] = False
+    scheduled_start: int | str | None = None
+    scheduled_end: int | str | None = None
+    duration: int | None = 60
+    transit_from_previous: TransitLeg | dict[str, Any] | None = None
+    is_locked: bool | None = False
+    is_fixed: bool | None = False
+    notes: str | None = None
+    custom_stop: bool | None = False
 
     @model_validator(mode="before")
     @classmethod
     def ensure_stop_id(cls, values: Any) -> Any:
-        if isinstance(values, dict):
-            if not values.get("stop_id"):
-                values["stop_id"] = str(uuid.uuid4())
+        if isinstance(values, dict) and not values.get("stop_id"):
+            values["stop_id"] = str(uuid.uuid4())
         return values
 
 
@@ -57,23 +57,23 @@ class DayItinerary(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     path: list[Stop] = Field(default_factory=list)
-    total_time: Optional[float | int] = 0
-    total_cost: Optional[float | int] = 0.0
-    total_distance_km: Optional[float | int] = 0.0
+    total_time: float | int | None = 0
+    total_cost: float | int | None = 0.0
+    total_distance_km: float | int | None = 0.0
 
 
 class DayPlan(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     day: int = 1
-    date: Optional[str] = None
+    date: str | None = None
     itinerary: DayItinerary = Field(default_factory=DayItinerary)
-    flight_info: Optional[dict[str, Any]] = None
-    lodging: Optional[dict[str, Any]] = None
-    hotel_depot: Optional[dict[str, Any]] = None
-    theme: Optional[str] = None
-    anchor: Optional[str] = None
-    locked_stops: Optional[list[str]] = Field(default_factory=list)
+    flight_info: dict[str, Any] | None = None
+    lodging: dict[str, Any] | None = None
+    hotel_depot: dict[str, Any] | None = None
+    theme: str | None = None
+    anchor: str | None = None
+    locked_stops: list[str] | None = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -90,10 +90,10 @@ class ItineraryDocument(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     days: list[DayPlan] = Field(default_factory=list)
-    travel_constraints: Optional[dict[str, Any]] = None
-    photos: Optional[list[dict[str, Any] | str]] = None
-    participants: Optional[list[dict[str, Any] | str]] = None
-    metadata: Optional[dict[str, Any]] = None
+    travel_constraints: dict[str, Any] | None = None
+    photos: list[dict[str, Any] | str] | None = None
+    participants: list[dict[str, Any] | str] | None = None
+    metadata: dict[str, Any] | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -137,9 +137,7 @@ class ItineraryDocument(BaseModel):
         """Serializes back to a clean dictionary matching JSONB requirements."""
         return self.model_dump(mode="json", exclude_none=False)
 
-    def find_stop(
-        self, stop_id: str
-    ) -> tuple[Optional[int], Optional[int], Optional[Stop]]:
+    def find_stop(self, stop_id: str) -> tuple[int | None, int | None, Stop | None]:
         """
         Finds a stop by its stop_id.
         Returns (day_index, stop_index, Stop) or (None, None, None).

@@ -13,10 +13,11 @@ import math
 import unicodedata
 from enum import Enum
 
+from pydantic import BaseModel
+
 from app.engine.candidate_pool import CandidatePoi
 from app.engine.trip_frame import TripFrame
 from app.schemas.user import PacePreference
-from pydantic import BaseModel
 
 
 def is_quick_landmark(cand: CandidatePoi) -> bool:
@@ -274,8 +275,8 @@ def select_trip_pois(
             )
             selected_ids.add(cand.id)
             selected_names.add(c_norm)
-            for uid in trav_scores:
-                trav_scores[uid].append(
+            for uid, scores in trav_scores.items():
+                scores.append(
                     _cand_traveler_affinity(
                         uid, cand, traveler_affinities, traveler_vectors
                     )
@@ -344,8 +345,8 @@ def select_trip_pois(
         )
         selected_ids.add(cand.id)
         selected_names.add(normalize_poi_name(cand.name))
-        for uid in trav_scores:
-            trav_scores[uid].append(
+        for uid, scores in trav_scores.items():
+            scores.append(
                 _cand_traveler_affinity(
                     uid, cand, traveler_affinities, traveler_vectors
                 )
@@ -509,8 +510,8 @@ def select_trip_pois(
         )
         selected_ids.add(best_cand.id)
         selected_names.add(normalize_poi_name(best_cand.name))
-        for uid in trav_scores:
-            trav_scores[uid].append(
+        for uid, scores in trav_scores.items():
+            scores.append(
                 _cand_traveler_affinity(
                     uid, best_cand, traveler_affinities, traveler_vectors
                 )

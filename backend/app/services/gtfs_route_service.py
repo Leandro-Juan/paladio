@@ -116,9 +116,7 @@ class GTFSRouteFinder:
                         r_type = type_names.get(
                             str(row.get("route_type", "1")).strip(), "Metro"
                         )
-                        if r_raw.startswith(f"{r_en} (") or r_raw.startswith(
-                            f"{r_en} "
-                        ):
+                        if r_raw.startswith((f"{r_en} (", f"{r_en} ")):
                             r_name = r_raw
                         else:
                             r_name = r_en
@@ -426,7 +424,7 @@ class GTFSRouteFinder:
         best_o = orig_cands[0]
         best_d = dest_cands[0]
         r1_id = (
-            list(self.stop_routes[best_o["id"]])[0]
+            next(iter(self.stop_routes[best_o["id"]]))
             if self.stop_routes[best_o["id"]]
             else None
         )

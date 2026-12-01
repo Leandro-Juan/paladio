@@ -569,7 +569,7 @@ class TransitDerivationService:
                     station_groups[s["stop_id"]].append(s)
                     stop_to_station_id[s["stop_id"]] = s["stop_id"]
 
-            for name, stops in name_clusters.items():
+            for stops in name_clusters.values():
                 if len(stops) == 1:
                     s = stops[0]
                     station_groups[s["stop_id"]].append(s)

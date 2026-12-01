@@ -5,13 +5,12 @@ import subprocess
 import sys
 
 from app.domain.city_key import (
+    LEGACY_ALIASES,
     city_slug,
     clean_ascii_slug,
     generate_city_key,
     normalize_to_canonical_city_key,
-    LEGACY_ALIASES,
 )
-
 
 COHORT_CITIES = [
     # Rich GTFS, large

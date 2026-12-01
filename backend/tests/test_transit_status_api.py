@@ -1,7 +1,7 @@
 import pytest
+from app.db.models import TransitCacheModel, TransitCacheStatus, TripModel
 from httpx import AsyncClient
 from sqlalchemy import delete, select
-from app.db.models import TransitCacheModel, TransitCacheStatus, TripModel
 
 
 @pytest.mark.asyncio
@@ -414,6 +414,7 @@ async def test_trigger_and_build_preserve_display_name_and_use_transliterated_sl
     pass original display name ('Wrocław') to resolver while keying DB/FS/Redis by 'wroclaw'.
     """
     from unittest.mock import AsyncMock, MagicMock, patch
+
     from app.tasks import (
         async_trigger_city_gtfs_download_if_needed,
         build_city_gtfs_task,
@@ -462,7 +463,6 @@ async def test_trigger_and_build_preserve_display_name_and_use_transliterated_sl
 
     async def fake_resolve_none(city_name: str):
         seen_build_inputs.append(city_name)
-        return None
 
     updated_calls: list[dict] = []
 

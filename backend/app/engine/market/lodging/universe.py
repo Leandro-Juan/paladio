@@ -6,9 +6,10 @@ Zero synthetic numbers; coverage is computed against real known properties.
 """
 
 import logging
+
+from app.db.models import CityModel, DestinationAirportModel, HotelPropertyModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.models import CityModel, DestinationAirportModel, HotelPropertyModel
 
 logger = logging.getLogger(__name__)
 

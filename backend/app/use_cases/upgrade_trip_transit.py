@@ -28,9 +28,9 @@ def parse_time_to_minutes(time_str: str) -> int:
         return 540  # 09:00 default
 
 
-def minutes_to_time_str(total_minutes: int | float) -> str:
+def minutes_to_time_str(total_minutes: float) -> str:
     """Converts total minutes from midnight to 'HH:MM'."""
-    mins_total = int(round(float(total_minutes)))
+    mins_total = round(float(total_minutes))
     hrs = (mins_total // 60) % 24
     mins = mins_total % 60
     return f"{hrs:02d}:{mins:02d}"
@@ -204,19 +204,15 @@ class UpgradeTripTransitUseCase:
                             )
                             leg_dur_mins = max(15, old_start_mins - prev_old_end)
 
-                leg_dur_mins = int(round(float(leg_dur_mins)))
+                leg_dur_mins = round(float(leg_dur_mins))
                 if (
                     isinstance(path_items[k].get("transit_from_previous"), dict)
                     and "duration_mins" in path_items[k]["transit_from_previous"]
                     and path_items[k]["transit_from_previous"]["duration_mins"]
                     is not None
                 ):
-                    path_items[k]["transit_from_previous"]["duration_mins"] = int(
-                        round(
-                            float(
-                                path_items[k]["transit_from_previous"]["duration_mins"]
-                            )
-                        )
+                    path_items[k]["transit_from_previous"]["duration_mins"] = round(
+                        float(path_items[k]["transit_from_previous"]["duration_mins"])
                     )
 
                 # Calculate dwell time at current POI based on original schedule

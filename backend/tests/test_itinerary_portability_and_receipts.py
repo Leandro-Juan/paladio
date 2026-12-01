@@ -6,9 +6,6 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.application.trip_editing.itinerary_editor import ItineraryEditor
 from app.db.models import (
     TripCollectionModel,
@@ -25,6 +22,8 @@ from app.services.place_import_service import (
     parse_kml_or_kmz,
 )
 from app.services.travel_document_scanner import scan_expense_receipt
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def _register_and_auth_headers(
@@ -51,7 +50,7 @@ def test_scan_expense_receipt_unit():
         "Tonkotsu Ramen   1200\n"
         "Subtotal         1200\n"
         "TOTAL            ¥1,450\n"
-    ).encode("utf-8")
+    ).encode()
 
     parsed = scan_expense_receipt(receipt_txt, "ichiran.txt", fallback_currency="EUR")
     assert parsed["description"] == "RAMEN ICHIRAN SHIBUYA"
@@ -61,8 +60,8 @@ def test_scan_expense_receipt_unit():
     assert parsed["expense_date"] == "2026-10-14"
 
     euro_receipt = (
-        "SNCF Train Ticket\n" "Date: 15/05/2026\n" "Montant Total: 42,80 €\n"
-    ).encode("utf-8")
+        "SNCF Train Ticket\nDate: 15/05/2026\nMontant Total: 42,80 €\n"
+    ).encode()
     parsed_eu = scan_expense_receipt(euro_receipt, "sncf.txt")
     assert parsed_eu["amount"] == 42.8
     assert parsed_eu["currency"] == "EUR"
@@ -307,9 +306,9 @@ def test_place_import_parsers_unit():
     assert abs(gj_places[0].lat - 35.6595) < 1e-4
 
     csv_data = (
-        "Title,Note,URL\n"
-        "Senso-ji,Temple,https://www.google.com/maps/place/Senso-ji/@35.714765,139.796655,17z\n"
-    ).encode("utf-8")
+        b"Title,Note,URL\n"
+        b"Senso-ji,Temple,https://www.google.com/maps/place/Senso-ji/@35.714765,139.796655,17z\n"
+    )
     csv_places = parse_google_takeout_or_json(csv_data, "favorites.csv")
     assert len(csv_places) == 1
     assert csv_places[0].name == "Senso-ji"
@@ -355,7 +354,7 @@ async def test_import_places_into_collection_endpoint(
     <gpx version="1.1">
       <wpt lat="40.4155" lon="-3.7074"><name>Plaza Mayor</name><type>attraction</type></wpt>
       <wpt lat="40.4201" lon="-3.7001"><name>{unique_name}</name><type>attraction</type></wpt>
-    </gpx>""".encode("utf-8")
+    </gpx>""".encode()
 
     async def _fake_embed(texts, **_kwargs):
         return [[0.01] * 768 for _ in texts]

@@ -2,10 +2,6 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.application.taste.taste_service import TasteService
 from app.core.wallet_encryption import decrypt_wallet_secret, encrypt_wallet_secret
 from app.db.models import (
@@ -26,6 +22,9 @@ from app.services.wallet_storage import (
     delete_ticket_attachments_files,
     promote_temp_upload,
 )
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def check_trip_access(
@@ -242,7 +241,7 @@ async def create_ticket(
         notes=data.notes,
         source=data.source,
         source_ref=data.source_ref,
-        user_modified=True if data.source != "itinerary" else False,
+        user_modified=data.source != "itinerary",
         visibility=data.visibility,
         holder_user_id=data.holder_user_id,
         created_by=user.id if user else None,

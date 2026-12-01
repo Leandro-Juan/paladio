@@ -59,7 +59,6 @@ class IFeedSource(abc.ABC):
     @abc.abstractmethod
     def source_name(self) -> str:
         """Name of the feed source."""
-        pass
 
     @abc.abstractmethod
     async def search_feeds(
@@ -73,4 +72,3 @@ class IFeedSource(abc.ABC):
         bbox: tuple[float, float, float, float] | None = None,
     ) -> list[FeedCandidate]:
         """Searches for feeds matching the target city."""
-        pass
