@@ -4555,7 +4555,10 @@
     "zone": "ZONA",
     "err_scan_title": "Erro de digitalização",
     "err_scan_failed": "Falha ao digitalizar o documento.",
-    "err_scan_no_response": "Nenhuma resposta de digitalização recebida."
+    "err_scan_no_response": "Nenhuma resposta de digitalização recebida.",
+    "err_upload_failed": "Falha ao enviar.",
+    "err_download_failed": "Falha ao baixar.",
+    "err_download_failed_http": "Falha ao baixar (HTTP {status})."
   },
   "weather": {
     "air_quality": "Qualidade do Ar",

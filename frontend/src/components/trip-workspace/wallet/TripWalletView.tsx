@@ -41,6 +41,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
     createTicket,
     updateTicket,
     deleteTicket,
+    attachFile,
     syncItinerary,
     scanFiles,
   } = useTripTickets(tripId);
@@ -121,12 +122,6 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
     setDetailTicket(ticket);
   };
 
-  const handleAttachFile = (ticket: TripTicket) => {
-    setEditingTicket(ticket);
-    setFormDefaultType(ticket.ticket_type);
-    setIsFormModalOpen(true);
-  };
-
   const handleSaveForm = async (data: TripTicketUpdateInput) => {
     const saved = editingTicket ? await updateTicket(editingTicket.id, data) : await createTicket(data);
     if (!saved) throw new Error(t('wallet.err_save_ticket'));
@@ -150,6 +145,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       barcode_value: d.barcode_value || undefined,
       barcode_format: (d.barcode_format as 'qr' | 'aztec' | 'pdf417' | 'code128' | 'datamatrix') || undefined,
       access_code: d.access_code || undefined,
+      source: 'scan',
       upload_id: draftUploadId,
       price: d.price ?? undefined,
       currency: d.currency || undefined,
@@ -348,7 +344,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -410,7 +406,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -472,7 +468,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -534,7 +530,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -580,7 +576,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                 onEdit={handleEditTicket}
                 onDelete={deleteTicket}
                 onViewDetail={handleViewDetail}
-                onAttachFile={handleAttachFile}
+                onAttachFile={attachFile}
               />
             ))}
           </div>
@@ -645,9 +641,10 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       <TicketDetailModal
         isOpen={Boolean(detailTicket)}
         onClose={() => setDetailTicket(null)}
-        ticket={detailTicket}
+        ticket={tickets.find((ticket) => ticket.id === detailTicket?.id) ?? detailTicket}
         tickets={filteredTickets}
         onSelectTicket={setDetailTicket}
+        onAttachFile={attachFile}
       />
 
       <ScanReviewModal

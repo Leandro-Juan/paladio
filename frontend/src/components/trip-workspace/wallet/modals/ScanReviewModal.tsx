@@ -119,7 +119,8 @@ function ScanReviewDialog({
   };
 
   const handleConfirm = async () => {
-    if (selectedIndices.size === 0) {
+    const toConfirm = [...selectedIndices].sort((a, b) => a - b);
+    if (toConfirm.length === 0) {
       setErrorMsg(t('wallet.err_select_draft'));
       return;
     }
@@ -127,7 +128,7 @@ function ScanReviewDialog({
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      for (const index of selectedIndices) {
+      for (const index of toConfirm) {
         await onConfirmDraft(editedDrafts[index], uploadId);
         setSavedIndices((saved) => new Set(saved).add(index));
         setSelectedIndices((selected) => {
@@ -261,6 +262,7 @@ function ScanReviewDialog({
         >
           {errorMsg && (
             <div
+              role="alert"
               style={{
                 background: '#FEF2F2',
                 border: '1px solid #FECACA',
@@ -311,6 +313,7 @@ function ScanReviewDialog({
             return (
               <div
                 key={idx}
+                inert={isSubmitting}
                 style={{
                   background: isSelected ? '#FFFFFF' : 'var(--color-surface-card, #F8FAFC)',
                   border: `1px solid ${isSelected ? typeConf.accentBorder : 'var(--color-border, #E2E8F0)'}`,

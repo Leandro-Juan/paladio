@@ -4555,7 +4555,10 @@
     "zone": "المنطقة",
     "err_scan_title": "خطأ في المسح",
     "err_scan_failed": "فشل مسح المستند.",
-    "err_scan_no_response": "لم يتم استلام استجابة من المسح."
+    "err_scan_no_response": "لم يتم استلام استجابة من المسح.",
+    "err_upload_failed": "فشل الرفع.",
+    "err_download_failed": "فشل التنزيل.",
+    "err_download_failed_http": "فشل التنزيل (HTTP {status})."
   },
   "weather": {
     "air_quality": "جودة الهواء",

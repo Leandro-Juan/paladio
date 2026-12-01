@@ -4555,7 +4555,10 @@
     "zone": "ZONA",
     "err_scan_title": "Errore di scansione",
     "err_scan_failed": "Impossibile scansionare il documento.",
-    "err_scan_no_response": "Nessuna risposta di scansione ricevuta."
+    "err_scan_no_response": "Nessuna risposta di scansione ricevuta.",
+    "err_upload_failed": "Caricamento non riuscito.",
+    "err_download_failed": "Download non riuscito.",
+    "err_download_failed_http": "Download non riuscito (HTTP {status})."
   },
   "weather": {
     "air_quality": "Qualità dell'Aria",
