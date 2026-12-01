@@ -4550,7 +4550,10 @@
     "zone": "구역",
     "err_scan_title": "스캔 오류",
     "err_scan_failed": "문서를 스캔하지 못했습니다.",
-    "err_scan_no_response": "스캔 응답을 받지 못했습니다."
+    "err_scan_no_response": "스캔 응답을 받지 못했습니다.",
+    "err_upload_failed": "업로드에 실패했습니다.",
+    "err_download_failed": "다운로드에 실패했습니다.",
+    "err_download_failed_http": "다운로드에 실패했습니다 (HTTP {status})."
   },
   "weather": {
     "air_quality": "대기질",

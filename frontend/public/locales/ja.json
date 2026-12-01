@@ -4550,7 +4550,10 @@
     "zone": "ゾーン",
     "err_scan_title": "スキャンエラー",
     "err_scan_failed": "ドキュメントのスキャンに失敗しました。",
-    "err_scan_no_response": "スキャンの応答がありませんでした。"
+    "err_scan_no_response": "スキャンの応答がありませんでした。",
+    "err_upload_failed": "アップロードに失敗しました。",
+    "err_download_failed": "ダウンロードに失敗しました。",
+    "err_download_failed_http": "ダウンロードに失敗しました (HTTP {status})。"
   },
   "weather": {
     "air_quality": "空気質",
