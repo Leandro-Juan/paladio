@@ -19,6 +19,9 @@ jobs:
     name: Merge main into demo
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      push_status: ${{ steps.push.outputs.status }}
+      frontend_changed: ${{ steps.merge.outputs.frontend_changed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -328,3 +331,12 @@ jobs:
             }
 
             core.setFailed(failureReason);
+
+  deploy-demo:
+    name: Deploy demo to Vercel
+    needs: sync-demo
+    if: >-
+      needs.sync-demo.outputs.push_status == 'pushed' &&
+      needs.sync-demo.outputs.frontend_changed == 'true'
+    uses: ./.github/workflows/deploy-demo.yml
+    secrets: inherit
