@@ -185,8 +185,9 @@ async def test_wallet_tickets_crud_and_auth(
             select(UserModel).where(UserModel.username == f"bob_{uid}")
         )
     ).scalar_one()
+    guest_id = str(uuid.uuid4())
     participant = TripParticipantModel(
-        id=str(uuid.uuid4()), trip_id=trip_id, user_id=bob.id, name="Bob", role="viewer"
+        id=guest_id, trip_id=trip_id, user_id=bob.id, name="Bob", role="viewer"
     )
     db_session.add(participant)
     await db_session.commit()
@@ -310,14 +311,6 @@ async def test_wallet_tickets_crud_and_auth(
     assert public_ticket_res.status_code == 201
     public_ticket = public_ticket_res.json()
     trip_participant = trip_get_res.json()["participants"][0]["id"]
-
-    add_guest = await async_client.post(
-        f"/api/trips/{trip_id}/participants",
-        json={"name": "Bob", "user_id": res_b.json()["user"]["id"]},
-        headers=headers_a,
-    )
-    assert add_guest.status_code == 201
-    guest_id = add_guest.json()["id"]
 
     # Even a trip editor cannot convert another user's private ticket to an expense.
     private_assignment = await async_client.post(
