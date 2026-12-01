@@ -2,16 +2,17 @@
 
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
-from app.application.trip_editing.trip_service import TripService
-from app.application.trip_editing.schemas import ChangeSet, Change
-from app.mcp.context import get_user_context
-from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
-from app.services.transit_service import TransitService
-from app.services.transit_fare_service import TransitFareService
-from app.use_cases.upgrade_trip_transit import UpgradeTripTransitUseCase
 from app.adapters.repositories.sql_transit_repository import SQLTransitRepository
+from app.application.trip_editing.schemas import Change, ChangeSet
+from app.application.trip_editing.trip_service import TripService
+from app.core.access import TripAccessLevel
+from app.domain.city_key import city_slug
+from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
+from app.mcp.schemas import ToolResult
+from app.services.transit_fare_service import TransitFareService
+from app.services.transit_service import TransitService
+from app.use_cases.upgrade_trip_transit import UpgradeTripTransitUseCase
 
 
 async def get_transit_status(
@@ -22,10 +23,10 @@ async def get_transit_status(
     Checks GTFS transit network availability and compilation status for the destination.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
 
     transit_repo = SQLTransitRepository(u_ctx.session)
     transit_svc = TransitService(transit_repo)
@@ -60,19 +61,19 @@ async def request_transit_build(
     Tier J: returns job_id.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
 
     # Enqueue celery or background task
     import uuid
 
     job_id = f"job_gtfs_{uuid.uuid4().hex[:10]}"
     try:
-        from app.tasks.tasks import build_city_gtfs_task
+        from app.tasks import build_city_gtfs_task
 
-        task = build_city_gtfs_task.delay(city)
+        task = build_city_gtfs_task.delay((trip.destination or "").strip())
         job_id = task.id
     except Exception:
         # Fallback if celery broker not configured in current test run
@@ -103,7 +104,7 @@ async def upgrade_trip_transit(
     Requires GTFS availability status 'ready'.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     use_case = UpgradeTripTransitUseCase(u_ctx.session)
     res = await use_case.execute(trip_id)
@@ -141,7 +142,7 @@ async def get_directions(
 ) -> ToolResult:
     """Point-to-point routing directions between coordinates."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     transit_repo = SQLTransitRepository(u_ctx.session)
@@ -181,7 +182,7 @@ async def get_leg_options(
 ) -> ToolResult:
     """Returns transit and walking alternatives for the leg arriving at stop_id."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -267,7 +268,7 @@ async def set_leg_mode(
 ) -> ToolResult:
     """Forces the transport mode (walking, transit, taxi) for the leg arriving at stop_id."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         d_idx, s_idx, target_stop = doc.find_stop(stop_id)
@@ -325,7 +326,7 @@ async def nearby_stations(
 ) -> ToolResult:
     """Finds GTFS metro and rail stations near trip anchors and stops on a given day."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     transit_repo = SQLTransitRepository(u_ctx.session)
@@ -360,7 +361,7 @@ async def get_transit_pass_advice(
 ) -> ToolResult:
     """Evaluates whether daily transit passes or single tickets are more economical for this trip."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)

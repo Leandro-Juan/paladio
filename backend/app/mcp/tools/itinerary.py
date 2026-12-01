@@ -1,16 +1,17 @@
 """Itinerary editing MCP tools."""
 
 from typing import Any
+
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
-from app.application.trip_editing.trip_service import TripService
-from app.application.trip_editing.itinerary_editor import ItineraryEditor
-from app.mcp.context import get_user_context
-from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
-from app.mcp.proposals import create_proposal
 from app.api.pois import get_poi_details as api_get_poi_details
+from app.application.trip_editing.itinerary_editor import ItineraryEditor
+from app.application.trip_editing.trip_service import TripService
+from app.core.access import TripAccessLevel
+from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
+from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult
 
 
 async def add_stop(
@@ -33,7 +34,7 @@ async def add_stop(
     Can add an existing catalog POI via poi_id, or a custom stop via name and lat/lon.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     poi_dict: dict[str, Any] = {}
     if poi_id:
@@ -125,7 +126,7 @@ async def remove_stop(
     Tier C if the stop is locked or is a flight/hotel anchor.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -202,7 +203,7 @@ async def move_stop(
     Moves a stop to another day and position, cascading travel times on both affected days.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.move_stop(
@@ -246,7 +247,7 @@ async def reorder_day(
     Explicitly re-sequences the stops of a given day according to ordered_stop_ids.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.reorder_day(doc, day, ordered_stop_ids)
@@ -287,7 +288,7 @@ async def swap_days(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     if not confirmed:
         summary = (
@@ -345,7 +346,7 @@ async def set_stop_time(
     Pins a specific start time for a stop and locks it as a fixed point.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.set_stop_time(
@@ -394,7 +395,7 @@ async def set_stop_duration(
     Updates the planned duration of a stop in minutes.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.set_stop_duration(doc, stop_id, duration_mins)
@@ -430,7 +431,7 @@ async def lock_stop(
 ) -> ToolResult:
     """Locks a stop in place as a fixed point for optimizer calculations."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.lock_stop(doc, stop_id, locked=True)
@@ -466,7 +467,7 @@ async def unlock_stop(
 ) -> ToolResult:
     """Unlocks a stop, allowing the optimizer to reposition or reschedule it."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.lock_stop(doc, stop_id, locked=False)
@@ -506,7 +507,7 @@ async def add_meal(
 ) -> ToolResult:
     """Adds a scheduled meal window (breakfast, lunch, or dinner) to a day."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.add_meal(
@@ -551,7 +552,7 @@ async def add_free_time(
 ) -> ToolResult:
     """Adds an unscheduled free time and exploration block to a day."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.add_free_time(
@@ -593,7 +594,7 @@ async def set_stop_notes(
 ) -> ToolResult:
     """Sets user notes or tips on a specific stop."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.set_stop_notes(doc, stop_id, notes)
@@ -629,7 +630,7 @@ async def add_day(
 ) -> ToolResult:
     """Adds a new empty day to the itinerary."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.add_day(doc, date)
@@ -669,7 +670,7 @@ async def remove_day(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     if not confirmed:
         summary = f"Remove Day {day} and all its scheduled stops. Please confirm."
@@ -722,7 +723,7 @@ async def set_day_bounds(
 ) -> ToolResult:
     """Configures the operating day start and end time window."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.set_day_bounds(doc, day, start_time, end_time)
@@ -763,7 +764,7 @@ async def set_pace(
 ) -> ToolResult:
     """Sets travel pace constraint (leisurely, balanced, intense)."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     def _mutation(doc):
         return ItineraryEditor.set_pace(doc, pace)
@@ -798,7 +799,7 @@ async def undo_last_change(
 ) -> ToolResult:
     """Restores the previous revision snapshot of the trip itinerary."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     res = await TripService.undo_last_change(trip_id, u_ctx.user, u_ctx.session)
 
@@ -832,7 +833,7 @@ async def undo_to(
 ) -> ToolResult:
     """Restores the trip itinerary to an explicit target revision."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     res = await TripService.undo_to_revision(
         trip_id, target_revision, u_ctx.user, u_ctx.session

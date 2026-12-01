@@ -707,7 +707,7 @@ class WikimediaPhotoResolver:
                         # Resolve curated P18 image claim
                         p18_val = None
                         claims = ent.get("claims", {})
-                        if "P18" in claims and claims["P18"]:
+                        if claims.get("P18"):
                             mainsnak = claims["P18"][0].get("mainsnak", {})
                             p18_val = mainsnak.get("datavalue", {}).get("value")
 
@@ -839,11 +839,14 @@ class WikimediaPhotoResolver:
                         data = resp.json()
                         cand_title = data.get("title") or title
                         # If title wasn't from authoritative tags, verify relevance
-                        if not effective_wiki and not wikidata_sitelinks:
-                            if not _is_title_relevant(
+                        if (
+                            not effective_wiki
+                            and not wikidata_sitelinks
+                            and not _is_title_relevant(
                                 cand_title, name, aliases=alias_candidates
-                            ):
-                                continue
+                            )
+                        ):
+                            continue
 
                         if not lead_extract and data.get("extract"):
                             lead_extract = data.get("extract")

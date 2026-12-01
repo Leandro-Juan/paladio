@@ -62,6 +62,11 @@ Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project maintainer at [l.juanalba@proton.me](mailto:l.juanalba@proton.me).
 All complaints will be reviewed and investigated promptly and fairly.
 
+Reports go to the project maintainer, who is currently the only community
+leader. If a report concerns the maintainer, send it to the same address with
+`[CoC - maintainer]` in the subject, or to GitHub Support, and it will be
+handled without the maintainer's involvement where possible.
+
 All community leaders are obligated to respect the privacy and security of the
 reporter of any incident.
 

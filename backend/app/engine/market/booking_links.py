@@ -90,7 +90,7 @@ def build_flight_booking_url(
         if raw.startswith("/search/"):
             return f"https://www.aviasales.com{raw}"
 
-        if raw.startswith("http://") or raw.startswith("https://"):
+        if raw.startswith(("http://", "https://")):
             parsed = urllib.parse.urlparse(raw)
             host = _normalize_host(parsed)
             path = (parsed.path or "").rstrip("/")
@@ -138,10 +138,10 @@ def build_hotel_booking_url(
     raw = (deep_link or "").strip()
 
     if raw:
-        if raw.startswith("/hotel/") or raw.startswith("/searchresults.html"):
+        if raw.startswith(("/hotel/", "/searchresults.html")):
             raw = f"https://www.booking.com{raw}"
 
-        if raw.startswith("http://") or raw.startswith("https://"):
+        if raw.startswith(("http://", "https://")):
             parsed = urllib.parse.urlparse(raw)
             host = _normalize_host(parsed)
             path = (parsed.path or "").lower()
@@ -170,9 +170,8 @@ def build_hotel_booking_url(
                         flat_qs["checkin"] = cin_str
                     if cout_str and "checkout" not in flat_qs:
                         flat_qs["checkout"] = cout_str
-                    if adults > 1 or "group_adults" not in flat_qs:
-                        if "group_adults" not in flat_qs:
-                            flat_qs["group_adults"] = str(adults)
+                    if "group_adults" not in flat_qs:
+                        flat_qs["group_adults"] = str(adults)
                     if "no_rooms" not in flat_qs:
                         flat_qs["no_rooms"] = "1"
                     return urllib.parse.urlunparse(

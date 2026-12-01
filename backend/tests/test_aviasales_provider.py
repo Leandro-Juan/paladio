@@ -10,7 +10,6 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from app.engine.market.ports import FareObservation
 from app.engine.market.providers.aviasales import AviasalesProvider
 from app.engine.market.providers.base import (

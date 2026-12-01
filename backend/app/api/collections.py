@@ -1,12 +1,7 @@
 import logging
 import uuid
 from datetime import datetime, timezone
-
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel
-from sqlalchemy import delete, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from typing import Annotated
 
 from app.api.deps import get_optional_user
 from app.application.taste.taste_service import TasteService
@@ -31,6 +26,11 @@ from app.schemas.collection import (
     ToggleCollectionResponse,
     UpdateCollectionItemRequest,
 )
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 logger = logging.getLogger(__name__)
 
@@ -229,8 +229,8 @@ def _collection_to_response(
 
 @router.get("/saved-collections", response_model=list[CollectionResponse])
 async def list_all_saved_collections(
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     stmt = (
         select(TripCollectionModel)
@@ -499,8 +499,8 @@ async def _remove_item_record(
 )
 async def create_saved_collection(
     payload: CollectionCreate,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     clean_name = payload.name.strip()
     dup_stmt = select(TripCollectionModel).where(
@@ -534,8 +534,8 @@ async def create_saved_collection(
 async def update_saved_collection(
     collection_id: str,
     payload: CollectionUpdate,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await _update_collection_record(collection_id, payload, session)
 
@@ -546,11 +546,10 @@ async def update_saved_collection(
 )
 async def delete_saved_collection(
     collection_id: str,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _delete_collection_record(collection_id, session)
-    return None
 
 
 @router.post(
@@ -561,8 +560,8 @@ async def delete_saved_collection(
 async def add_item_to_saved_collection(
     collection_id: str,
     payload: AddItemRequest,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await _add_item_record(
         collection_id, payload, session, current_user=current_user
@@ -577,8 +576,8 @@ async def update_saved_collection_item(
     collection_id: str,
     poi_id: str,
     payload: UpdateCollectionItemRequest,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await _update_item_record(
         collection_id, poi_id, payload, session, current_user=current_user
@@ -592,11 +591,10 @@ async def update_saved_collection_item(
 async def remove_item_from_saved_collection(
     collection_id: str,
     poi_id: str,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _remove_item_record(collection_id, poi_id, session, current_user=current_user)
-    return None
 
 
 class ImportPlacesResponse(BaseModel):
@@ -674,11 +672,11 @@ async def _import_into_collection(
 )
 async def import_places_to_saved_collection(
     collection_id: str,
-    file: UploadFile | None = File(None),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    file: Annotated[UploadFile | None, File()] = None,
     urls: str | None = Form(None),
     city: str | None = Form(None),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await _import_into_collection(
         collection_id=collection_id,
@@ -693,8 +691,8 @@ async def import_places_to_saved_collection(
 @router.get("/{trip_id}/collections", response_model=list[CollectionResponse])
 async def list_trip_collections(
     trip_id: str,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -738,8 +736,8 @@ async def list_trip_collections(
 async def create_trip_collection(
     trip_id: str,
     payload: CollectionCreate,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip = await _get_trip_or_404(
         trip_id, session, current_user, TripAccessLevel.EDITOR
@@ -783,8 +781,8 @@ async def update_trip_collection(
     trip_id: str,
     collection_id: str,
     payload: CollectionUpdate,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -840,8 +838,8 @@ async def update_trip_collection(
 async def delete_trip_collection(
     trip_id: str,
     collection_id: str,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -858,7 +856,6 @@ async def delete_trip_collection(
 
     await session.delete(col)
     await session.commit()
-    return None
 
 
 @router.post(
@@ -870,8 +867,8 @@ async def add_item_to_collection(
     trip_id: str,
     collection_id: str,
     payload: AddItemRequest,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -959,11 +956,11 @@ async def add_item_to_collection(
 async def import_places_to_trip_collection(
     trip_id: str,
     collection_id: str,
-    file: UploadFile | None = File(None),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    file: Annotated[UploadFile | None, File()] = None,
     urls: str | None = Form(None),
     city: str | None = Form(None),
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip = await _get_trip_or_404(
         trip_id, session, current_user, level=TripAccessLevel.EDITOR
@@ -987,8 +984,8 @@ async def update_collection_item(
     collection_id: str,
     poi_id: str,
     payload: UpdateCollectionItemRequest,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -1047,8 +1044,8 @@ async def remove_item_from_collection(
     trip_id: str,
     collection_id: str,
     poi_id: str,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -1071,7 +1068,6 @@ async def remove_item_from_collection(
     await _record_collection_taste(
         session, current_user, col, poi_id, "removed", trip_id=trip_id
     )
-    return None
 
 
 @router.get(
@@ -1081,8 +1077,8 @@ async def remove_item_from_collection(
 async def get_poi_collections(
     trip_id: str,
     poi_id: str,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 
@@ -1103,8 +1099,8 @@ async def toggle_poi_in_collection(
     trip_id: str,
     poi_id: str,
     payload: ToggleCollectionRequest,
-    session: AsyncSession = Depends(get_db),
-    current_user: UserModel | None = Depends(get_optional_user),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await _get_trip_or_404(trip_id, session, current_user)
 

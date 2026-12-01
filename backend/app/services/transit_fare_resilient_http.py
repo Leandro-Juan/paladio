@@ -17,7 +17,7 @@ import random
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 import httpx
@@ -42,10 +42,7 @@ class HostCircuitState:
     def can_request(self) -> bool:
         if not self.is_open:
             return True
-        if time.time() - self.last_failure_time > self.cooldown_seconds:
-            # Half-open: allow a single probe
-            return True
-        return False
+        return time.time() - self.last_failure_time > self.cooldown_seconds
 
     def record_success(self) -> None:
         self.consecutive_failures = 0
@@ -59,9 +56,9 @@ class HostCircuitState:
 
 
 class ResilientHttp:
-    _circuits: dict[str, HostCircuitState] = {}
-    _etags: dict[str, str] = {}
-    _last_modified: dict[str, str] = {}
+    _circuits: ClassVar[dict[str, HostCircuitState]] = {}
+    _etags: ClassVar[dict[str, str]] = {}
+    _last_modified: ClassVar[dict[str, str]] = {}
 
     @classmethod
     def get_circuit(cls, host: str) -> HostCircuitState:

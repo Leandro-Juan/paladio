@@ -10,6 +10,7 @@ Usage:
 
 import argparse
 import asyncio
+import itertools
 import logging
 import math
 import time
@@ -223,7 +224,7 @@ def evaluate(
 
         # idle gaps
         timeline = sorted(zip(starts, ends))
-        for (_, e1), (s2, _) in zip(timeline, timeline[1:]):
+        for (_, e1), (s2, _) in itertools.pairwise(timeline):
             if s2 - e1 > 115:
                 issues.append(f"day{idx + 1}: {s2 - e1} min idle gap")
                 break

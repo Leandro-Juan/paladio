@@ -2,19 +2,20 @@
 
 import copy
 from typing import Any
+
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
-from app.application.trip_editing.trip_service import TripService
-from app.application.trip_editing.recompute import RecomputeService
-from app.application.trip_editing.validation import ItineraryValidator
-from app.application.trip_editing.itinerary_editor import ItineraryEditor
-from app.application.trip_editing.schemas import ChangeSet, Change, QualityDelta
-from app.mcp.context import get_user_context
-from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
-from app.mcp.proposals import create_proposal
 from app.api.pois import search_pois as api_search_pois
+from app.application.trip_editing.itinerary_editor import ItineraryEditor
+from app.application.trip_editing.recompute import RecomputeService
+from app.application.trip_editing.schemas import Change, ChangeSet, QualityDelta
+from app.application.trip_editing.trip_service import TripService
+from app.application.trip_editing.validation import ItineraryValidator
+from app.core.access import TripAccessLevel
+from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
+from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult
 from app.mcp.tools.pois import _extract_poi_items
 
 
@@ -28,7 +29,7 @@ async def optimize_day(
     strictly honoring locked stops and time windows.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc_before = TripService.get_document(trip)
@@ -93,7 +94,7 @@ async def optimize_trip(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc_before = TripService.get_document(trip)
@@ -178,7 +179,7 @@ async def what_if(
     Returns ChangeSet and comparative quality delta (travel time, walking, cost).
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -273,7 +274,7 @@ async def rebalance_days(
     Tier C: requires confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -342,7 +343,7 @@ async def fit_to_budget(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -464,7 +465,7 @@ async def fill_gaps(
     Finds idle time gaps in a day and automatically suggests and fills them with nearby attractions.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -529,7 +530,7 @@ async def explain_schedule(
     travel duration, opening hours, locked constraints, and proximity.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -611,7 +612,7 @@ async def compare_metrics(
     estimated cost, and quality gate score.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)

@@ -6,9 +6,9 @@ Create Date: 2026-10-04 18:56:00.000000
 
 """
 
-from collections.abc import Sequence
 import json
 import statistics
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
@@ -105,7 +105,7 @@ def upgrade() -> None:
         from timezonefinder import TimezoneFinder
 
         tf = TimezoneFinder()
-    except Exception:
+    except (ImportError, OSError, RuntimeError, ValueError):
         tf = None
 
     res = bind.execute(

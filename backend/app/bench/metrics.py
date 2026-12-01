@@ -78,18 +78,21 @@ def detect_closure_violations(scheduled_nodes: list[dict[str, Any]]) -> int:
         weekday = node.get("weekday", 0)
         open_hours = node.get("open_time_mins_by_day")
         close_hours = node.get("close_time_mins_by_day")
-        if open_hours and close_hours:
-            if weekday < len(open_hours) and weekday < len(close_hours):
-                o_time = open_hours[weekday]
-                c_time = close_hours[weekday]
-                if o_time == -1 or c_time == -1:
-                    violations += 1
-                    continue
-                arr = node.get("arrival_time_mins")
-                dep = node.get("departure_time_mins")
-                if arr is not None and dep is not None:
-                    if arr < o_time or dep > c_time:
-                        violations += 1
+        if (
+            open_hours
+            and close_hours
+            and weekday < len(open_hours)
+            and weekday < len(close_hours)
+        ):
+            o_time = open_hours[weekday]
+            c_time = close_hours[weekday]
+            if o_time == -1 or c_time == -1:
+                violations += 1
+                continue
+            arr = node.get("arrival_time_mins")
+            dep = node.get("departure_time_mins")
+            if arr is not None and dep is not None and (arr < o_time or dep > c_time):
+                violations += 1
     return violations
 
 

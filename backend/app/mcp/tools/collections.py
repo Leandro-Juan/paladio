@@ -2,11 +2,11 @@
 
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
-from app.application.trip_editing.trip_service import TripService
 from app.application.trip_editing.collection_service import CollectionService
-from app.mcp.context import get_user_context
+from app.application.trip_editing.trip_service import TripService
+from app.core.access import TripAccessLevel
 from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
 from app.mcp.schemas import ToolResult
 
 
@@ -16,7 +16,7 @@ async def list_collections(
 ) -> ToolResult:
     """Lists all user collections (bookmarks, packing lists, curated spots) for this trip."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     collections = await CollectionService.list_collections(
         trip_id, u_ctx.user, u_ctx.session
@@ -66,7 +66,7 @@ async def create_collection(
 ) -> ToolResult:
     """Creates a new collection within the trip."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     c = await CollectionService.create_collection(
         trip_id=trip_id,
@@ -107,7 +107,7 @@ async def add_to_collection(
 ) -> ToolResult:
     """Adds a POI item to an existing collection."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     item = await CollectionService.add_item(
         trip_id=trip_id,
@@ -142,7 +142,7 @@ async def remove_from_collection(
 ) -> ToolResult:
     """Removes an item from a collection."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     await CollectionService.remove_item(
         trip_id=trip_id,
@@ -173,7 +173,7 @@ async def list_photos(
 ) -> ToolResult:
     """Lists photos metadata (URLs, captions, authors) attached to the trip without downloading raw bytes."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)

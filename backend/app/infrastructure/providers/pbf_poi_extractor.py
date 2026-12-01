@@ -7,6 +7,7 @@ using stratified 6-stream extraction with signal gates and spatial deduplication
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import os
@@ -22,6 +23,7 @@ try:
 except ImportError:
     osmium = None
 
+from app.domain.city_key import city_slug, clean_ascii_slug
 from app.engine.osm_signals import (
     classify_osm_category,
     count_name_languages,
@@ -169,12 +171,12 @@ def is_fast_food_chain(tags: dict[str, str], name: str) -> bool:
     if brand and any(fn in brand for fn in GLOBAL_FAST_FOOD_NAMES):
         return True
     name_clean = name.lower().strip()
-    if any(
-        fn == name_clean or name_clean.startswith(f"{fn} ")
-        for fn in GLOBAL_FAST_FOOD_NAMES
-    ):
-        return True
-    return False
+    return bool(
+        any(
+            fn == name_clean or name_clean.startswith(f"{fn} ")
+            for fn in GLOBAL_FAST_FOOD_NAMES
+        )
+    )
 
 
 _EXIT_OR_ENTRANCE_RE = re.compile(
@@ -217,13 +219,12 @@ def classify_stream(
         or historic in _STREAM1_HISTORICS
         or building in _STREAM1_BUILDINGS
     ):
-        if tourism == "artwork" or historic == "memorial":
-            if not (
-                tags.get("wikidata")
-                or tags.get("wikipedia")
-                or count_name_languages(tags) >= 2
-            ):
-                return None
+        if (tourism == "artwork" or historic == "memorial") and not (
+            tags.get("wikidata")
+            or tags.get("wikipedia")
+            or count_name_languages(tags) >= 2
+        ):
+            return None
         return 1
 
     # 2. Stream 2 — Parks, Plazas, Gardens & Beaches
@@ -463,8 +464,8 @@ def spatial_deduplicate(
 
         # 2. Match by normalized name + proximity
         if dup_idx is None:
-            c_lat = int(math.floor(r_lat / cell_size))
-            c_lon = int(math.floor(r_lon / cell_size))
+            c_lat = math.floor(r_lat / cell_size)
+            c_lon = math.floor(r_lon / cell_size)
             candidate_indices: list[int] = []
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
@@ -476,10 +477,12 @@ def spatial_deduplicate(
                 k_lon = k["location"]["longitude"]
                 k_name_norm = k["name"].strip().lower()
 
-                if r_name_norm == k_name_norm:
-                    if haversine_m(r_lat, r_lon, k_lat, k_lon) <= dedup_distance_m:
-                        dup_idx = idx
-                        break
+                if (
+                    r_name_norm == k_name_norm
+                    and haversine_m(r_lat, r_lon, k_lat, k_lon) <= dedup_distance_m
+                ):
+                    dup_idx = idx
+                    break
 
         if dup_idx is not None:
             # Merge tags into the kept record without losing any information
@@ -499,8 +502,8 @@ def spatial_deduplicate(
             kept.append(rec)
             if r_qid:
                 qid_to_kept_idx[r_qid] = kept_idx
-            c_lat = int(math.floor(r_lat / cell_size))
-            c_lon = int(math.floor(r_lon / cell_size))
+            c_lat = math.floor(r_lat / cell_size)
+            c_lon = math.floor(r_lon / cell_size)
             grid.setdefault((c_lat, c_lon), []).append(kept_idx)
 
     return kept
@@ -605,7 +608,8 @@ class PbfPoiExtractor:
         """Looks for existing .osm.pbf on disk in standard paths."""
         from app.core.paths import resolve_runtime_data_dir
 
-        city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+        city_clean = city_slug(city_name)
+        city_hyphen = clean_ascii_slug(city_name)
         search_dirs = [
             os.environ.get("OSM_PBF_DIR", "/custom_files"),
             "/custom_files",
@@ -619,7 +623,13 @@ class PbfPoiExtractor:
             for f in os.listdir(d):
                 if f.endswith(".osm.pbf"):
                     f_lower = f.lower()
-                    if city_clean in f_lower or f_lower.startswith(city_clean):
+                    if (
+                        city_clean
+                        and (city_clean in f_lower or f_lower.startswith(city_clean))
+                    ) or (
+                        city_hyphen
+                        and (city_hyphen in f_lower or f_lower.startswith(city_hyphen))
+                    ):
                         full_path = os.path.join(d, f)
                         if os.path.getsize(full_path) > 0:
                             return full_path
@@ -658,17 +668,22 @@ class PbfPoiExtractor:
                 from app.infrastructure.providers.osm_http_client import USER_AGENT
 
                 timeout = httpx.Timeout(30.0, read=120.0)
-                async with httpx.AsyncClient(
-                    follow_redirects=True,
-                    headers={"User-Agent": USER_AGENT},
-                    timeout=timeout,
-                ) as client:
-                    async with client.stream("GET", url) as resp:
-                        resp.raise_for_status()
-                        with open(temp_path, "wb") as fh:
-                            async for chunk in resp.aiter_bytes(chunk_size=1024 * 1024):
-                                if chunk:
-                                    fh.write(chunk)
+                async with (
+                    httpx.AsyncClient(
+                        follow_redirects=True,
+                        headers={"User-Agent": USER_AGENT},
+                        timeout=timeout,
+                    ) as client,
+                    client.stream("GET", url) as resp,
+                ):
+                    resp.raise_for_status()
+                    fh = await asyncio.to_thread(open, temp_path, "wb")
+                    try:
+                        async for chunk in resp.aiter_bytes(chunk_size=1024 * 1024):
+                            if chunk:
+                                await asyncio.to_thread(fh.write, chunk)
+                    finally:
+                        await asyncio.to_thread(fh.close)
                 if os.path.exists(temp_path) and os.path.getsize(temp_path) > 0:
                     os.replace(temp_path, dest_path)
                     logger.info(

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from app.application.trip_editing.schemas import ChangeWarning, QualityDelta
 from app.domain.schemas.itinerary_document import ItineraryDocument
@@ -14,7 +14,7 @@ from app.utils.opening_hours_parser import (
 logger = logging.getLogger(__name__)
 
 
-def _to_mins(val: Any) -> Optional[int]:
+def _to_mins(val: Any) -> int | None:
     if val is None:
         return None
     if isinstance(val, (int, float)):
@@ -109,7 +109,7 @@ class ItineraryValidator:
                                         ChangeWarning(
                                             code="HOURS_CONFLICT_EARLY",
                                             severity="warning",
-                                            message=f"'{poi.get('name')}' is scheduled to start at {stop.scheduled_start}, but opens at {open_mins//60:02d}:{open_mins%60:02d}.",
+                                            message=f"'{poi.get('name')}' is scheduled to start at {stop.scheduled_start}, but opens at {open_mins // 60:02d}:{open_mins % 60:02d}.",
                                             stop_id=stop.stop_id,
                                             day=day_plan.day,
                                         )
@@ -119,7 +119,7 @@ class ItineraryValidator:
                                         ChangeWarning(
                                             code="HOURS_CONFLICT_LATE",
                                             severity="warning",
-                                            message=f"'{poi.get('name')}' ends at {stop.scheduled_end}, but closes at {close_mins//60:02d}:{close_mins%60:02d}.",
+                                            message=f"'{poi.get('name')}' ends at {stop.scheduled_end}, but closes at {close_mins // 60:02d}:{close_mins % 60:02d}.",
                                             stop_id=stop.stop_id,
                                             day=day_plan.day,
                                         )
@@ -132,12 +132,12 @@ class ItineraryValidator:
                 # Track day bounds
                 s_start = _to_mins(stop.scheduled_start)
                 s_end = _to_mins(stop.scheduled_end)
-                if s_start is not None:
-                    if day_start_mins is None or s_start < day_start_mins:
-                        day_start_mins = s_start
-                if s_end is not None:
-                    if day_end_mins is None or s_end > day_end_mins:
-                        day_end_mins = s_end
+                if s_start is not None and (
+                    day_start_mins is None or s_start < day_start_mins
+                ):
+                    day_start_mins = s_start
+                if s_end is not None and (day_end_mins is None or s_end > day_end_mins):
+                    day_end_mins = s_end
 
             # Check total day span
             if day_start_mins is not None and day_end_mins is not None:
@@ -175,15 +175,18 @@ class ItineraryValidator:
                         )
 
         # 2. Check Budget Overrun
-        if budget_usd is not None and float(budget_usd) > 0:
-            if total_cost > float(budget_usd):
-                warnings.append(
-                    ChangeWarning(
-                        code="BUDGET_OVERRUN",
-                        severity="warning",
-                        message=f"Total estimated cost (${total_cost:.2f}) exceeds budget (${float(budget_usd):.2f}).",
-                    )
+        if (
+            budget_usd is not None
+            and float(budget_usd) > 0
+            and total_cost > float(budget_usd)
+        ):
+            warnings.append(
+                ChangeWarning(
+                    code="BUDGET_OVERRUN",
+                    severity="warning",
+                    message=f"Total estimated cost (${total_cost:.2f}) exceeds budget (${float(budget_usd):.2f}).",
                 )
+            )
 
         return warnings
 
@@ -192,7 +195,7 @@ class ItineraryValidator:
         cls,
         doc: ItineraryDocument,
         destination_city: str = "",
-        score_before: Optional[float] = None,
+        score_before: float | None = None,
     ) -> QualityDelta:
         try:
             raw_dict = doc.to_dict()

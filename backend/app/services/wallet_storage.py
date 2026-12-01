@@ -33,7 +33,7 @@ def _safe_join(base_dir: str | Path, *parts: str) -> Path:
     safe_parts: list[str] = []
     for raw_part in parts:
         if not isinstance(raw_part, str):
-            raise ValueError("Path traversal attempt detected: invalid segment")
+            raise TypeError("Path traversal attempt detected: invalid segment")
         stripped = raw_part.strip()
         if not stripped or stripped in (".", ".."):
             raise ValueError("Path traversal attempt detected: invalid segment")

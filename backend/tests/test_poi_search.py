@@ -137,7 +137,7 @@ async def test_poi_search_natural_language(async_client: AsyncClient):
     mock_vec[2] = 1.0  # aligns closely with Café Central
 
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=mock_vec),
     ):
         resp = await async_client.get(
@@ -164,7 +164,7 @@ async def test_poi_search_not_found(async_client: AsyncClient):
     mock_vec[5] = 1.0
 
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=mock_vec),
     ):
         resp = await async_client.get(
@@ -185,6 +185,7 @@ async def test_poi_search_hotel_and_airport_anchors(
 ):
     """Verifies that querying 'hotel' or 'airport' returns trip-specific anchors."""
     import uuid
+
     from app.db.models import TripModel
 
     trip_id = f"test-trip-anchors-{uuid.uuid4()}"
@@ -373,7 +374,7 @@ async def test_poi_search_prioritizes_richer_info(
 
     # 2. Semantic RAG (equal vector similarity): rich POI should rank ahead of sparse POI
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=vec_gallery),
     ):
         resp_rag = await async_client.get(
@@ -397,6 +398,7 @@ async def test_poi_search_prioritizes_richer_info(
 async def test_poi_search_erased_city_and_download_flow(async_client: AsyncClient):
     """Verifies that an erased city database returns city_total_pois == 0, and that download/status endpoints work."""
     import os
+
     import redis
 
     redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -512,7 +514,7 @@ async def test_poi_search_natural_language_without_embeddings(
     mock_vec = [0.0] * 768
     mock_vec[4] = 1.0
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=mock_vec),
     ):
         resp = await async_client.get(
@@ -605,7 +607,7 @@ async def test_poi_search_natural_language_partial_embeddings_prefers_target_cat
     await db_session.commit()
 
     with patch(
-        "app.api.pois.OnnxEmbeddingProvider.embed_text",
+        "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_text",
         new=AsyncMock(return_value=vec_shop),
     ):
         resp = await async_client.get(

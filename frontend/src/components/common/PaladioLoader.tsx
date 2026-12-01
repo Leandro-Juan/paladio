@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import Image from 'next/image';
 import { useTranslation } from '@/hooks/useTranslation';
 import styles from './PaladioLoader.module.css';
 
@@ -70,14 +71,20 @@ export function PaladioLoader({
       {/* Paladio Brand Logo */}
       {showLogo && (
         <div className={styles.logoWrapper}>
-          <img
+          <Image
             src="/logo-horizontal.png"
             alt={t('common.paladio_logo')}
+            width={180}
+            height={60}
+            unoptimized
             className={`${styles.logoImage} brand-logo-light`}
           />
-          <img
+          <Image
             src="/logo-horizontal-white.png"
             alt={t('common.paladio_logo')}
+            width={180}
+            height={60}
+            unoptimized
             className={`${styles.logoImage} brand-logo-dark`}
             style={{ display: 'none' }}
           />

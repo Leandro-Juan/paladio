@@ -4,11 +4,8 @@ import uuid
 from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, patch
 from urllib.parse import urlparse
-import pytest
-from httpx import AsyncClient
-from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import AsyncSession
 
+import pytest
 from app.db.models import (
     DealWatchAlertModel,
     HotelPropertyModel,
@@ -16,6 +13,9 @@ from app.db.models import (
     MarketPriceTickModel,
     UserModel,
 )
+from httpx import AsyncClient
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.mark.asyncio

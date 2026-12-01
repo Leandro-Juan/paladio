@@ -1,4 +1,5 @@
 from enum import Enum
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,10 +11,6 @@ class TripAccessLevel(str, Enum):
     VIEWER = "viewer"
     EDITOR = "editor"
     OWNER = "owner"
-
-    # Aliases
-    READ = "viewer"
-    EDIT = "editor"
 
 
 LEVEL_PRIORITY = {

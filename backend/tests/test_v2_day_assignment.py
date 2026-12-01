@@ -445,10 +445,10 @@ def test_zone_surplus_candidates_populated():
 
 
 def test_pace_quota_and_cathedral_duration_floors():
+    from app.domain.entities.poi import Poi
     from app.engine.day_assignment import compute_surplus_quota
     from app.engine.osm_signals import default_duration_mins
     from app.engine.solver import _effective_duration
-    from app.domain.entities.poi import Poi
     from app.schemas.user import PacePreference
 
     assert compute_surplus_quota(PacePreference.LEISURELY, 1, False) == 1

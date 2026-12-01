@@ -6,7 +6,9 @@ export interface PoiLocation {
 
 export interface PoiScoring {
     google_rating?: number;
+    rating?: number | null;
     reviews?: number;
+    iconicity_score?: number;
 }
 
 export interface Poi {
@@ -24,6 +26,8 @@ export interface Poi {
     close_time_mins?: number;
     osm_opening_hours?: string | null;
     location: PoiLocation;
+    lat?: number;
+    lng?: number;
     scoring?: PoiScoring;
     tier?: number;
     reason_code?: string;
@@ -253,7 +257,15 @@ export interface PoiDetail {
   scoring: {
     rating?: number | null;
     reviews?: number | null;
+    taste_match?: number | null;
+    similarity?: number | null;
   };
+  rating?: number | null;
+  similarity?: number | null;
+  taste_match?: number | null;
+  source?: string | null;
+  match_type?: string | null;
+  photo_url?: string | null;
   description?: string | null;
   description_lang?: string | null;
   description_source?: string | null;

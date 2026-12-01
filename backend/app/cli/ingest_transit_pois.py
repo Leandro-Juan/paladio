@@ -96,7 +96,14 @@ def extract_transit_from_gtfs(
                         "wheelchair": wheelchair,
                     }
                 )
-    except Exception as exc:
+    except (
+        OSError,
+        csv.Error,
+        ValueError,
+        TypeError,
+        LookupError,
+        AttributeError,
+    ) as exc:
         logger.warning(f"Error reading GTFS stops from {stops_file}: {exc}")
 
     return stops

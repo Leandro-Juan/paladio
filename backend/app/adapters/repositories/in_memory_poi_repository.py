@@ -110,9 +110,10 @@ class InMemoryPoiRepository(IPoiRepository):
     async def get_by_name(self, name: str, city: str | None = None) -> Poi | None:
         target = name.strip().lower()
         for p in self.pois:
-            if p.name.strip().lower() == target:
-                if city is None or p.city.lower() == city.strip().lower():
-                    return p
+            if p.name.strip().lower() == target and (
+                city is None or p.city.lower() == city.strip().lower()
+            ):
+                return p
         return None
 
     async def save_tiered_for_city(self, city_name: str, records: list[dict]) -> None:

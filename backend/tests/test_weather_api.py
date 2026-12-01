@@ -1,15 +1,16 @@
-import pytest
 from unittest.mock import AsyncMock, patch
+
 import httpx
+import pytest
 from app.api.weather import (
-    degrees_to_cardinal,
-    evaluate_uv,
-    evaluate_humidity,
-    evaluate_visibility,
-    evaluate_aqi,
-    wmo_to_condition,
-    get_weather_forecast,
     WeatherForecastResponse,
+    degrees_to_cardinal,
+    evaluate_aqi,
+    evaluate_humidity,
+    evaluate_uv,
+    evaluate_visibility,
+    get_weather_forecast,
+    wmo_to_condition,
 )
 
 

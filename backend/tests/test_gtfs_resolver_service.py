@@ -212,3 +212,111 @@ async def test_antimeridian_and_corrupt_bbox():
     assert (
         score_antimeridian > 50.0
     ), f"Valid antimeridian feed must be accepted, got {score_antimeridian}"
+
+
+@pytest.mark.asyncio
+async def test_non_ascii_polish_city_scoring_and_inactive_mirror_fallback(
+    monkeypatch, tmp_path
+):
+    """Verify transliterated slugs match non-ASCII municipalities and inactive urls.latest mirrors work as fallback."""
+    csv_path = tmp_path / "feeds_v2.csv"
+    csv_path.write_text(
+        "id,data_type,status,provider,name,location.municipality,location.subdivision_name,"
+        "location.country_code,urls.latest,urls.direct_download,urls.authentication_type,"
+        "location.bounding_box.minimum_latitude,location.bounding_box.maximum_latitude,"
+        "location.bounding_box.minimum_longitude,location.bounding_box.maximum_longitude,"
+        "is_official,features\n"
+        "mdb-980,gtfs,inactive,MPK Wrocław,,Wrocław,,PL,"
+        "https://files.mobilitydatabase.org/mdb-980/latest.zip,https://www.wroclaw.pl/403.zip,0,"
+        "50.97,51.25,16.69,17.31,true,\n"
+        "mdb-inactive-dead,gtfs,inactive,Dead Operator,,Łódź,,PL,"
+        "https://files.mobilitydatabase.org/mdb-dead/latest.zip,,0,"
+        "51.65,51.85,19.30,19.60,true,\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(GTFSResolverService, "_catalog_cache", [])
+    monkeypatch.setattr(GTFSResolverService, "_inactive_catalog_cache", [])
+    GTFSResolverService._parse_catalog_file(str(csv_path))
+
+    assert len(GTFSResolverService._catalog_cache) == 0
+    assert len(GTFSResolverService._inactive_catalog_cache) == 2
+
+    async def fake_ensure_catalog(cls, force_refresh: bool = False):
+        return None
+
+    async def fake_verify(cls, url: str) -> bool:
+        return "mdb-980" in url
+
+    monkeypatch.setattr(
+        GTFSResolverService,
+        "ensure_catalog_loaded",
+        classmethod(fake_ensure_catalog),
+    )
+    monkeypatch.setattr(
+        GTFSResolverService,
+        "_verify_feed_url_reachable",
+        classmethod(fake_verify),
+    )
+
+    # 1. Wrocław resolves via inactive mirror fallback (and uses urls.latest, not dead direct URL)
+    feeds, status_code = await GTFSResolverService.resolve_gtfs_feeds_with_status(
+        "Wrocław"
+    )
+    assert status_code == "OK_INACTIVE_MIRROR"
+    assert len(feeds) == 1
+    assert feeds[0].feed_id == "mdb-980"
+    assert (
+        feeds[0].download_url == "https://files.mobilitydatabase.org/mdb-980/latest.zip"
+    )
+
+    # Also matches when queried with transliterated slug "wroclaw"
+    feeds_slug, status_slug = await GTFSResolverService.resolve_gtfs_feeds_with_status(
+        "wroclaw"
+    )
+    assert status_slug == "OK_INACTIVE_MIRROR"
+    assert feeds_slug[0].feed_id == "mdb-980"
+
+    # 2. Łódź has only an inactive feed whose mirror fails -> NO_ACTIVE_FEED
+    lodz_feeds, lodz_status = await GTFSResolverService.resolve_gtfs_feeds_with_status(
+        "Łódź"
+    )
+    assert lodz_feeds == []
+    assert lodz_status == "NO_ACTIVE_FEED"
+    assert (
+        await GTFSResolverService.diagnose_unavailable_reason("Łódź")
+        == "NO_ACTIVE_FEED"
+    )
+
+    # 3. Real city with no feed in catalog -> NO_FEED_IN_CATALOG
+    (
+        krakow_feeds,
+        krakow_status,
+    ) = await GTFSResolverService.resolve_gtfs_feeds_with_status("Kraków")
+    assert krakow_feeds == []
+    assert krakow_status == "NO_FEED_IN_CATALOG"
+    assert (
+        await GTFSResolverService.diagnose_unavailable_reason("Kraków")
+        == "NO_FEED_IN_CATALOG"
+    )
+
+    # 4. Unresolvable city -> CITY_NOT_RESOLVED
+    async def fake_unresolved(cls, clean_input: str, country_code: str | None = None):
+        return None, None, None, set()
+
+    monkeypatch.setattr(
+        GTFSResolverService,
+        "_resolve_city_coords",
+        classmethod(fake_unresolved),
+    )
+    fake_feeds, fake_status = await GTFSResolverService.resolve_gtfs_feeds_with_status(
+        "nonexistent_city_xyz_999"
+    )
+    assert fake_feeds == []
+    assert fake_status == "CITY_NOT_RESOLVED"
+    assert (
+        await GTFSResolverService.diagnose_unavailable_reason(
+            "nonexistent_city_xyz_999"
+        )
+        == "CITY_NOT_RESOLVED"
+    )

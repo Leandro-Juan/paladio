@@ -1,80 +1,111 @@
 name: Bug Report
-description: File a bug report or reproducible defect in Paladio
+description: Report a reproducible bug or regression in Paladio
 title: "[BUG]: "
 labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report an issue! Please provide detailed information so we can reproduce and fix it.
+        Thanks for reporting a bug. Before opening an issue, please search existing issues and keep any secrets, `.env` values, or personal booking details out of logs and screenshots.
+
+        **Do not report security vulnerabilities here.** Report them privately via [GitHub Security Advisories](https://github.com/Leandro-Juan/paladio/security/advisories/new) (see [SECURITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/SECURITY.md)).
   - type: textarea
     id: description
     attributes:
-      label: Bug Description
-      description: A clear and concise description of what the bug is.
+      label: Bug description
+      description: A clear summary of what went wrong.
     validations:
       required: true
   - type: dropdown
     id: component
     attributes:
-      label: Affected Component
-      description: Which part of the system is experiencing this issue?
+      label: Affected area
+      description: Which part of Paladio is affected?
       options:
-        - "Backend (FastAPI / Gateway / LangGraph Swarm)"
-        - "C++ Core Engine (paladio_core / Solver / TSPTW)"
-        - "Frontend (Next.js / Leaflet / React)"
-        - "Infrastructure (Docker Compose / Postgres / Redis / Valhalla)"
-        - "Documentation / Tutorials"
+        - "Trip Generation & Routing Engine (Swarm / Itinerary v2 / Valhalla)"
+        - "C++20 Core Solver (paladio_core / TCOPTW / pybind11)"
+        - "Frontend UI, Map & PWA (Next.js / Leaflet)"
+        - "Public Transit, GTFS & Fare Resolution"
+        - "Bookings Wallet & Document Scanner (OCR / Barcodes / .pkpass)"
+        - "Route Monitoring & Deal Engine (Flights / Lodging)"
+        - "AI Chat Assistant & FastMCP Server (/mcp / TripAgentRunner)"
+        - "Semantic Search & Embedding Engine (ONNX / Custom Providers)"
+        - "Trip Archive, .trip Packages & Photo Sync (Immich / Synology)"
+        - "Auth, Settings (/config), Docker & Installers"
+        - "Translations / i18n"
+        - "Documentation"
         - "Other"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Paladio version or commit
+      description: Release tag, Docker image tag, or commit SHA where you reproduced this.
+      placeholder: "e.g. v3.0.0, latest, or output of git rev-parse --short HEAD"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment method
+      options:
+        - "Docker Compose (prebuilt GHCR images / installer)"
+        - "Docker Compose (local build / docker-compose.dev.yml)"
+        - "Local development (Python venv + npm run dev)"
+        - "Public demo site"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to Reproduce
-      description: Detailed steps to reproduce the behavior.
+      label: Steps to reproduce
+      description: Exact steps to trigger the issue.
       placeholder: |
-        1. Start services with 'docker compose up'
-        2. Perform action '...'
-        3. See error
+        1. Start Paladio with ...
+        2. Go to ...
+        3. Run / click ...
+        4. Observe error
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected Behavior
-      description: A clear and concise description of what you expected to happen.
+      label: Expected behavior
+      description: What you expected to happen instead.
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual Behavior
-      description: What actually occurred, including any error traces or unhandled exceptions.
+      label: Actual behavior
+      description: What actually happened. Screenshots or short screen recordings are welcome for UI bugs.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Relevant Logs & Output
-      description: Relevant terminal output, Docker logs, or browser console errors.
+      label: Relevant logs and errors
+      description: Terminal output, `docker compose logs`, or browser console errors. Strip tokens, passwords, and personal booking info first.
       render: shell
   - type: textarea
     id: environment
     attributes:
-      label: Environment Info
-      description: Operating system, Docker version, GPU/CPU architecture, Python/Node versions.
+      label: Environment details
+      description: Host details and optional provider configuration relevant to this bug.
       placeholder: |
-        - OS: Linux (Ubuntu/Debian/Arch) / macOS / Windows WSL2
-        - Docker version: 27.x
-        - Chat LLM Provider (optional): None / Ollama / OpenAI / Anthropic / Gemini / ...
-        - Hardware: CPU / GPU (CUDA)
+        - OS & architecture: Linux (amd64/arm64) / macOS / Windows WSL2
+        - Docker / Compose version:
+        - RAM:
+        - Browser (for UI issues):
+        - Optional Chat LLM provider: None / Ollama / OpenAI / Anthropic / Gemini / ...
+        - Embedding engine: Built-in ONNX (default) / Ollama / OpenAI / ...
   - type: checkboxes
     id: terms
     attributes:
-      label: Checklist
+      label: Before submitting
       options:
-        - label: I have searched existing issues to ensure this is not a duplicate.
+        - label: I searched existing issues and didn't find a duplicate.
           required: true
-        - label: I confirm this issue does not expose any private credentials, tokens, or security vulnerabilities (see SECURITY.md).
+        - label: I stripped all secrets, tokens, real booking details, and confirmed this is not a security vulnerability.
           required: true

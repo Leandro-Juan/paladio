@@ -3,10 +3,8 @@
 from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 
+from app.mcp import prompts, resources, tools
 from app.mcp.schemas import make_annotations
-from app.mcp import tools
-from app.mcp import resources
-from app.mcp import prompts
 
 mcp = FastMCP(
     name="paladio",

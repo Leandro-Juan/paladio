@@ -3,11 +3,8 @@ from __future__ import annotations
 import copy
 import logging
 import uuid
-from typing import Any, Callable, Optional
-
-from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from collections.abc import Callable
+from typing import Any
 
 from app.application.taste.taste_service import TasteService
 from app.application.trip_editing.events import publish_trip_event
@@ -17,6 +14,9 @@ from app.application.trip_editing.validation import ItineraryValidator
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import TripModel, TripRevisionModel, UserModel
 from app.domain.schemas.itinerary_document import ItineraryDocument
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ class TripService:
         user: UserModel | None,
         session: AsyncSession,
         detail: str = "summary",  # "summary" | "day" | "full"
-        day: Optional[int] = None,
+        day: int | None = None,
     ) -> dict[str, Any]:
         trip = await cls.get_trip(trip_id, user, session, TripAccessLevel.VIEWER)
         raw_itin = trip.itinerary_data or {}
@@ -121,16 +121,16 @@ class TripService:
     async def apply_mutation(
         cls,
         trip_id: str,
-        mutator_fn: Optional[Callable[[ItineraryDocument], Any]] = None,
-        expected_revision: Optional[int] = None,
+        mutator_fn: Callable[[ItineraryDocument], Any] | None = None,
+        expected_revision: int | None = None,
         user: UserModel | None = None,
         session: AsyncSession = None,
         actor: str = "user",
-        actor_detail: Optional[dict[str, Any]] = None,
+        actor_detail: dict[str, Any] | None = None,
         auto_recompute: bool = True,
-        recompute_day: Optional[int] = None,
-        mutation_fn: Optional[Callable[[ItineraryDocument], Any]] = None,
-        summary: Optional[str] = None,
+        recompute_day: int | None = None,
+        mutation_fn: Callable[[ItineraryDocument], Any] | None = None,
+        summary: str | None = None,
     ) -> ChangeSet:
         """
         Executes a mutation transaction:
@@ -425,6 +425,7 @@ class TripService:
     ) -> tuple[TripModel, int]:
         """Shifts trip itinerary dates and optionally re-anchors tickets and expenses."""
         from datetime import date, timedelta
+
         from app.application.trip_editing.itinerary_editor import ItineraryEditor
         from app.db.models import TripExpenseModel, TripTicketModel
         from app.wallet.seeding import sync_trip_tickets
@@ -537,11 +538,12 @@ class TripService:
         trip_id: str,
         user: UserModel | None,
         session: AsyncSession,
-        new_start_date: Optional[str] = None,
+        new_start_date: str | None = None,
         title_suffix: str = " (Copy)",
     ) -> TripModel:
         """Creates a full copy of an existing trip (days, participants, trip collections)."""
         from datetime import date
+
         from app.application.trip_editing.itinerary_editor import ItineraryEditor
         from app.db.models import (
             TripCollectionItemModel,

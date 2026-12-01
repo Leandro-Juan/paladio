@@ -127,8 +127,9 @@ async def main_async() -> int:
 
         cap_path = Path(DEFAULT_CAPACITY_OUTPUT)
         cap_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(cap_path, "w", encoding="utf-8") as f:
-            json.dump(bench_res, f, indent=2)
+        await asyncio.to_thread(
+            cap_path.write_text, json.dumps(bench_res, indent=2), encoding="utf-8"
+        )
         logger.info(f"Tractability benchmark saved to {cap_path}")
         return 0
 
@@ -192,8 +193,9 @@ async def main_async() -> int:
 
         out_path = Path(args.output or DEFAULT_BASELINE_OUTPUT)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(out_path, "w", encoding="utf-8") as f:
-            json.dump(bench_data, f, indent=2)
+        await asyncio.to_thread(
+            out_path.write_text, json.dumps(bench_data, indent=2), encoding="utf-8"
+        )
         logger.info(f"Baseline benchmark saved to {out_path}")
         return 0
 
@@ -228,10 +230,12 @@ async def main_async() -> int:
         legacy_summaries: dict[str, Any] = {}
         if baseline_path.exists():
             try:
-                with open(baseline_path, "r", encoding="utf-8") as f:
-                    legacy_data = json.load(f)
-                    legacy_summaries = legacy_data.get("summaries", {})
-            except Exception as e:
+                raw_legacy = await asyncio.to_thread(
+                    baseline_path.read_text, encoding="utf-8"
+                )
+                legacy_data = json.loads(raw_legacy)
+                legacy_summaries = legacy_data.get("summaries", {})
+            except (OSError, ValueError, TypeError, AttributeError) as e:
                 logger.warning(
                     f"Could not load legacy baseline from {baseline_path}: {e}"
                 )
@@ -333,8 +337,9 @@ async def main_async() -> int:
             "summaries": combined_summaries,
             "v2_results": v2_data.get("results", {}).get("v2", []),
         }
-        with open(out_path, "w", encoding="utf-8") as f:
-            json.dump(comparison_data, f, indent=2)
+        await asyncio.to_thread(
+            out_path.write_text, json.dumps(comparison_data, indent=2), encoding="utf-8"
+        )
         logger.info(f"Comparison benchmark saved to {out_path}")
         return 0
 

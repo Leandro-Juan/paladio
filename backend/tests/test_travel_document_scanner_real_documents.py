@@ -1,8 +1,9 @@
-import pytest
+import asyncio
 from pathlib import Path
-from httpx import AsyncClient
 
+import pytest
 from app.services.travel_document_scanner import scan_travel_document
+from httpx import AsyncClient
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "travel_documents"
 
@@ -15,7 +16,7 @@ async def test_pkpass_boarding_passes():
     # 1. Iberia PKPASS (MAD -> SVQ)
     iberia_path = bp_dir / "boarding_pass_iberia.pkpass"
     assert iberia_path.exists()
-    drafts, excerpt = await scan_travel_document(
+    drafts, _excerpt = await scan_travel_document(
         iberia_path.read_bytes(), iberia_path.name
     )
     assert len(drafts) == 1
@@ -266,13 +267,13 @@ async def test_scan_api_endpoint_with_real_documents(async_client: AsyncClient):
 
     # 1. Scan Iberia PKPASS
     pkpass_path = FIXTURES_DIR / "boarding_passes" / "boarding_pass_iberia.pkpass"
-    with open(pkpass_path, "rb") as f:
-        scan_res = await async_client.post(
-            f"/api/trips/{trip_id}/tickets/scan",
-            files={
-                "file": (pkpass_path.name, f.read(), "application/vnd.apple.pkpass")
-            },
-        )
+    pkpass_bytes = await asyncio.to_thread(pkpass_path.read_bytes)
+    scan_res = await async_client.post(
+        f"/api/trips/{trip_id}/tickets/scan",
+        files={
+            "file": (pkpass_path.name, pkpass_bytes, "application/vnd.apple.pkpass")
+        },
+    )
     assert scan_res.status_code == 200
     data = scan_res.json()
     assert len(data["drafts"]) == 1
@@ -284,11 +285,11 @@ async def test_scan_api_endpoint_with_real_documents(async_client: AsyncClient):
 
     # 2. Scan Booking.com confirmation email
     eml_path = FIXTURES_DIR / "hotel_confirmations" / "booking_com_confirmation.eml"
-    with open(eml_path, "rb") as f:
-        scan_res_eml = await async_client.post(
-            f"/api/trips/{trip_id}/tickets/scan",
-            files={"file": (eml_path.name, f.read(), "message/rfc822")},
-        )
+    eml_bytes = await asyncio.to_thread(eml_path.read_bytes)
+    scan_res_eml = await async_client.post(
+        f"/api/trips/{trip_id}/tickets/scan",
+        files={"file": (eml_path.name, eml_bytes, "message/rfc822")},
+    )
     assert scan_res_eml.status_code == 200
     eml_data = scan_res_eml.json()
     assert len(eml_data["drafts"]) == 1

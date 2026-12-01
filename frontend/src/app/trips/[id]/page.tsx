@@ -52,7 +52,7 @@ export default function TripWorkspacePage({ params }: { params: Promise<{ id: st
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, forceWorkspace, router]);
 
   const loadTrip = useCallback(async () => {
     try {

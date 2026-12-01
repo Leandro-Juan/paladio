@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from app.engine.market.adapters import CompositeFlightFeed
 from app.engine.market.config import config
 from app.engine.market.ports import FareObservation, FlightQuote
@@ -150,8 +149,8 @@ def test_parse_extracts_both_best_and_other_flights():
     assert first.flight_number == "IB721"
     assert first.stops == 0
     assert first.duration_mins == 165
-    assert first.depart_time == datetime(2027, 2, 15, 0, 20)
-    assert first.arrival_time == datetime(2027, 2, 15, 2, 5)
+    assert first.depart_time == datetime.combine(date(2027, 2, 15), time(0, 20))
+    assert first.arrival_time == datetime.combine(date(2027, 2, 15), time(2, 5))
     assert first.price_insights == {
         "price_level": 1,
         "typical_low_cents": 4000,
@@ -164,8 +163,8 @@ def test_parse_extracts_both_best_and_other_flights():
     assert second.flight_number == "AF1001"
     assert second.stops == 1
     assert second.duration_mins == 330
-    assert second.depart_time == datetime(2027, 2, 15, 13, 0)
-    assert second.arrival_time == datetime(2027, 2, 15, 17, 30)
+    assert second.depart_time == datetime.combine(date(2027, 2, 15), time(13, 0))
+    assert second.arrival_time == datetime.combine(date(2027, 2, 15), time(17, 30))
 
 
 def test_parse_handles_consent_wall_and_captcha_as_provider_blocked():
@@ -246,7 +245,7 @@ def test_parse_handles_empty_invalid_and_missing_price_without_crashing():
         'data:[13,null,[["type.googleapis.com/travel.frontend.flights.ErrorResponse"]]],'
         "errorHasStatus: true,});</script>"
     )
-    future_date = date.today() + timedelta(days=30)
+    future_date = datetime.now(timezone.utc).date() + timedelta(days=30)
     with pytest.raises(_TransientGoogleError):
         parse_google_flights_html(
             err_html,
@@ -320,8 +319,8 @@ async def test_google_flights_provider_daily_budget_and_range_cap(monkeypatch):
                 origin_iata=origin,
                 destination_iata=dest,
                 depart_date=d,
-                depart_time=datetime(d.year, d.month, d.day, 9, 0),
-                arrival_time=datetime(d.year, d.month, d.day, 11, 30),
+                depart_time=datetime.combine(d, time(9, 0)),
+                arrival_time=datetime.combine(d, time(11, 30)),
                 price_cents=5500,
                 currency="EUR",
                 carrier="Iberia",
@@ -334,7 +333,7 @@ async def test_google_flights_provider_daily_budget_and_range_cap(monkeypatch):
             )
         ]
 
-    start = date.today() + timedelta(days=10)
+    start = datetime.now(timezone.utc).date() + timedelta(days=10)
     end = start + timedelta(days=30)
     with patch.object(provider, "search_date", side_effect=fake_search_date):
         quotes = await provider.fetch_cached_flights("MAD", "LHR", start, end)
@@ -359,14 +358,14 @@ async def test_google_flights_provider_daily_budget_and_range_cap(monkeypatch):
 @pytest.mark.asyncio
 async def test_google_flights_verify_flight_exact_matching_and_tolerance():
     provider = GoogleFlightsProvider()
-    dep_date = date.today() + timedelta(days=25)
+    dep_date = datetime.now(timezone.utc).date() + timedelta(days=25)
     live_itineraries = [
         ParsedGoogleItinerary(
             origin_iata="MAD",
             destination_iata="LHR",
             depart_date=dep_date,
-            depart_time=datetime(dep_date.year, dep_date.month, dep_date.day, 6, 45),
-            arrival_time=datetime(dep_date.year, dep_date.month, dep_date.day, 8, 25),
+            depart_time=datetime.combine(dep_date, time(6, 45)),
+            arrival_time=datetime.combine(dep_date, time(8, 25)),
             price_cents=4900,
             currency="EUR",
             carrier="Iberia",
@@ -381,8 +380,8 @@ async def test_google_flights_verify_flight_exact_matching_and_tolerance():
             origin_iata="MAD",
             destination_iata="LHR",
             depart_date=dep_date,
-            depart_time=datetime(dep_date.year, dep_date.month, dep_date.day, 15, 50),
-            arrival_time=datetime(dep_date.year, dep_date.month, dep_date.day, 17, 15),
+            depart_time=datetime.combine(dep_date, time(15, 50)),
+            arrival_time=datetime.combine(dep_date, time(17, 15)),
             price_cents=6200,
             currency="EUR",
             carrier="Iberia",
@@ -570,7 +569,7 @@ async def test_composite_flight_feed_keeps_ryanair_first_and_google_flights_seco
 
 @pytest.mark.asyncio
 async def test_build_flight_feed_live_checker_with_mock_feed():
-    dep = date.today() + timedelta(days=20)
+    dep = datetime.now(timezone.utc).date() + timedelta(days=20)
     ret = dep + timedelta(days=4)
     out_tick = SimpleNamespace(
         base_price_cents=4300,
@@ -642,7 +641,7 @@ async def test_build_flight_feed_live_checker_with_mock_feed():
 async def test_live_google_flights_one_way_and_verify():
     """Isolated live smoke test hitting ONLY GoogleFlightsProvider."""
     provider = GoogleFlightsProvider(timeout_sec=20.0)
-    dep_date = date.today() + timedelta(days=45)
+    dep_date = datetime.now(timezone.utc).date() + timedelta(days=45)
 
     itineraries = await provider.search_date(
         "MAD", "LHR", dep_date, currency="EUR", bypass_cache=True
@@ -678,7 +677,7 @@ async def test_live_google_flights_one_way_and_verify():
 async def test_live_google_flights_americas_and_round_trip():
     """Isolated live smoke test for global one-way and round-trip via GoogleFlightsProvider."""
     provider = GoogleFlightsProvider(timeout_sec=20.0)
-    dep_us = date.today() + timedelta(days=50)
+    dep_us = datetime.now(timezone.utc).date() + timedelta(days=50)
     us_itineraries = await provider.search_date(
         "JFK", "LAX", dep_us, currency="USD", bypass_cache=True
     )
@@ -686,7 +685,7 @@ async def test_live_google_flights_americas_and_round_trip():
     assert us_itineraries[0].price_cents > 0
     assert us_itineraries[0].currency == "USD"
 
-    dep_rt = date.today() + timedelta(days=50)
+    dep_rt = datetime.now(timezone.utc).date() + timedelta(days=50)
     ret_rt = dep_rt + timedelta(days=5)
     rt_itineraries = await provider.search_date(
         "MAD", "LHR", dep_rt, return_date=ret_rt, currency="EUR", bypass_cache=True

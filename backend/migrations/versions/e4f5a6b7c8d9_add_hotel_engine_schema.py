@@ -7,6 +7,7 @@ Create Date: 2026-10-21 16:45:00.000000
 """
 
 from collections.abc import Sequence
+
 from alembic import op
 
 revision: str = "e4f5a6b7c8d9"

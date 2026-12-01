@@ -2,12 +2,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Optional
-
-from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.application.taste.taste_service import TasteService
 from app.core.access import TripAccessLevel, assert_trip_access
@@ -16,6 +10,10 @@ from app.db.models import (
     TripCollectionModel,
     UserModel,
 )
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +47,8 @@ class CollectionService:
         name: str,
         user: UserModel | None,
         session: AsyncSession,
-        description: Optional[str] = None,
-        color: Optional[str] = "#0F4C5C",
+        description: str | None = None,
+        color: str | None = "#0F4C5C",
     ) -> TripCollectionModel:
         await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)
         clean_name = name.strip()
@@ -80,7 +78,7 @@ class CollectionService:
         poi_id: str,
         user: UserModel | None,
         session: AsyncSession,
-        notes: Optional[str] = None,
+        notes: str | None = None,
     ) -> TripCollectionItemModel:
         await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)
 

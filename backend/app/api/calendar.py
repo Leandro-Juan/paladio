@@ -7,12 +7,13 @@ Provides statutory and public holidays dynamically for any country, subdivision,
 from __future__ import annotations
 
 import datetime
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
 
 from app.api.deps import get_optional_user
 from app.db.models import UserModel
 from app.services.holiday_service import HolidayItem, HolidayService
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
 
@@ -51,7 +52,7 @@ async def get_calendar_holidays(
     subdivision: str | None = Query(
         None, description="Subdivision or state code if applicable"
     ),
-    current_user: UserModel | None = Depends(get_optional_user),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> CalendarHolidaysResponse:
     """
     Returns statutory public holidays for a given country or city and year.
@@ -59,7 +60,11 @@ async def get_calendar_holidays(
       1. Resolves dynamically from city if provided.
       2. Or resolves from the authenticated user's home_country preference.
     """
-    active_year = year if isinstance(year, int) else datetime.date.today().year
+    active_year = (
+        year
+        if isinstance(year, int)
+        else datetime.datetime.now(datetime.timezone.utc).date().year
+    )
     target_country = (
         country.strip().upper()
         if isinstance(country, str) and country.strip()

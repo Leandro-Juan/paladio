@@ -2,9 +2,8 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
-from httpx import AsyncClient
-
 from app.db.models import TransitCacheModel, TransitCacheStatus
+from httpx import AsyncClient
 
 
 @pytest.mark.asyncio
