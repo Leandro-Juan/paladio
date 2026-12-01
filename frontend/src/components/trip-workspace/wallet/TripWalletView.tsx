@@ -147,12 +147,16 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       access_code: d.access_code || undefined,
       source: 'scan',
       upload_id: draftUploadId,
+      price: d.price ?? undefined,
+      currency: d.currency || undefined,
+      notes: d.notes || undefined,
       metadata: {
         ...d.metadata,
         source_upload_id: draftUploadId,
       },
     };
-    if (!(await createTicket(createPayload))) throw new Error(t('wallet.err_import_drafts'));
+    const ticket = await createTicket(createPayload);
+    if (!ticket) throw new Error(t('wallet.err_import_drafts'));
   };
 
   // Filter & Search Tickets
