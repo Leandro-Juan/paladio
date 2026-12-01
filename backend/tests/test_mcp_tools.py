@@ -2,47 +2,48 @@
 
 import uuid
 from datetime import datetime, timezone
-import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
+import pytest
 from app.db.models import (
-    TripModel,
-    UserModel,
-    TripParticipantModel,
-    TripTicketModel,
-    TripRevisionModel,
     AgentActionModel,
     AttractionModel,
+    TripModel,
+    TripParticipantModel,
+    TripRevisionModel,
+    TripTicketModel,
+    UserModel,
 )
 from app.mcp import mcp, with_user_context
-from app.mcp.tools import (
-    get_trip_overview,
-    get_itinerary,
-    get_stop,
-    resolve_stop,
-    get_trip_issues,
-    search_pois,
-    add_stop,
-    remove_stop,
-    swap_days,
-    undo_last_change,
-    list_tickets,
-    list_expenses,
-    what_if,
-    compare_metrics,
-    load_toolset,
+from app.mcp.prompts import (
+    prompt_fix_all_issues,
+    prompt_review_my_trip,
 )
 from app.mcp.resources import (
+    read_itinerary_schema_resource,
+    read_paladio_taxonomy_resource,
     read_trip_overview_resource,
     read_trip_wallet_resource,
-    read_paladio_taxonomy_resource,
-    read_itinerary_schema_resource,
 )
-from app.mcp.prompts import (
-    prompt_review_my_trip,
-    prompt_fix_all_issues,
+from app.mcp.tools import (
+    add_stop,
+    compare_metrics,
+    get_itinerary,
+    get_stop,
+    get_trip_issues,
+    get_trip_overview,
+    list_expenses,
+    list_tickets,
+    load_toolset,
+    remove_stop,
+    resolve_stop,
+    search_pois,
+    swap_days,
+    undo_last_change,
+    what_if,
 )
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.fixture
@@ -262,7 +263,7 @@ async def test_mcp_idor_access_control_matrix(
 
     async with with_user_context(user=stranger, session=db_session):
         # 1. Read overview forbidden
-        with pytest.raises(Exception) as exc1:
+        with pytest.raises(HTTPException) as exc1:
             await get_trip_overview(trip_id=trip_id)
         assert (
             "403" in str(exc1.value)
@@ -271,25 +272,25 @@ async def test_mcp_idor_access_control_matrix(
         )
 
         # 2. Read itinerary forbidden
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             await get_itinerary(trip_id=trip_id)
 
         # 3. Add stop forbidden
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             await add_stop(
                 trip_id=trip_id, day=1, name="Intruder Cafe", lat=40.41, lon=-3.70
             )
 
         # 4. Remove stop forbidden
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             await remove_stop(trip_id=trip_id, stop_id=prado_id)
 
         # 5. List tickets forbidden
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             await list_tickets(trip_id=trip_id)
 
         # 6. List expenses forbidden
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             await list_expenses(trip_id=trip_id)
 
 

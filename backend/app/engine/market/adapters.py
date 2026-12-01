@@ -9,7 +9,7 @@ import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from app.db.session import async_session
 from app.engine.market.config import config
 from app.engine.market.ports import (
     FareObservation,
@@ -24,10 +24,10 @@ from app.engine.market.ports import (
     LodgingScorer,
     Notifier,
 )
-from app.db.session import async_session
 from app.infrastructure.scoring.hybrid_scorer import HybridSovereignScorer
 from app.quality.itinerary_metrics import evaluate_itinerary_quality
 from redis.asyncio import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -525,7 +525,7 @@ class SovereignItineraryGate(ItineraryGate):
 
         real_days = []
         poi_idx = 0
-        dep_d = package.get("depart_date") or date.today()
+        dep_d = package.get("depart_date") or datetime.now(timezone.utc).date()
         for d in range(nights):
             day_path = []
             for slot_idx in range(min(4, len(pois) - poi_idx)):

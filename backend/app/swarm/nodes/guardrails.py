@@ -1,5 +1,5 @@
 import logging
-from datetime import date
+from datetime import datetime, timezone
 from typing import Any
 
 from app.schemas.itinerary import TravelConstraints
@@ -86,7 +86,7 @@ async def guardrails_node(
 
     constraints = TravelConstraints(**constraints_dict)
     hard_errors: list[str] = []
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
 
     # 1. Hard Guardrail: Departure in past
     if constraints.start_date and constraints.start_date < today:

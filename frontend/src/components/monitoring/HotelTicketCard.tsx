@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import Image from 'next/image';
 import { useTranslation } from '@/hooks/useTranslation';
 import { DealPackage } from '@/hooks/useRouteMonitoring';
 import {
@@ -122,9 +123,12 @@ export function HotelTicketCard({ deal, dealCurrency = 'EUR' }: HotelTicketCardP
       <div className={styles.hotelHorizontalBody}>
         <div className={styles.hotelThumbnailWrapper}>
           {lodging.photo_url ? (
-            <img
+            <Image
               src={lodging.photo_url}
               alt={cleanPropertyName}
+              width={120}
+              height={120}
+              unoptimized
               className={styles.hotelThumbnail}
               loading="lazy"
             />

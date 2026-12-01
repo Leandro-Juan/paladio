@@ -33,11 +33,11 @@ from app.engine.market.adapters import (
 from app.engine.market.baselines import resolve_baseline_median
 from app.engine.market.config import config
 from app.engine.market.ports import LiveFareVerifier, LodgingFeed
+from app.engine.market.providers.base import NoDataError
 from app.engine.market.verifier import (
     DefaultLiveFareVerifier,
     build_flight_feed_live_checker,
 )
-from app.engine.market.providers.base import NoDataError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -141,8 +141,8 @@ async def run_deal_detection_scan(
                 for dest in alert.destinations:
                     try:
                         from app.engine.market.flights.classifier import (
-                            route_classifier,
                             UnknownAirportError,
+                            route_classifier,
                         )
 
                         route_classifier.classify_corridor(orig, dest)
@@ -220,7 +220,7 @@ async def run_deal_detection_scan(
                             if best_ret_tick:
                                 (
                                     ret_median,
-                                    ret_level,
+                                    _ret_level,
                                     ret_conf,
                                 ) = await resolve_baseline_median(
                                     session,
@@ -304,7 +304,7 @@ async def run_deal_detection_scan(
             # P5.1: Rank candidates by in-range priority, flight-only ratio, taste score, then savings
             from app.engine.market.taste_ranking import score_flight_and_deal_taste
 
-            def _rank_key(c: dict[str, Any]):
+            def _rank_key(c: dict[str, Any], prefs: Any = user_prefs):
                 al = c["alert"]
                 in_stay = (
                     (al.min_nights <= c["nights"] <= al.max_nights)
@@ -330,9 +330,9 @@ async def run_deal_detection_scan(
                                 "stops": getattr(ft, "stops", None),
                             },
                         },
-                        user_prefs,
+                        prefs,
                     )
-                    if user_prefs
+                    if prefs
                     else 50.0
                 )
                 return (

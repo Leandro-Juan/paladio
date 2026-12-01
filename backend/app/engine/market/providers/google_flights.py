@@ -12,13 +12,10 @@ import json
 import logging
 import urllib.parse
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 import primp
-from fast_flights import FlightQuery, Passengers, create_query
-from selectolax.lexbor import LexborHTMLParser
-
 from app.engine.market.config import config
 from app.engine.market.flights.browser_pool import flight_browser_pool
 from app.engine.market.flights.classifier import UnknownAirportError, route_classifier
@@ -30,6 +27,8 @@ from app.engine.market.providers.base import (
     ParseDriftError,
     ProviderBlockedError,
 )
+from fast_flights import FlightQuery, Passengers, create_query
+from selectolax.lexbor import LexborHTMLParser
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ class ParsedGoogleItinerary:
         return data
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> "ParsedGoogleItinerary":
+    def from_dict(cls, raw: dict[str, Any]) -> ParsedGoogleItinerary:
         return cls(
             origin_iata=str(raw["origin_iata"]),
             destination_iata=str(raw["destination_iata"]),
@@ -114,7 +113,7 @@ def _extract_wrapped_price_cents(node: Any) -> int | None:
         val = node
     if val is None or float(val) <= 0:
         return None
-    return int(round(float(val) * 100))
+    return round(float(val) * 100)
 
 
 def _parse_google_datetime(date_arr: Any, time_arr: Any) -> datetime | None:
@@ -140,7 +139,7 @@ def _parse_google_datetime(date_arr: Any, time_arr: Any) -> datetime | None:
         return None
 
     try:
-        return datetime(y, m, d, hour, minute)
+        return datetime.combine(date(y, m, d), time(hour, minute))
     except ValueError:
         return None
 
@@ -342,7 +341,7 @@ def parse_google_flights_html(
 
     raw = script.text() or ""
     if "errorHasStatus: true" in raw:
-        if "ErrorResponse" in raw and depart_date >= date.today():
+        if "ErrorResponse" in raw and depart_date >= datetime.now(timezone.utc).date():
             raise _TransientGoogleError(
                 "Google Flights returned transient ErrorResponse"
             )
@@ -422,7 +421,7 @@ def _select_range_dates(start: date, end: date, max_days: int) -> list[date]:
 def _select_month_sample_dates(
     month: date, max_samples: int, today: date | None = None
 ) -> list[date]:
-    ref_today = today or date.today()
+    ref_today = today or datetime.now(timezone.utc).date()
     days_in_month = calendar.monthrange(month.year, month.month)[1]
     first_day = max(date(month.year, month.month, 1), ref_today)
     last_day = date(month.year, month.month, days_in_month)
@@ -816,7 +815,7 @@ class GoogleFlightsProvider(BaseQuoteProvider):
         if not config.ENABLE_GOOGLE_FLIGHTS:
             return []
 
-        start = max(date_from, date.today())
+        start = max(date_from, datetime.now(timezone.utc).date())
         if start > date_to:
             return []
 

@@ -1,7 +1,8 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
-from app.services.photo_sync_service import PhotoSyncService
 from app.db.models import SystemConfigModel
+from app.services.photo_sync_service import PhotoSyncService
 from sqlalchemy import delete
 
 

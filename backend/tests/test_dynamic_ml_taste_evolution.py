@@ -1,12 +1,12 @@
-import pytest
-import numpy as np
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
-from app.schemas.rag_schema import RAGPromptAnalysis
-from app.schemas.itinerary import TravelConstraints, NodeConstraint
+import numpy as np
+import pytest
 from app.domain.entities.poi import Poi, ScoredPoi
 from app.infrastructure.engine.ml_scorer import MLScorer
+from app.schemas.itinerary import NodeConstraint, TravelConstraints
+from app.schemas.rag_schema import RAGPromptAnalysis
 from app.swarm.agents.prompt_analyzer import prompt_analyzer_node
 from app.swarm.state import SwarmState
 from app.use_cases.fetch_travel_context import FetchTravelContextUseCase
@@ -185,8 +185,8 @@ async def test_fetch_travel_context_forwards_prompt_affinities():
     constraints = TravelConstraints(
         destination_city="Madrid",
         origin_city="Unknown",
-        start_date=date.today(),
-        end_date=date.today() + timedelta(days=1),
+        start_date=datetime.now(timezone.utc).date(),
+        end_date=datetime.now(timezone.utc).date() + timedelta(days=1),
         nodes=[NodeConstraint(poi_id="Prado", mandatory=True)],
         tag_affinities={"art_culture": 0.95},
     )
@@ -195,7 +195,7 @@ async def test_fetch_travel_context_forwards_prompt_affinities():
 
     # Assert ml_scorer was called with prompt_affinities forwarded from constraints
     mock_ml_scorer.score_pois.assert_called_once()
-    call_args, call_kwargs = mock_ml_scorer.score_pois.call_args
+    _call_args, call_kwargs = mock_ml_scorer.score_pois.call_args
     assert call_kwargs.get("user_id") == "user_abc"
     assert call_kwargs.get("prompt_affinities") == {"art_culture": 0.95}
 

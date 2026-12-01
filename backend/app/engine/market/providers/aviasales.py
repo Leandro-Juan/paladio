@@ -16,7 +16,6 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
-
 from app.engine.market.config import config, get_travelpayouts_token
 from app.engine.market.ports import FareObservation, FlightQuote
 from app.engine.market.providers.base import (
@@ -279,7 +278,7 @@ class AviasalesProvider(BaseQuoteProvider):
                 continue
             if price_float <= 0.0:
                 continue
-            price_cents = int(round(price_float * 100))
+            price_cents = round(price_float * 100)
 
             # 2. Currency check
             item_currency = str(item.get("currency") or envelope_currency).upper()

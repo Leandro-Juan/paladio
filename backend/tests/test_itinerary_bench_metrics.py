@@ -1,12 +1,12 @@
 import pytest
 from app.bench.metrics import (
-    calculate_zigzag_ratio,
-    evaluate_tier1_recall,
-    detect_closure_violations,
-    detect_meal_spacing_violations,
-    detect_idle_time_violations,
-    calculate_load_variance,
     calculate_category_entropy,
+    calculate_load_variance,
+    calculate_zigzag_ratio,
+    detect_closure_violations,
+    detect_idle_time_violations,
+    detect_meal_spacing_violations,
+    evaluate_tier1_recall,
 )
 
 

@@ -15,6 +15,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from app.domain.entities.poi import Poi, PoiLocation
 from app.domain.interfaces.poi_repository import IPoiRepository
 from app.engine.budget import allocate_trip_budget
@@ -25,7 +27,6 @@ from app.engine.selection import DroppedPoi, SelectedPoi, select_trip_pois
 from app.engine.solver import DaySolveResult, solve_trip_v2
 from app.engine.trip_frame import TripFrame, build_trip_frame
 from app.schemas.itinerary import TravelConstraints
-from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 

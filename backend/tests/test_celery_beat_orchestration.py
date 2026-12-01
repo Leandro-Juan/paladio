@@ -12,11 +12,11 @@ Gates:
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 import redis
-from sqlalchemy import select
-
-from app.celery_app import app as celery_app, redis_url
+from app.celery_app import app as celery_app
+from app.celery_app import redis_url
 from app.db.models import (
     ProviderHealthModel,
 )
@@ -31,6 +31,7 @@ from app.tasks import (
     daily_flight_sweep_task,
     daily_market_pipeline_task,
 )
+from sqlalchemy import select
 
 
 @pytest.fixture(autouse=True)
@@ -126,8 +127,8 @@ async def test_router_provider_kill_switch(monkeypatch):
                 "fetch_cached_flights",
                 "MAD",
                 "BCN",
-                date.today(),
-                date.today() + timedelta(days=3),
+                datetime.now(timezone.utc).date(),
+                datetime.now(timezone.utc).date() + timedelta(days=3),
             )
         assert "no flight data obtainable" in str(exc_info.value).lower()
         mock_provider.fetch_cached_flights.assert_not_called()
@@ -136,7 +137,7 @@ async def test_router_provider_kill_switch(monkeypatch):
 @pytest.mark.asyncio
 async def test_router_hourly_cooldown_and_consecutive_failure_days(monkeypatch):
     """Verify router tracks consecutive failure days and enforces hourly cooldown on open breaker."""
-    provider_name = f"test_prov_{int(datetime.now().timestamp())}"
+    provider_name = f"test_prov_{int(datetime.now(timezone.utc).timestamp())}"
     mock_provider = MagicMock(spec=BaseQuoteProvider)
     mock_provider.name = provider_name
     mock_provider.fetch_cached_flights = AsyncMock(
@@ -173,8 +174,8 @@ async def test_router_hourly_cooldown_and_consecutive_failure_days(monkeypatch):
                 "fetch_cached_flights",
                 "MAD",
                 "BCN",
-                date.today(),
-                date.today() + timedelta(days=3),
+                datetime.now(timezone.utc).date(),
+                datetime.now(timezone.utc).date() + timedelta(days=3),
             )
 
         # Inspect updated health row
@@ -200,8 +201,8 @@ async def test_router_hourly_cooldown_and_consecutive_failure_days(monkeypatch):
                 "fetch_cached_flights",
                 "MAD",
                 "BCN",
-                date.today(),
-                date.today() + timedelta(days=3),
+                datetime.now(timezone.utc).date(),
+                datetime.now(timezone.utc).date() + timedelta(days=3),
             )
         mock_provider.fetch_cached_flights.assert_not_called()
 

@@ -581,12 +581,14 @@ def apply_inverse_change(
     reverted_labels: list[str] = []
 
     for meta_key in ("destination", "start_date", "end_date", "status"):
-        if (meta_key in b_meta or meta_key in a_meta) and b_meta.get(
-            meta_key
-        ) != a_meta.get(meta_key):
-            if meta_key in b_meta and b_meta.get(meta_key) is not None:
-                patched_meta[meta_key] = copy.deepcopy(b_meta[meta_key])
-                reverted_labels.append(meta_key)
+        if (
+            (meta_key in b_meta or meta_key in a_meta)
+            and b_meta.get(meta_key) != a_meta.get(meta_key)
+            and meta_key in b_meta
+            and b_meta.get(meta_key) is not None
+        ):
+            patched_meta[meta_key] = copy.deepcopy(b_meta[meta_key])
+            reverted_labels.append(meta_key)
 
     for key in sorted(set(b_itin.keys()) | set(a_itin.keys())):
         if key == "travel_constraints":

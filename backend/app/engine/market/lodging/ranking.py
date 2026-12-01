@@ -143,8 +143,7 @@ def compute_taste_weights(
                 w["taste"] += 0.08
 
     # Normalize weights to sum strictly to 1.0
-    for k in w:
-        w[k] = max(w[k], 0.02)
+    w = {k: max(v, 0.02) for k, v in w.items()}
     total_w = sum(w.values())
     return {k: v / total_w for k, v in w.items()}
 
@@ -320,9 +319,13 @@ def compute_subscores(
                 "budget_tier", user_preferences.get("budget", "balanced")
             )
         ).lower()
-        if budget in ("luxury", "premium") and candidate.stars and candidate.stars >= 4:
-            t_score += 0.25
-        elif budget in ("budget", "backpacker") and p_score >= 0.7:
+        if (
+            budget in ("luxury", "premium")
+            and candidate.stars
+            and candidate.stars >= 4
+            or budget in ("budget", "backpacker")
+            and p_score >= 0.7
+        ):
             t_score += 0.25
         t_score = min(t_score, 1.0)
 

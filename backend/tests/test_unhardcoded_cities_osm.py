@@ -1,8 +1,7 @@
-import re
-
+import app.services.osm_map_service as osm_mod
 import httpx
 import pytest
-import app.services.osm_map_service as osm_mod
+from app.domain.city_key import city_slug
 from app.services.osm_map_service import OSMMapService
 
 DYNAMIC_INDEX_CITIES: list[str] = [
@@ -61,7 +60,7 @@ REGIONAL_UNHARDCODED_CITIES: list[tuple[str, str]] = [
 
 
 def _clean_city_key(name: str) -> str:
-    return re.sub(r"[^a-z0-9_-]", "", name.strip().lower())
+    return city_slug(name)
 
 
 @pytest.mark.asyncio

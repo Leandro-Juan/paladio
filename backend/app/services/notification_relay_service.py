@@ -4,11 +4,11 @@ import socket
 import urllib.parse
 from datetime import datetime, timezone
 from typing import Any
-import httpx
-from sqlalchemy.ext.asyncio import AsyncSession
 
+import httpx
 from app.db.session import async_session
 from app.services.settings_service import SettingsService
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -480,5 +480,5 @@ class NotificationRelayService:
                     action_url=action_url,
                     event_type=event_type,
                 )
-        except Exception as e:
-            logger.exception(f"Background notification dispatch error: {e}")
+        except Exception:
+            logger.exception("Background notification dispatch error")

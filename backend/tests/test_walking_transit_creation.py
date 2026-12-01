@@ -1,5 +1,6 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
 from app.domain.entities.poi import TransitLeg, TransitStep
 from app.services.transit_service import ensure_walking_legs_populated
 from app.use_cases.upgrade_trip_transit import UpgradeTripTransitUseCase

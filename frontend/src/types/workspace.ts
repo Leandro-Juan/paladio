@@ -27,7 +27,10 @@ export interface PoiApiItem {
   match_type?: string;
   description?: string;
   rating?: number;
-  scoring?: { rating?: number; reviews?: number };
+  scoring?: { rating?: number; reviews?: number; iconicity_score?: number };
+  source?: string;
+  metadata?: { source?: string; [key: string]: unknown };
+  cost_source?: string | null;
   photo_url?: string;
   thumbnail_url?: string;
   transit_info?: PoiTransitInfo | null;

@@ -32,8 +32,6 @@ export function PreferenceModelSection() {
   const [error, setError] = useState<string | null>(null);
 
   const [tagAffinities, setTagAffinities] = useState<Record<string, number>>({});
-  const [pace, setPace] = useState<string>('balanced');
-  const [budgetTier, setBudgetTier] = useState<string>('balanced');
   const [embeddingDim, setEmbeddingDim] = useState<number>(768);
 
   useEffect(() => {
@@ -58,9 +56,6 @@ export function PreferenceModelSection() {
           initialAffinities[key] = typeof rawAffinities[key] === 'number' ? rawAffinities[key] : 0.5;
         });
         setTagAffinities(initialAffinities);
-
-        if (typeof prefs.pace === 'string') setPace(prefs.pace.toLowerCase());
-        if (typeof prefs.budget_tier === 'string') setBudgetTier(prefs.budget_tier.toLowerCase());
       } catch (err: unknown) {
         if (!ignore) {
           const msg = err instanceof Error ? err.message : tRef.current('preferences.load_failed');

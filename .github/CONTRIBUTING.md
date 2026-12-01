@@ -1,109 +1,88 @@
 # Contributing to Paladio
 
-Thank you for your interest in contributing to **Paladio**! We welcome community contributions, bug reports, and enhancements that uphold our core philosophy: **absolute data sovereignty, deterministic mathematical rigor, and high-performance local intelligence**.
+Thanks for your interest in Paladio, a self-hosted travel planner with a deterministic C++20 route solver. Bug reports, fixes, docs, translations and features are all welcome.
 
-Paladio is open source under the **GNU Affero General Public License v3.0 (AGPLv3)** and is created and maintained by **Leandro Juan**.
+By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, following [SECURITY.md](SECURITY.md), never in a public issue or PR.
 
----
+## Before you start
 
-## 1. Developer Certificate of Origin (DCO)
+- **Bugs:** search [existing issues](https://github.com/Leandro-Juan/paladio/issues), then open one using the bug template.
+- **Questions and ideas:** use [Discussions](https://github.com/Leandro-Juan/paladio/discussions).
+- **Larger changes** (new features, new subsystems, contract changes): open an issue or discussion first so we can agree on the approach before you invest time. Unannounced large PRs may be declined.
+- Small fixes, typos and translation improvements can go straight to a PR.
 
-To ensure that all contributions are legally sound and respect open-source licensing integrity, Paladio enforces the **Developer Certificate of Origin (DCO 1.1)**. 
+This is a small, privately hosted project with one maintainer. Reviews are best effort; please be patient and don't ping repeatedly.
 
-Every commit must be signed off by the author using `git commit -s`. By adding this sign-off line, you certify that:
+## Licensing and the DCO
 
-```text
-Developer Certificate of Origin
-Version 1.1
+Paladio is licensed under the **AGPL-3.0** (see [LICENSE](../LICENSE)). The one exception is `cpp_core/`, which is **Apache-2.0** and mirrored to [`paladio-core`](https://github.com/Leandro-Juan/paladio-core). Your contribution is licensed under the license of the files you change. You keep your copyright; there is no CLA.
 
-Copyright (C) 2004, 2006 The Linux Foundation and its contributors.
+Every commit must carry a `Signed-off-by` line, certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/):
 
-Everyone is permitted to copy and distribute verbatim copies of this
-license document, but changing it is not allowed.
-
-By making a contribution to this project, I certify that:
-
-(a) The contribution was created in whole or in part by me and I
-    have the right to submit it under the open source license
-    indicated in the file; or
-
-(b) The contribution is based upon previous work that, to the best
-    of my knowledge, is covered under an appropriate open source
-    license and I have the right under that license to submit that
-    work with modifications, whether created in whole or in part
-    by me, under the same open source license (unless I am
-    permitted to submit under a different license), as indicated
-    in the file; or
-
-(c) The contribution was provided directly to me by some other
-    person who certified (a), (b) or (c) and I have not modified
-    it.
-
-(d) I understand and agree that this project and the contribution
-    are public and that a record of the contribution (including all
-    personal information I submit with it, including my sign-off) is
-    maintained indefinitely and may be redistributed consistent with
-    this project or the open source license(s) involved.
-```
-
-### How to Sign Off:
-Simply pass `-s` or `--signoff` when committing:
 ```bash
-git commit -s -m "feat(swarm): add dynamic meal window parsing"
-```
-This automatically appends:
-```text
-Signed-off-by: Jane Developer <jane@example.com>
+git commit -s -m "fix(solver): handle empty time windows"
 ```
 
----
+Forgot? Fix with `git commit --amend -s` (last commit) or `git rebase --signoff main` (a branch). Only submit code you wrote or have the right to submit under these licenses. This includes AI-generated code: you are responsible for it, must understand it, and must be able to explain it in review.
 
-## 2. Project Governance & Authorship
+Please keep existing copyright and attribution notices intact, as the AGPL requires.
 
-- **Project Lead & Principal Maintainer:** Leandro Juan (`Leandro-Juan`).
-- **License Compliance:** All contributions merged into this repository are released under the AGPLv3. Contributors acknowledge that Leandro Juan retains sole authorship of the base system and release authority.
-- **Legal Notice Preservation:** Consistent with standard AGPLv3 Section 4 & 7 legal notice preservation practices, attribution notices in source headers, CLI `--version` commands, and UI footers (`Powered by Paladio | Created by Leandro Juan`) must remain intact.
+## Project principles
 
----
+PRs are reviewed against these rules. The full details are in the [developer guide](../docs/contributing/developer-guide.md).
 
-## 3. Development Workflow & Engineering Standards
+1. **No hardcoded data.** Production code loads data from PostgreSQL, external APIs, user input or runtime calculation. No mock fallbacks or placeholder business data. Fail fast when data is missing. Fixtures belong only in test directories.
+2. **No legacy or compatibility shims.** Don't add API aliases, synonym fields or deprecated wrappers. Change the contract and update every caller.
+3. **Deterministic core.** Routing, budgeting, arithmetic, and booking OCR/barcode parsing live in the C++ core or deterministic Python, never in an LLM. Semantic search defaults to local CPU ONNX embeddings via `EmbeddingService` (with optional 7-provider remote engines). Trip generation must work without any LLM; only the optional chat agent uses `LLMService`.
+4. **i18n for every UI string.** Use `t(...)` and add the key to all 10 files in `frontend/public/locales/` (`ar`, `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh-CN`), verified with `python3 scripts/i18n/validate_locales.py`. Machine translation is acceptable; missing keys are not.
+5. **Validate at the boundary.** Run Pydantic validation before data reaches the C++ binary, and enforce trip RBAC (`assert_trip_access`) plus SSRF, path-traversal, and XSS safeguards at API/UI boundaries.
+6. **Self-hosted first.** Don't add mandatory third-party services, telemetry, or anything that sends user data off the instance without explicit opt-in.
 
-### 3.1. Code Quality & Formatting
-We maintain strict production standards across all languages:
-- **Python (3.10+; Docker uses 3.12):**
-  - Formatted and linted with **Ruff**:
-    ```bash
-    ruff check .
-    ruff format --check .
-    ```
-  - Full type annotations enforced (`from typing import ...`).
-- **Frontend (Next.js 16 / React 19 / TypeScript):**
-  - Strict TypeScript compliance (`npm run build` or `npm run lint`).
-  - Styled with CSS Modules and Paladio's design token system.
-- **C++20 Combinatorial Engine (`cpp_core/`):**
-  - Formatted with `.clang-format` (LLVM/Google style).
-  - Note: `cpp_core/` is mirrored automatically to the standalone repository [`paladio-core`](https://github.com/Leandro-Juan/paladio-core) via GitHub Actions.
+## Development setup
 
-### 3.2. Running Tests
-Before opening a pull request, ensure the test suite passes locally:
+See [Local Development](../docs/getting-started/local-development.md). The quickest route:
+
 ```bash
-# Python backend tests
-pytest backend/tests/
+git clone https://github.com/<you>/paladio.git && cd paladio
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+pip install pre-commit && pre-commit install
+```
 
-# C++ core unit tests (if modifying cpp_core)
+Pre-commit runs `ruff`, `ruff-format`, `eslint`, `clang-format`, and `scripts/guard_demo_branch.sh`. Python 3.12 and Node 22 are used in CI and Docker; Node and a C++20 toolchain are needed only for frontend or `cpp_core/` work. Don't commit directly to the `demo` branch; `.github/workflows/sync-demo.yml` syncs it from `main`.
+
+## Testing
+
+Run the checks relevant to what you changed, and add or update tests for new behavior:
+
+```bash
+# Pre-commit formatting and lint (ruff is not in backend[dev]; run via pre-commit or install ruff separately)
+pre-commit run --all-files
+
+# Backend (MOCK_PALADIO_CORE=1 by default in tests/conftest.py; pass MOCK_PALADIO_CORE=0 to test compiled C++ bindings)
+(cd backend && pytest tests/<file>.py -k <name> -q)
+
+# C++ core
 cmake -S cpp_core -B cpp_core/build -DPALADIO_BUILD_TESTS=ON
-cmake --build cpp_core/build -j $(nproc)
-ctest --test-dir cpp_core/build --output-on-failure
+cmake --build cpp_core/build -j"$(nproc)" && ctest --test-dir cpp_core/build --output-on-failure
+
+# Frontend & 10-locale i18n parity
+(cd frontend && npm run lint && npm run test:ct && npx playwright test tests/e2e/<spec>.spec.ts)
+python3 scripts/i18n/validate_locales.py
 ```
 
----
+For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](../docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs the C++ CTest, backend pytest, and frontend Playwright (`test:ct` and `test:e2e`) suites on every PR; formatting and linting run locally via `pre-commit`. `npm run test:live` hits real external services and is optional.
 
-## 4. Submitting a Pull Request (PR)
+## Pull requests
 
-1. **Fork the Repository:** Create your own branch from `main` (`git checkout -b feat/my-improvement`).
-2. **Follow Commit Conventions:** Use conventional commit messages (`feat: ...`, `fix: ...`, `docs: ...`, `perf: ...`).
-3. **Sign Off Your Commits:** Ensure all commits contain `Signed-off-by`.
-4. **Open a PR:** Provide a clear description of the problem solved, architectural implications, and verification steps.
-5. **CI Verification:** Ensure all GitHub Actions workflows pass (C++ builds, Python tests, MkDocs verification).
+1. Fork and branch from `main` (`feat/…`, `fix/…`, `docs/…`).
+2. Keep PRs focused: one logical change, no unrelated reformatting.
+3. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`, `docs`, `perf`, `refactor`, `test`, `build`, `ci`). Releases and the changelog are generated from them by release-please.
+4. Fill in the PR template, including how you verified the change; add screenshots for UI changes.
+5. Make sure CI is green and every commit is signed off.
+6. Respond to review comments; stale PRs may be closed after a few weeks without activity.
 
-Thank you for helping make Paladio the premier sovereign travel optimization platform!
+Never include secrets, personal data, real booking details or `.env` files in commits, issues, logs or screenshots.
+
+## Documentation and translations
+
+Docs live in `docs/` (MkDocs). Update them when behavior changes and verify with `mkdocs build --strict` (pushes to `main` deploy GitHub Pages and sync the GitHub Wiki automatically via `.github/workflows/docs.yml`). Translation fixes to the locale files are very welcome as plain PRs.

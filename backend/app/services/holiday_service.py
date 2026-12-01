@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import datetime
 import logging
-from pydantic import BaseModel, ConfigDict, Field
 
 import holidays
-
 from app.services.airport_service import get_airport_service
+from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +79,7 @@ class HolidayService:
         Computes public holidays for a given country, year, and optional subdivision.
         If country_code is not provided but city is, resolves country dynamically.
         """
-        current_year = year or datetime.date.today().year
+        current_year = year or datetime.datetime.now(datetime.timezone.utc).date().year
         resolved_country = (
             country_code.strip().upper()
             if country_code and country_code.strip()
@@ -168,7 +167,7 @@ class HolidayService:
 
         supported = holidays.list_supported_countries()
         results: list[dict[str, str]] = []
-        for code in supported.keys():
+        for code in supported:
             iso_code = str(code).upper().strip()
             # Standardize strictly on ISO 3166-1 alpha-2 (2-letter) codes
             if len(iso_code) != 2:

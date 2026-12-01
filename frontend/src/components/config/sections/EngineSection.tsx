@@ -21,7 +21,7 @@ interface EngineSectionProps {
   gtfsTelemetry: GtfsRegistryResponse | null;
   gtfsMessage: { type: 'success' | 'error'; text: string } | null;
   setGtfsMessage: React.Dispatch<React.SetStateAction<{ type: 'success' | 'error'; text: string } | null>>;
-  fetchGtfsData: (silent?: boolean) => Promise<void>;
+  fetchGtfsData: () => Promise<void>;
   deleteGtfsCandidate: CityGtfsItem | null;
   setDeleteGtfsCandidate: React.Dispatch<React.SetStateAction<CityGtfsItem | null>>;
   deletingGtfs: boolean;

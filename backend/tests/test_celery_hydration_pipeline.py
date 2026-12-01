@@ -12,6 +12,7 @@ from app.schemas.scraper import (
     Metadata,
     Scoring,
 )
+from app.services.embedding_service import EmbeddingConfig
 from app.services.poi_service import get_attractions_for_city
 from app.tasks import (
     _publish_city_hydration_event,
@@ -85,6 +86,11 @@ async def test_run_ingest_city_pois():
         patch(
             "app.tasks._get_task_session_maker",
             return_value=(mock_session_maker, mock_engine),
+        ),
+        patch(
+            "app.services.embedding_service.EmbeddingService.get_config_from_db",
+            new_callable=AsyncMock,
+            return_value=EmbeddingConfig(),
         ),
         patch(
             "app.infrastructure.providers.osm_city_ingest.geocode_city",
@@ -179,6 +185,11 @@ async def test_run_enrich_tier12_city_pois():
             new_callable=AsyncMock,
         ),
         patch(
+            "app.services.embedding_service.EmbeddingService.get_config_from_db",
+            new_callable=AsyncMock,
+            return_value=EmbeddingConfig(),
+        ),
+        patch(
             "app.infrastructure.providers.wikimedia_enrichment_provider.WikimediaEnrichmentProvider.fetch_wikivoyage_listings",
             new_callable=AsyncMock,
             return_value={},
@@ -257,6 +268,11 @@ async def test_run_enrich_long_tail_city_pois():
         patch(
             "app.tasks._get_task_session_maker",
             return_value=(mock_session_maker, mock_engine),
+        ),
+        patch(
+            "app.services.embedding_service.EmbeddingService.get_config_from_db",
+            new_callable=AsyncMock,
+            return_value=EmbeddingConfig(),
         ),
         patch(
             "app.infrastructure.providers.onnx_embedding_provider.OnnxEmbeddingProvider.embed_batch",

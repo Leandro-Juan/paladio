@@ -166,11 +166,13 @@ async def enrich_city_pois(city: str | None = None, batch_size: int = 100):
                     m.description = wv_data.get("description")
 
             # Resolve Neighborhood
-            if neighborhood_resolver and lat is not None and lon is not None:
-                if not m.neighborhood:
-                    m.neighborhood = neighborhood_resolver.resolve_neighborhood(
-                        lat, lon
-                    )
+            if (
+                neighborhood_resolver
+                and lat is not None
+                and lon is not None
+                and not m.neighborhood
+            ):
+                m.neighborhood = neighborhood_resolver.resolve_neighborhood(lat, lon)
 
             # Resolve Opening Hours
             raw_hours = getattr(m, "osm_opening_hours", None) or tags.get(

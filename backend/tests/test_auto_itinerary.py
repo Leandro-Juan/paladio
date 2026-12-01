@@ -1,16 +1,17 @@
-import pytest
 from datetime import date
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from app.infrastructure.engine.bridge_adapter import CppOptimizationAdapter
+from app.infrastructure.providers.travel_data import DefaultTravelDataProvider
 from app.schemas.itinerary import (
-    TravelConstraints,
     BookingAnchors,
-    HotelAnchor,
     FlightSegment,
+    HotelAnchor,
+    TravelConstraints,
 )
 from app.use_cases.fetch_travel_context import FetchTravelContextUseCase
 from app.use_cases.optimize_daily_itinerary import OptimizeDailyItineraryUseCase
-from app.infrastructure.providers.travel_data import DefaultTravelDataProvider
-from app.infrastructure.engine.bridge_adapter import CppOptimizationAdapter
-from unittest.mock import MagicMock, AsyncMock, patch
 
 
 def generate_mock_constraints_with_real_locations(

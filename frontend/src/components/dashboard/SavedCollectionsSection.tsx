@@ -226,8 +226,9 @@ export function SavedCollectionsSection({
         setNewColDesc('');
         setShowCreateForm(false);
       }
-    } catch (err: any) {
-      const msg = err?.data?.detail || err?.message || t('dashboard.create_collection_failed');
+    } catch (err: unknown) {
+      const e = err as { data?: { detail?: string }; message?: string } | null;
+      const msg = e?.data?.detail || e?.message || t('dashboard.create_collection_failed');
       notify.warning(t('dashboard.collection_warning_title'), msg);
     } finally {
       setIsSubmitting(false);
@@ -250,8 +251,9 @@ export function SavedCollectionsSection({
       await updateCollection(colId, { name: trimmed, color: editColor });
       notify.success(t('dashboard.collection_updated_title'), t('dashboard.collection_updated_msg'));
       setEditingColId(null);
-    } catch (err: any) {
-      const msg = err?.data?.detail || err?.message || t('dashboard.update_collection_failed');
+    } catch (err: unknown) {
+      const e = err as { data?: { detail?: string }; message?: string } | null;
+      const msg = e?.data?.detail || e?.message || t('dashboard.update_collection_failed');
       notify.warning(t('dashboard.collection_warning_title'), msg);
     }
   };

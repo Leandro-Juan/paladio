@@ -1,18 +1,12 @@
+import email.errors
 import logging
+import subprocess
+import zipfile
+from contextlib import suppress
+from typing import Annotated
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    File,
-    Form,
-    HTTPException,
-    Query,
-    UploadFile,
-    status,
-)
-from fastapi.responses import FileResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-
+import httpx
+from anthropic import AnthropicError
 from app.api.deps import get_optional_user
 from app.db.models import UserModel
 from app.db.session import get_db
@@ -24,8 +18,8 @@ from app.schemas.ticket import (
     TripTicketsListResponse,
     TripTicketUpdate,
 )
-from app.services.wallet_storage import save_temp_upload
 from app.services.travel_document_scanner import scan_travel_document
+from app.services.wallet_storage import save_temp_upload
 from app.wallet.seeding import extract_itinerary_seeds, sync_trip_tickets
 from app.wallet.service import (
     check_trip_access,
@@ -36,6 +30,21 @@ from app.wallet.service import (
     list_tickets,
     update_ticket,
 )
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
+from fastapi.responses import FileResponse
+from google.genai.errors import APIError
+from openai import OpenAIError
+from pypdf.errors import PyPdfError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -49,11 +58,11 @@ router = APIRouter()
 )
 async def get_trip_tickets(
     trip_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
     ticket_type: str | None = Query(None, alias="type"),
     status_filter: str | None = Query(None, alias="status"),
     include: str | None = Query(None),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     tickets = await list_tickets(
         trip_id, current_user, ticket_type, status_filter, session
@@ -80,8 +89,8 @@ async def get_trip_tickets(
 )
 async def get_ticket_suggestions(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip, _ = await check_trip_access(
         trip_id, current_user, session, require_write=False
@@ -99,8 +108,8 @@ async def get_ticket_suggestions(
 async def create_trip_ticket(
     trip_id: str,
     ticket_in: TripTicketCreate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await create_ticket(trip_id, ticket_in, current_user, session)
 
@@ -113,8 +122,8 @@ async def create_trip_ticket(
 async def get_single_ticket(
     trip_id: str,
     ticket_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await get_ticket(trip_id, ticket_id, current_user, session)
 
@@ -128,8 +137,8 @@ async def update_trip_ticket(
     trip_id: str,
     ticket_id: str,
     ticket_in: TripTicketUpdate,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     return await update_ticket(trip_id, ticket_id, ticket_in, current_user, session)
 
@@ -142,8 +151,8 @@ async def update_trip_ticket(
 async def delete_trip_ticket(
     trip_id: str,
     ticket_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     await delete_ticket(trip_id, ticket_id, current_user, session)
     return {"status": "success", "message": "Ticket deleted"}
@@ -155,8 +164,8 @@ async def delete_trip_ticket(
 )
 async def sync_tickets_from_itinerary(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip, _ = await check_trip_access(
         trip_id, current_user, session, require_write=True
@@ -179,10 +188,10 @@ async def sync_tickets_from_itinerary(
 )
 async def scan_ticket(
     trip_id: str,
-    file: UploadFile | None = File(None),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    file: Annotated[UploadFile | None, File()] = None,
     raw_text: str | None = Form(None),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     trip, _ = await check_trip_access(
         trip_id, current_user, session, require_write=True
@@ -209,10 +218,8 @@ async def scan_ticket(
     # Resolve trip start year for Julian date resolution
     trip_year = 2026
     if trip.start_date:
-        try:
+        with suppress(ValueError, TypeError, IndexError):
             trip_year = int(trip.start_date[:4])
-        except Exception:
-            pass
 
     try:
         drafts, excerpt = await scan_travel_document(content, filename, trip_year)
@@ -227,7 +234,21 @@ async def scan_ticket(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=err_msg
             )
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
-    except Exception as e:
+    except (
+        PyPdfError,
+        zipfile.BadZipFile,
+        email.errors.MessageError,
+        subprocess.SubprocessError,
+        httpx.HTTPError,
+        OpenAIError,
+        AnthropicError,
+        APIError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        LookupError,
+        AttributeError,
+    ) as e:
         logger.error(f"Error scanning document: {e}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -252,8 +273,8 @@ async def download_ticket_attachment(
     trip_id: str,
     ticket_id: str,
     attachment_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
     file_path, filename, mime_type = await get_attachment_file(
         trip_id, ticket_id, attachment_id, current_user, session

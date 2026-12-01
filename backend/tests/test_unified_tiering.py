@@ -1,4 +1,5 @@
 import math
+
 from app.engine.tiering import (
     compute_unified_iconicity_raw,
     tier_city_attractions,

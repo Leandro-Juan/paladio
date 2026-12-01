@@ -84,7 +84,7 @@ def score_flight_and_deal_taste(
     lodging = package.get("lodging")
     if isinstance(lodging, dict):
         lp = econ.get("lodging_preferences") or {}
-        discarded_ids = set(str(x) for x in (lp.get("discarded_property_ids") or []))
+        discarded_ids = {str(x) for x in (lp.get("discarded_property_ids") or [])}
         if lodging.get("property_id") and str(lodging["property_id"]) in discarded_ids:
             score -= 35.0
         if lodging.get("value_score") is not None:

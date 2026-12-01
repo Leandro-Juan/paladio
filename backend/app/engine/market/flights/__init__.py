@@ -8,6 +8,6 @@ from app.engine.market.flights.browser_pool import flight_browser_pool
 from app.engine.market.flights.classifier import FlightRouteClassifier
 
 __all__ = [
-    "flight_browser_pool",
     "FlightRouteClassifier",
+    "flight_browser_pool",
 ]

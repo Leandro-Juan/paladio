@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+
 import redis.asyncio as aioredis
 
 _redis_clients: dict[asyncio.AbstractEventLoop, aioredis.Redis] = {}

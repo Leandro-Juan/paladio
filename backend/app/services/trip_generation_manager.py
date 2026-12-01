@@ -67,17 +67,23 @@ def _extract_destination_from_itinerary(
             if not isinstance(day, dict):
                 continue
             fi = day.get("flight_info")
-            if isinstance(fi, dict) and isinstance(fi.get("destination"), str):
-                if fi["destination"].strip():
-                    return fi["destination"].strip()
+            if (
+                isinstance(fi, dict)
+                and isinstance(fi.get("destination"), str)
+                and fi["destination"].strip()
+            ):
+                return fi["destination"].strip()
             inner = day.get("itinerary")
             if isinstance(inner, dict) and isinstance(inner.get("path"), list):
                 for stop in inner["path"]:
                     if isinstance(stop, dict):
                         poi = stop.get("poi")
-                        if isinstance(poi, dict) and isinstance(poi.get("city"), str):
-                            if poi["city"].strip():
-                                return poi["city"].strip()
+                        if (
+                            isinstance(poi, dict)
+                            and isinstance(poi.get("city"), str)
+                            and poi["city"].strip()
+                        ):
+                            return poi["city"].strip()
 
     return "Unknown Destination"
 
@@ -931,9 +937,7 @@ class TripGenerationManager:
             logger.info("Trip generation job %s cancelled.", job_id)
             raise
         except Exception as exc:
-            logger.error(
-                "Trip generation job %s failed: %s", job_id, exc, exc_info=True
-            )
+            logger.exception("Trip generation job %s failed", job_id)
             err_msg = str(exc) or "Trip generation encountered an unexpected error."
             updated = await self._mark_failed(job_id, err_msg)
             if updated:

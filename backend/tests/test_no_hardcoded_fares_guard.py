@@ -9,6 +9,7 @@ Verifies:
 """
 
 import os
+
 import pytest
 from app.domain.entities.poi import TransitStep
 from app.services.transit_fare_service import CityTransitFare, TransitFareService

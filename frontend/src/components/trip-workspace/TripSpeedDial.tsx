@@ -30,11 +30,8 @@ export interface TripSpeedDialProps {
 export function TripSpeedDial({
   isEditMode,
   onToggleEditMode,
-  onReoptimizeDay,
-  isReoptimizing = false,
   transitMode,
   onToggleTransitMode,
-  selectedDay,
   isRightOpen = true,
   dockSide = 'left',
   isPanelOpen = true,
