@@ -8,12 +8,38 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  lint-and-checks:
+    name: Lint, i18n & Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install pinned lint and documentation tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff==0.6.1 clang-format==18.1.3 "mkdocs<2" mkdocs-material pymdown-extensions pyyaml
+      - name: Ruff lint and format check
+        run: |
+          git ls-files -z '*.py' | xargs -0 ruff check
+          git ls-files -z '*.py' | xargs -0 ruff format --check
+      - name: clang-format check
+        run: |
+          git ls-files -z 'cpp_core/*.cpp' 'cpp_core/*.hpp' 'cpp_core/*.h' 'cpp_core/*.c' 'cpp_core/*.cc' 'cpp_core/*.cxx' | xargs -0 clang-format --dry-run --Werror
+      - name: Validate 10-locale i18n parity
+        run: python scripts/i18n/validate_locales.py
+      - name: Validate MkDocs documentation build
+        run: mkdocs build --strict
+
   cpp-tests:
     name: C++ Core Tests
     runs-on: ubuntu-latest
@@ -28,6 +54,13 @@ jobs:
         run: cmake --build cpp_core/build -j $(nproc)
       - name: Run CTest
         working-directory: cpp_core/build
+        run: ctest --output-on-failure
+      - name: Configure CMake (ASan + UBSan)
+        run: cmake -S cpp_core -B cpp_core/build-asan -DPALADIO_BUILD_TESTS=ON -DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF
+      - name: Build C++ Core (ASan + UBSan)
+        run: cmake --build cpp_core/build-asan -j $(nproc)
+      - name: Run CTest (ASan + UBSan)
+        working-directory: cpp_core/build-asan
         run: ctest --output-on-failure
 
   python-tests:
@@ -68,13 +101,19 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: backend/pyproject.toml
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa poppler-utils fonts-liberation
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa poppler-utils fonts-liberation
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
         working-directory: backend
+      - name: Build paladio_core Python bindings
+        run: |
+          cmake -S cpp_core -B cpp_core/build -DCMAKE_BUILD_TYPE=Release -DPALADIO_BUILD_TESTS=OFF -DPYBIND11_FINDPYTHON=ON -DPython_EXECUTABLE="$(which python)"
+          cmake --build cpp_core/build -j $(nproc)
       - name: Initialize PostgreSQL databases
         run: |
           python -c "
@@ -101,6 +140,14 @@ jobs:
       - name: Run Pytest
         run: pytest tests --maxfail=5
         working-directory: backend
+      - name: Run C++ Binding Integration Tests (MOCK_PALADIO_CORE=0)
+        working-directory: backend
+        env:
+          MOCK_PALADIO_CORE: "0"
+          PYTHONPATH: "${{ github.workspace }}/cpp_core/build:."
+        run: |
+          python -c "import paladio_core; f = getattr(paladio_core, '__file__', ''); assert f.endswith('.so'), f'Expected compiled .so, got {paladio_core!r}'"
+          pytest tests/test_bridge.py tests/test_breakfast_constraint.py tests/test_optimize_daily_itinerary.py tests/test_v2_tiering_taxonomy.py --maxfail=5
 
   frontend-tests:
     name: Frontend Playwright Tests
@@ -117,9 +164,19 @@ jobs:
       - name: Install dependencies
         working-directory: frontend
         run: npm ci
+      - name: Run ESLint
+        working-directory: frontend
+        env:
+          NODE_OPTIONS: "--max-old-space-size=2048"
+        run: npx eslint --quiet src/
+      - name: Build Frontend (TypeScript + Next.js)
+        working-directory: frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
       - name: Install Playwright Browsers
         working-directory: frontend
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
       - name: Run Component Tests
         working-directory: frontend
         run: npm run test:ct
