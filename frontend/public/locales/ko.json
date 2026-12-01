@@ -4541,7 +4541,10 @@
     "wake_lock_tooltip": "화면이 꺼지지 않고 유지됩니다",
     "wifi_password_label": "Wi-Fi 비밀번호",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "구역"
+    "zone": "구역",
+    "err_scan_title": "스캔 오류",
+    "err_scan_failed": "문서를 스캔하지 못했습니다.",
+    "err_scan_no_response": "스캔 응답을 받지 못했습니다."
   },
   "weather": {
     "air_quality": "대기질",

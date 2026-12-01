@@ -4541,7 +4541,10 @@
     "wake_lock_tooltip": "屏幕将保持常亮",
     "wifi_password_label": "Wi-Fi 密码",
     "wifi_ssid_prefix": "SSID：{ssid}",
-    "zone": "区域"
+    "zone": "区域",
+    "err_scan_title": "扫描错误",
+    "err_scan_failed": "无法扫描文档。",
+    "err_scan_no_response": "未收到扫描响应。"
   },
   "weather": {
     "air_quality": "空气质量",

@@ -4541,7 +4541,10 @@
     "wake_lock_tooltip": "A tela permanecerá ativa",
     "wifi_password_label": "Senha do Wi-Fi",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "ZONA"
+    "zone": "ZONA",
+    "err_scan_title": "Erro de digitalização",
+    "err_scan_failed": "Falha ao digitalizar o documento.",
+    "err_scan_no_response": "Nenhuma resposta de digitalização recebida."
   },
   "weather": {
     "air_quality": "Qualidade do Ar",

@@ -4541,7 +4541,10 @@
     "wake_lock_tooltip": "L'écran restera allumé",
     "wifi_password_label": "Mot de Passe Wi-Fi",
     "wifi_ssid_prefix": "SSID : {ssid}",
-    "zone": "ZONE"
+    "zone": "ZONE",
+    "err_scan_title": "Erreur d'analyse",
+    "err_scan_failed": "Impossible d'analyser le document.",
+    "err_scan_no_response": "Aucune réponse d'analyse reçue."
   },
   "weather": {
     "air_quality": "Qualité de l'Air",
