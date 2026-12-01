@@ -4550,7 +4550,10 @@
     "zone": "区域",
     "err_scan_title": "扫描错误",
     "err_scan_failed": "无法扫描文档。",
-    "err_scan_no_response": "未收到扫描响应。"
+    "err_scan_no_response": "未收到扫描响应。",
+    "err_upload_failed": "上传失败。",
+    "err_download_failed": "下载失败。",
+    "err_download_failed_http": "下载失败 (HTTP {status})。"
   },
   "weather": {
     "air_quality": "空气质量",

@@ -4550,7 +4550,10 @@
     "zone": "ZONE",
     "err_scan_title": "Scanfehler",
     "err_scan_failed": "Dokument konnte nicht gescannt werden.",
-    "err_scan_no_response": "Keine Scan-Antwort erhalten."
+    "err_scan_no_response": "Keine Scan-Antwort erhalten.",
+    "err_upload_failed": "Hochladen fehlgeschlagen.",
+    "err_download_failed": "Herunterladen fehlgeschlagen.",
+    "err_download_failed_http": "Herunterladen fehlgeschlagen (HTTP {status})."
   },
   "weather": {
     "air_quality": "Luftqualität",

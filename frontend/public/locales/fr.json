@@ -4550,7 +4550,10 @@
     "zone": "ZONE",
     "err_scan_title": "Erreur d'analyse",
     "err_scan_failed": "Impossible d'analyser le document.",
-    "err_scan_no_response": "Aucune réponse d'analyse reçue."
+    "err_scan_no_response": "Aucune réponse d'analyse reçue.",
+    "err_upload_failed": "Échec du téléversement.",
+    "err_download_failed": "Échec du téléchargement.",
+    "err_download_failed_http": "Échec du téléchargement (HTTP {status})."
   },
   "weather": {
     "air_quality": "Qualité de l'Air",

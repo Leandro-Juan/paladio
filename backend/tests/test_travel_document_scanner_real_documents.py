@@ -58,7 +58,7 @@ async def test_text_pdf_reads_vector_barcode_from_render(monkeypatch):
     monkeypatch.setattr(
         scanner,
         "extract_text_from_pdf",
-        lambda content: (
+        lambda content, **_kwargs: (
             "Hotel Example\nBooking reference ABC123\nCheck-in 12.05.2026",
             [],
         ),

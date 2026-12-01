@@ -68,7 +68,7 @@ export function TicketAttachments({ ticket, onAttachFile }: TicketAttachmentsPro
     try {
       await onAttachFile(ticket.id, file);
     } catch (err) {
-      setError({ ticketId: ticket.id, message: err instanceof Error ? err.message : 'Upload failed.' });
+      setError({ ticketId: ticket.id, message: err instanceof Error ? err.message : t('wallet.err_upload_failed') });
     } finally {
       setIsUploading(false);
     }
@@ -84,7 +84,7 @@ export function TicketAttachments({ ticket, onAttachFile }: TicketAttachmentsPro
         `${getApiBaseUrl()}/trips/${ticket.trip_id}/tickets/${ticket.id}/attachments/${attachment.id}`,
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       );
-      if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(t('wallet.err_download_failed_http', { status: response.status }));
       const url = URL.createObjectURL(await response.blob());
       if (tab) {
         tab.location.href = url;
@@ -98,7 +98,7 @@ export function TicketAttachments({ ticket, onAttachFile }: TicketAttachmentsPro
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       tab?.close();
-      setError({ ticketId: ticket.id, message: err instanceof Error ? err.message : 'Download failed.' });
+      setError({ ticketId: ticket.id, message: err instanceof Error ? err.message : t('wallet.err_download_failed') });
     }
   };
 
