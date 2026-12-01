@@ -4541,7 +4541,10 @@
     "wake_lock_tooltip": "La pantalla permanecerá encendida",
     "wifi_password_label": "Contraseña Wi-Fi",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "ZONA"
+    "zone": "ZONA",
+    "err_scan_title": "Error de escaneo",
+    "err_scan_failed": "No se pudo escanear el documento.",
+    "err_scan_no_response": "No se recibió respuesta del escaneo."
   },
   "weather": {
     "air_quality": "Calidad del Aire",

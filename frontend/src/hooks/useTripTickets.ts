@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch, getApiBaseUrl, getAuthToken } from '@/utils/api';
+import { translate } from '@/stores/localeStore';
 import { useNotificationStore } from '@/stores/notificationStore';
 import { TicketType, TicketStatus } from '@/lib/wallet/ticketTypeConfig';
 import { getOfflineTickets, saveOfflineTickets } from '@/utils/offlineStore';
@@ -330,8 +331,8 @@ export function useTripTickets(tripId: string) {
       } catch (err: unknown) {
         useNotificationStore.getState().addNotification({
           type: 'error',
-          title: 'Scan Error',
-          message: err instanceof Error ? err.message : 'Failed to scan document.',
+          title: translate('wallet.err_scan_title'),
+          message: err instanceof Error ? err.message : translate('wallet.err_scan_failed'),
         });
         return null;
       }
@@ -357,7 +358,7 @@ export function useTripTickets(tripId: string) {
         try {
           const response = await scanDocumentRequest(file);
           if (!response) {
-            failures.push({ filename: file.name, message: 'No scan response received.' });
+            failures.push({ filename: file.name, message: translate('wallet.err_scan_no_response') });
             continue;
           }
           if (files.length === 1) singleFileResponse = response;
@@ -372,7 +373,7 @@ export function useTripTickets(tripId: string) {
         } catch (err: unknown) {
           failures.push({
             filename: file.name,
-            message: err instanceof Error ? err.message : 'Failed to scan document.',
+            message: err instanceof Error ? err.message : translate('wallet.err_scan_failed'),
           });
         }
       }
@@ -380,7 +381,7 @@ export function useTripTickets(tripId: string) {
       if (failures.length > 0) {
         useNotificationStore.getState().addNotification({
           type: 'error',
-          title: 'Scan Error',
+          title: translate('wallet.err_scan_title'),
           message: failures.map(({ filename, message }) => `${filename}: ${message}`).join('\n'),
         });
       }

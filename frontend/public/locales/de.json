@@ -4541,7 +4541,10 @@
     "wake_lock_tooltip": "Bildschirm bleibt eingeschaltet",
     "wifi_password_label": "WLAN-Passwort",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "ZONE"
+    "zone": "ZONE",
+    "err_scan_title": "Scanfehler",
+    "err_scan_failed": "Dokument konnte nicht gescannt werden.",
+    "err_scan_no_response": "Keine Scan-Antwort erhalten."
   },
   "weather": {
     "air_quality": "Luftqualität",
