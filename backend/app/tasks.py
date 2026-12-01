@@ -2,7 +2,6 @@ import asyncio
 import csv
 import logging
 import os
-import re
 import shutil
 import urllib.request
 import zipfile
@@ -14,8 +13,33 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.celery_app import app
 from app.db.models import TransitCacheStatus
+from app.domain.city_key import city_slug
 
 logger = logging.getLogger(__name__)
+
+
+def _unavailable_transit_message(city_name: str, reason_code: str) -> str:
+    if reason_code == "CITY_NOT_RESOLVED":
+        return (
+            f"Could not determine the geographic location of {city_name} to resolve a transit feed. "
+            "Walking and driving routing remain available."
+        )
+    if reason_code == "CATALOG_UNAVAILABLE":
+        return (
+            f"The global GTFS catalog is temporarily unavailable while checking {city_name}. "
+            "Walking and driving routing remain available."
+        )
+    if reason_code == "NO_ACTIVE_FEED":
+        return (
+            f"Only inactive GTFS feeds exist in the Mobility Database catalog for {city_name}, "
+            "and their archive mirrors could not be fetched. Walking and driving routing remain available."
+        )
+    if reason_code == "NO_VALID_STOPS":
+        return f"No valid transit stops found for {city_name}. Walking and driving routing remain available."
+    return (
+        f"No open public transit GTFS schedule found in the Mobility Database catalog for {city_name}. "
+        "Walking and driving routing remain available."
+    )
 
 
 def _release_worker_memory() -> None:
@@ -213,12 +237,10 @@ async def _run_enrich_tier12_city_pois(
     from app.engine.hydration.document_builder import PoiDocumentBuilder
     from app.engine.hydration.facet_extractor import FacetExtractor
     from app.infrastructure.providers.neighborhood_resolver import NeighborhoodResolver
-    from app.infrastructure.providers.onnx_embedding_provider import (
-        OnnxEmbeddingProvider,
-    )
     from app.infrastructure.providers.wikimedia_enrichment_provider import (
         WikimediaEnrichmentProvider,
     )
+    from app.services.embedding_service import EmbeddingService
     from app.services.poi_pricing_service import PoiPricingService
     from app.utils.opening_hours_parser import parse_osm_opening_hours
 
@@ -352,7 +374,8 @@ async def _run_enrich_tier12_city_pois(
                 except Exception as we:
                     logger.debug(f"Wikipedia extracts error: {we}")
 
-            embed_provider = OnnxEmbeddingProvider()
+            embed_provider = await EmbeddingService.get_provider_async(session=session)
+            embed_model_name = str(getattr(embed_provider, "model", ""))[:64]
             texts_to_embed = []
             models_to_embed = []
 
@@ -491,6 +514,7 @@ async def _run_enrich_tier12_city_pois(
                 if (
                     m.embedding is None
                     or m.embedding_text_hash != doc_hash
+                    or m.embedding_model != embed_model_name
                     or m.embedding_version < PoiDocumentBuilder.VERSION
                 ):
                     m.embedding_text_hash = doc_hash
@@ -502,14 +526,14 @@ async def _run_enrich_tier12_city_pois(
 
             if texts_to_embed:
                 logger.info(
-                    f"Batch embedding {len(texts_to_embed)} priority POIs via OnnxEmbeddingProvider (batch_size=32)"
+                    f"Batch embedding {len(texts_to_embed)} priority POIs via {embed_model_name} (batch_size=32)"
                 )
                 vectors = await embed_provider.embed_batch(
                     texts_to_embed, batch_size=32
                 )
                 for model, vec in zip(models_to_embed, vectors):
                     model.embedding = vec
-                    model.embedding_model = embed_provider.model
+                    model.embedding_model = embed_model_name
                     model.embedding_version = PoiDocumentBuilder.VERSION
                     model.embedded_at = func.now()
                     model.hydration_status = "EMBEDDED"
@@ -544,12 +568,10 @@ async def _run_enrich_long_tail_city_pois(
     from app.db.models import AttractionModel, CityModel
     from app.engine.hydration.document_builder import PoiDocumentBuilder
     from app.engine.hydration.facet_extractor import FacetExtractor
-    from app.infrastructure.providers.onnx_embedding_provider import (
-        OnnxEmbeddingProvider,
-    )
     from app.infrastructure.providers.wikimedia_enrichment_provider import (
         WikimediaEnrichmentProvider,
     )
+    from app.services.embedding_service import EmbeddingService
     from app.utils.opening_hours_parser import parse_osm_opening_hours
 
     name = " ".join(city_name.strip().split()).title()
@@ -627,7 +649,8 @@ async def _run_enrich_long_tail_city_pois(
                     "status": "completed",
                 }
 
-            embed_provider = OnnxEmbeddingProvider()
+            embed_provider = await EmbeddingService.get_provider_async(session=session)
+            embed_model_name = str(getattr(embed_provider, "model", ""))[:64]
             chunk_size = 500
             total_chunks = (total_remaining + chunk_size - 1) // chunk_size
 
@@ -725,6 +748,7 @@ async def _run_enrich_long_tail_city_pois(
                     if (
                         m.embedding is None
                         or m.embedding_text_hash != doc_hash
+                        or m.embedding_model != embed_model_name
                         or m.embedding_version < PoiDocumentBuilder.VERSION
                     ):
                         m.embedding_text_hash = doc_hash
@@ -741,7 +765,7 @@ async def _run_enrich_long_tail_city_pois(
                         )
                         for model, vec in zip(models_to_embed, vectors):
                             model.embedding = vec
-                            model.embedding_model = embed_provider.model
+                            model.embedding_model = embed_model_name
                             model.embedding_version = PoiDocumentBuilder.VERSION
                             model.embedded_at = func.now()
                             model.hydration_status = "EMBEDDED"
@@ -791,6 +815,10 @@ async def _run_enrich_long_tail_city_pois(
             }
     finally:
         await task_engine.dispose()
+        from app.infrastructure.providers.onnx_embedding_provider import (
+            OnnxEmbeddingProvider,
+        )
+
         OnnxEmbeddingProvider.clear_cached_models()
         _release_worker_memory()
 
@@ -833,7 +861,7 @@ def hydrate_city_pipeline_task(self, city_name: str, force: bool = False):
         f"Task {self.request.id}: Hydration pipeline initiated for {city_name} (force={force})"
     )
 
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_clean = city_slug(city_name)
 
     import redis
 
@@ -891,7 +919,7 @@ def hydrate_city_pipeline_task(self, city_name: str, force: bool = False):
             "stage3": stage3_result,
         }
     except Exception as exc:
-        logger.error(f"Hydration pipeline failed for {city_name}: {exc}", exc_info=True)
+        logger.exception("Hydration pipeline failed for %s", city_name)
         _publish_city_hydration_event(
             "HYDRATION_FAILED",
             city_id=city_clean,
@@ -1201,6 +1229,7 @@ def is_transit_task_alive(city_clean: str) -> bool:
     if no task_id is tracked, or if cancelled flag is active in Redis.
     Performs auto-cleanup of stale Redis tracking keys if the task is dead.
     """
+    city_clean = city_slug(city_clean) or city_clean.strip().lower()
     try:
         import redis
 
@@ -1235,7 +1264,12 @@ def is_transit_task_alive(city_clean: str) -> bool:
             or (
                 t.get("args")
                 and len(t["args"]) > 0
-                and str(t["args"][0]).strip().lower() == city_clean
+                and city_slug(str(t["args"][0])) == city_clean
+            )
+            or (
+                isinstance(t.get("kwargs"), dict)
+                and t["kwargs"].get("city_name")
+                and city_slug(str(t["kwargs"]["city_name"])) == city_clean
             )
             for t in running_tasks
             if t.get("name")
@@ -1380,7 +1414,7 @@ async def async_trigger_city_gtfs_download_if_needed(
     if not city_name:
         return False
 
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_clean = city_slug(city_name)
 
     try:
         import redis
@@ -1400,18 +1434,28 @@ async def async_trigger_city_gtfs_download_if_needed(
     if not gtfs_override:
         from app.services.gtfs_resolver_service import GTFSResolverService
 
-        feed_info = await GTFSResolverService.resolve_gtfs_feed(city_clean)
+        feed_info = await GTFSResolverService.resolve_gtfs_feed(city_name.strip())
         if not feed_info:
+            reason_code = await GTFSResolverService.diagnose_unavailable_reason(
+                city_name.strip()
+            )
+            msg = _unavailable_transit_message(city_name.strip(), reason_code)
             logger.info(
-                f"No open GTFS transit schedule feed found for city: {city_clean}"
+                f"No open GTFS transit schedule feed found for city: {city_name} ({reason_code})"
             )
             await _async_update_transit_cache(
                 city_name=city_clean,
                 status=TransitCacheStatus.READY.value,
                 gtfs_status="UNAVAILABLE",
+                quality={"unavailable_reason": reason_code},
             )
             _publish_transit_event(
-                "TRANSIT_UNAVAILABLE", city_clean, city_name, trip_id
+                "TRANSIT_UNAVAILABLE",
+                city_clean,
+                city_name,
+                trip_id,
+                reason_code=reason_code,
+                message=msg,
             )
             return False
 
@@ -1504,7 +1548,7 @@ async def async_trigger_city_gtfs_download_if_needed(
         if not should_trigger:
             return False
 
-        task = build_city_gtfs_task.delay(city_name=city_clean, trip_id=trip_id)
+        task = build_city_gtfs_task.delay(city_name=city_name.strip(), trip_id=trip_id)
         try:
             import redis
 
@@ -1612,6 +1656,7 @@ async def _async_update_transit_cache(
     derived_status: str | None = None,
     valid_until: datetime | None = None,
     feed_name: str | None = None,
+    quality: dict[str, Any] | None = None,
     create_if_missing: bool = True,
 ):
     from sqlalchemy import select
@@ -1635,6 +1680,7 @@ async def _async_update_transit_cache(
                     derived_status=derived_status or "PENDING",
                     valid_until=valid_until,
                     gtfs_feed_name=feed_name,
+                    quality=quality,
                 )
                 session.add(record)
             else:
@@ -1650,6 +1696,10 @@ async def _async_update_transit_cache(
                     record.valid_until = valid_until
                 if feed_name is not None:
                     record.gtfs_feed_name = feed_name
+                if quality is not None:
+                    existing_q = dict(record.quality or {})
+                    existing_q.update(quality)
+                    record.quality = existing_q
             await session.commit()
     finally:
         await task_engine.dispose()
@@ -1668,7 +1718,7 @@ def build_city_map_task(self, city_name: str, trip_id: str | None = None):
     """
     logger.info(f"Task {self.request.id}: Starting OSM road ingestion for {city_name}")
 
-    city_lower = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_lower = city_slug(city_name)
 
     # 1. Mark cache status in DB
     try:
@@ -1685,7 +1735,9 @@ def build_city_map_task(self, city_name: str, trip_id: str | None = None):
     try:
         from app.services.osm_map_service import OSMMapService
 
-        url, file_name = _run_async(OSMMapService.resolve_osm_pbf_url(city_lower))
+        url, file_name = _run_async(
+            OSMMapService.resolve_osm_pbf_url(city_name.strip())
+        )
         osm_dir = os.environ.get("OSM_PBF_DIR", "/custom_files")
         dest_path = os.path.join(osm_dir, file_name)
 
@@ -1707,7 +1759,7 @@ def build_city_map_task(self, city_name: str, trip_id: str | None = None):
         )
 
         # Trigger background GTFS schedule compilation
-        build_city_gtfs_task.delay(city_name=city_lower, trip_id=trip_id)
+        build_city_gtfs_task.delay(city_name=city_name.strip(), trip_id=trip_id)
 
         return {
             "status": "success",
@@ -1747,7 +1799,7 @@ def cleanup_city_gtfs_resources(city_clean: str) -> None:
     """
     import redis
 
-    safe_city = re.sub(r"[^a-z0-9_-]", "", os.path.basename(city_clean).strip().lower())
+    safe_city = city_slug(os.path.basename(city_clean))
     if not safe_city:
         return
 
@@ -1758,10 +1810,9 @@ def cleanup_city_gtfs_resources(city_clean: str) -> None:
         gtfs_dest_dir.startswith(gtfs_base_prefix)
         and gtfs_dest_dir != gtfs_base
         and os.path.commonpath([gtfs_base, gtfs_dest_dir]) == gtfs_base
-    ):
-        if os.path.exists(gtfs_dest_dir):
-            shutil.rmtree(gtfs_dest_dir, ignore_errors=True)
-            logger.info(f"Removed GTFS feed directory: {gtfs_dest_dir}")
+    ) and os.path.exists(gtfs_dest_dir):
+        shutil.rmtree(gtfs_dest_dir, ignore_errors=True)
+        logger.info(f"Removed GTFS feed directory: {gtfs_dest_dir}")
 
     tmp_base = os.path.realpath("/tmp")
     tmp_base_prefix = os.path.join(tmp_base, "")
@@ -1770,12 +1821,11 @@ def cleanup_city_gtfs_resources(city_clean: str) -> None:
         zip_tmp.startswith(tmp_base_prefix)
         and zip_tmp != tmp_base
         and os.path.commonpath([tmp_base, zip_tmp]) == tmp_base
-    ):
-        if os.path.exists(zip_tmp):
-            try:
-                os.remove(zip_tmp)
-            except OSError:
-                pass
+    ) and os.path.exists(zip_tmp):
+        try:
+            os.remove(zip_tmp)
+        except OSError:
+            pass
 
     # Valhalla container restart no longer needed (transit compilation decommissioned)
 
@@ -1802,7 +1852,7 @@ def cleanup_city_gtfs_resources(city_clean: str) -> None:
 )
 def cleanup_city_gtfs_task(self, city_name: str):
     """Celery task to execute full GTFS cleanup for a city on the worker container."""
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_clean = city_slug(city_name)
     cleanup_city_gtfs_resources(city_clean)
     return {"status": "cleaned", "city": city_clean}
 
@@ -1825,7 +1875,7 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
         f"Task {self.request.id}: Starting sequential GTFS compilation for {city_name}"
     )
 
-    city_lower = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_lower = city_slug(city_name)
 
     redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
     r = redis.from_url(redis_url)
@@ -1980,12 +2030,18 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
         if not gtfs_url:
             from app.services.gtfs_resolver_service import GTFSResolverService
 
-            feed_info = _run_async(GTFSResolverService.resolve_gtfs_feed(city_lower))
+            feed_info = _run_async(
+                GTFSResolverService.resolve_gtfs_feed(city_name.strip())
+            )
             if feed_info:
                 gtfs_url = feed_info.download_url
             else:
+                reason_code = _run_async(
+                    GTFSResolverService.diagnose_unavailable_reason(city_name.strip())
+                )
+                msg = _unavailable_transit_message(city_name.strip(), reason_code)
                 logger.warning(
-                    f"No open GTFS schedule feed found in global catalog for {city_name}. "
+                    f"No open GTFS schedule feed found in global catalog for {city_name} ({reason_code}). "
                     "Skipping GTFS compilation cleanly without mocked fallbacks."
                 )
                 _run_async(
@@ -1994,6 +2050,7 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                         gtfs_status="UNAVAILABLE",
                         derived_status="UNAVAILABLE",
                         status=TransitCacheStatus.UNAVAILABLE.value,
+                        quality={"unavailable_reason": reason_code},
                         create_if_missing=False,
                     )
                 )
@@ -2002,7 +2059,8 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                     city_lower,
                     city_name,
                     trip_id,
-                    message=f"No open public transit GTFS schedule found for {city_name}. Walking and driving routing remain available.",
+                    reason_code=reason_code,
+                    message=msg,
                 )
                 return {"status": "unavailable", "city": city_lower}
 
@@ -2021,11 +2079,13 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                 ),
                 "Accept": "application/zip, application/octet-stream, */*",
             }
-            with httpx.Client(follow_redirects=True, timeout=60.0) as client:
-                with client.stream("GET", gtfs_url, headers=download_headers) as resp:
-                    resp.raise_for_status()
-                    with open(zip_tmp, "wb") as out_f:
-                        out_f.writelines(resp.iter_bytes(chunk_size=65536))
+            with (
+                httpx.Client(follow_redirects=True, timeout=60.0) as client,
+                client.stream("GET", gtfs_url, headers=download_headers) as resp,
+            ):
+                resp.raise_for_status()
+                with open(zip_tmp, "wb") as out_f:
+                    out_f.writelines(resp.iter_bytes(chunk_size=65536))
 
             with zipfile.ZipFile(zip_tmp, "r") as zip_ref:
                 target_base = os.path.abspath(gtfs_dest_dir)
@@ -2086,7 +2146,11 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                     try:
                         async with s_maker() as s:
                             c_repo = SqlCityRepository(s)
-                            c_ent = await c_repo.find_by_name_or_alias(city_lower)
+                            c_ent = await c_repo.find_by_name_or_alias(
+                                city_name.strip()
+                            )
+                            if not c_ent and city_lower != city_name.strip().lower():
+                                c_ent = await c_repo.find_by_name_or_alias(city_lower)
                             if c_ent:
                                 return c_ent.center_lat, c_ent.center_lon
                         return None, None
@@ -2140,6 +2204,7 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                         gtfs_status="UNAVAILABLE",
                         derived_status="UNAVAILABLE",
                         status=TransitCacheStatus.UNAVAILABLE.value,
+                        quality={"unavailable_reason": "NO_VALID_STOPS"},
                         create_if_missing=False,
                     )
                 )
@@ -2148,7 +2213,10 @@ def build_city_gtfs_task(self, city_name: str, trip_id: str | None = None):
                     city_lower,
                     city_name,
                     trip_id,
-                    message=f"No transit stops found for {city_name}. Walking and driving routing remain available.",
+                    reason_code="NO_VALID_STOPS",
+                    message=_unavailable_transit_message(
+                        city_name.strip(), "NO_VALID_STOPS"
+                    ),
                 )
                 return {"status": "unavailable", "city": city_lower}
 
@@ -2244,7 +2312,7 @@ def derive_city_transit_task(
     from app.db.models import TransitCacheModel
     from app.services.transit_derivation_service import TransitDerivationService
 
-    city_lower = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_lower = city_slug(city_name)
     gtfs_base = os.getenv("GTFS_BASE_DIR", "/gtfs_feeds")
     logger.info(f"Task {self.request.id}: Starting transit derivation for {city_lower}")
 
@@ -2385,6 +2453,7 @@ def daily_market_pipeline_task(
     Guarded by Redis lock 'paladio:market:daily_chain_lock' to prevent overlapping runs.
     """
     import redis
+
     from app.celery_app import redis_url
     from app.engine.market.baselines import compute_route_baselines
     from app.engine.market.config import config

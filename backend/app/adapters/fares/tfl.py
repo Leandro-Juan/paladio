@@ -106,7 +106,15 @@ class TflFareAdapter(BaseFareAdapter):
                                 status="active",
                             )
                             quotes.append(q)
-        except Exception as e:
+        except (
+            httpx.HTTPError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            LookupError,
+            AttributeError,
+        ) as e:
             logger.warning(f"Failed to query TfL Fare API: {e}")
 
         return quotes

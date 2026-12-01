@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
-from sqlalchemy import delete
 from app.db.models import TransitCacheModel, TransitCacheStatus, TripModel
 from app.services.gtfs_resolver_service import GTFSResolverService
 from app.services.osm_map_service import OSMMapService
 from app.use_cases.upgrade_trip_transit import UpgradeTripTransitUseCase
+from sqlalchemy import delete
 
 pytestmark = [pytest.mark.slow, pytest.mark.live_integration]
 

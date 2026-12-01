@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useMemo, useCallback, useEffect, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import { TripPhotoItem } from '@/types/domain';
 import { resolveApiMediaUrl } from '@/utils/api';
@@ -689,9 +690,13 @@ export function TripPhotosView({
                     }}
                   />
                 ) : (
-                  <img
+                  <Image
                     src={photo.resolvedUrl}
                     alt={photo.filename || t('photos.default_photo_name', { index: idx + 1 })}
+                    width={0}
+                    height={0}
+                    sizes="100vw"
+                    unoptimized
                     loading="lazy"
                     onLoad={(e) => handleImageLoad(photo.url, e)}
                     style={{
@@ -970,11 +975,17 @@ export function TripPhotosView({
                   }}
                 />
               ) : (
-                <img
+                <Image
                   src={activePhoto.resolvedUrl}
-                  alt={activePhoto.filename}
+                  alt={activePhoto.filename || ''}
+                  width={0}
+                  height={0}
+                  sizes="100vw"
+                  unoptimized
                   onClick={(e) => e.stopPropagation()}
                   style={{
+                    width: 'auto',
+                    height: 'auto',
                     maxWidth: '92vw',
                     maxHeight: '82vh',
                     objectFit: 'contain',

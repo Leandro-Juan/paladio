@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
-import pytest
 
+import pytest
 from app.agent.runner import TripAgentRunner
 from app.db.models import UserModel
 from app.services.hardware_service import HardwareService
@@ -34,8 +34,6 @@ async def test_runner_cancels_worker_task_mid_stream():
     class StreamingModelStub:
         """Simulates an LLM streaming tokens with small delay."""
 
-        pass
-
     runner = TripAgentRunner(model=StreamingModelStub())
 
     # Create fake stream result
@@ -58,25 +56,39 @@ async def test_runner_cancels_worker_task_mid_stream():
     mock_agent = MagicMock()
     mock_agent.run_stream.return_value = mock_stream_ctx
 
-    with patch(
-        "app.agent.runner.TripService.get_trip",
-        new_callable=AsyncMock,
-        return_value=mock_trip,
-    ), patch("app.agent.runner.TripService.get_document", return_value=mock_doc), patch(
-        "app.agent.runner.ItineraryValidator.validate_itinerary", return_value=[]
-    ), patch(
-        "app.agent.runner.ExpenseService.list_expenses",
-        new_callable=AsyncMock,
-        return_value=[],
-    ), patch(
-        "app.agent.runner.acquire_turn_lock", new_callable=AsyncMock, return_value=True
-    ), patch(
-        "app.agent.runner.release_turn_lock", new_callable=AsyncMock
-    ) as mock_release, patch(
-        "app.agent.runner.get_session_history", new_callable=AsyncMock, return_value=[]
-    ), patch(
-        "app.agent.runner.append_session_message", new_callable=AsyncMock
-    ) as mock_append, patch("app.agent.runner.Agent", return_value=mock_agent):
+    with (
+        patch(
+            "app.agent.runner.TripService.get_trip",
+            new_callable=AsyncMock,
+            return_value=mock_trip,
+        ),
+        patch("app.agent.runner.TripService.get_document", return_value=mock_doc),
+        patch(
+            "app.agent.runner.ItineraryValidator.validate_itinerary", return_value=[]
+        ),
+        patch(
+            "app.agent.runner.ExpenseService.list_expenses",
+            new_callable=AsyncMock,
+            return_value=[],
+        ),
+        patch(
+            "app.agent.runner.acquire_turn_lock",
+            new_callable=AsyncMock,
+            return_value=True,
+        ),
+        patch(
+            "app.agent.runner.release_turn_lock", new_callable=AsyncMock
+        ) as mock_release,
+        patch(
+            "app.agent.runner.get_session_history",
+            new_callable=AsyncMock,
+            return_value=[],
+        ),
+        patch(
+            "app.agent.runner.append_session_message", new_callable=AsyncMock
+        ) as mock_append,
+        patch("app.agent.runner.Agent", return_value=mock_agent),
+    ):
         events = []
         async for ev in runner.run_turn(
             trip_id=trip_id,
@@ -112,15 +124,21 @@ async def test_runner_low_memory_protection():
     runner = TripAgentRunner(model=MagicMock())
     mock_session = AsyncMock()
 
-    with patch.object(
-        HardwareService,
-        "check_memory_safety",
-        return_value=(False, "Critical low memory"),
-    ), patch(
-        "app.agent.runner.acquire_turn_lock", new_callable=AsyncMock, return_value=True
-    ), patch(
-        "app.agent.runner.release_turn_lock", new_callable=AsyncMock
-    ) as mock_release:
+    with (
+        patch.object(
+            HardwareService,
+            "check_memory_safety",
+            return_value=(False, "Critical low memory"),
+        ),
+        patch(
+            "app.agent.runner.acquire_turn_lock",
+            new_callable=AsyncMock,
+            return_value=True,
+        ),
+        patch(
+            "app.agent.runner.release_turn_lock", new_callable=AsyncMock
+        ) as mock_release,
+    ):
         events = []
         async for ev in runner.run_turn(
             trip_id=trip_id,

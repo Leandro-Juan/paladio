@@ -1,14 +1,13 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from httpx import AsyncClient
-
 from app.api.trips import _populate_initial_anchors
 from app.services.airport_service import get_airport_service
 from app.services.wikimedia_photo_resolver import (
     WikimediaPhotoResolver,
     _is_title_relevant,
 )
+from httpx import AsyncClient
 
 
 def test_search_locations_prioritizes_major_cities_over_homonymous_us_airports():

@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
-
 from app.domain.entities.taste import (
     BehavioralParams,
     BetaPosterior,
@@ -144,7 +143,7 @@ def _poi_dict_category(poi: dict[str, Any]) -> str:
     if derived in TAG_KEYS:
         return derived
     cat_up = cat.upper()
-    if cat_up in CATEGORY_TO_TAG and CATEGORY_TO_TAG[cat_up]:
+    if CATEGORY_TO_TAG.get(cat_up):
         return CATEGORY_TO_TAG[cat_up][0]
     return "art_culture"
 
@@ -297,7 +296,7 @@ class ImplicitSignalExtractor:
 
             # Check 2a: Same-category swap
             swapped_same_cat = bool(added_by_day_cat.get((day_num, cat))) or any(
-                _poi_dict_category((after_stops[asid][1].get("poi") or {})) == cat
+                _poi_dict_category(after_stops[asid][1].get("poi") or {}) == cat
                 for asid in added_sids
             )
 
@@ -721,7 +720,7 @@ class ImplicitSignalExtractor:
         ):
             return []
         events: list[TasteEvent] = []
-        for _day_num, stops in _flatten_doc_stops(itinerary_data).items():
+        for stops in _flatten_doc_stops(itinerary_data).values():
             for stop in stops:
                 poi = stop.get("poi") if isinstance(stop.get("poi"), dict) else stop
                 poi_id = str(
@@ -856,9 +855,8 @@ class TasteProfileUpdater:
                         profile.disliked_tags.append(cat)
                 elif (
                     ev.event_type == TasteSignalType.CHAT_PREFERENCE and ev.polarity > 0
-                ):
-                    if cat in profile.disliked_tags:
-                        profile.disliked_tags.remove(cat)
+                ) and cat in profile.disliked_tags:
+                    profile.disliked_tags.remove(cat)
 
                 # Contextual sub-profiles (season, time_bucket, group)
                 for ctx_key in (ctx.get("season"), ctx.get("time_bucket")):
@@ -939,12 +937,10 @@ class TasteProfileUpdater:
             elif ev.event_type == TasteSignalType.BOUNDS_CHANGED:
                 if ctx.get("start_time_mins") is not None:
                     st_m = int(ctx["start_time_mins"])
-                    bp.start_time_mins = int(
-                        round(0.6 * bp.start_time_mins + 0.4 * st_m)
-                    )
+                    bp.start_time_mins = round(0.6 * bp.start_time_mins + 0.4 * st_m)
                 if ctx.get("end_time_mins") is not None:
                     en_m = int(ctx["end_time_mins"])
-                    bp.end_time_mins = int(round(0.6 * bp.end_time_mins + 0.4 * en_m))
+                    bp.end_time_mins = round(0.6 * bp.end_time_mins + 0.4 * en_m)
                 if bp.start_time_mins <= 495:
                     bp.chronotype = "early_bird"
                 elif bp.end_time_mins >= 1350 or bp.start_time_mins >= 600:

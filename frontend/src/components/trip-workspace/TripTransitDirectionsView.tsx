@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch, getApiBaseUrl } from '@/utils/api';
 import { formatTransitDuration, getTripDayDate } from '@/utils/date';
 import { TransitLeg } from '@/types/domain';
+import { ActiveTransitLineData } from '@/utils/transitColors';
 import { TransitLegView } from '@/components/TransitLegView';
 import {
   PinIcon,
@@ -66,8 +67,8 @@ export interface TripTransitDirectionsViewProps {
     routeResult: DirectionsRouteResult | null,
     activeMode: 'primary' | 'alternative'
   ) => void;
-  onInspectPoi?: (id: string, fallbackData?: any) => void;
-  onSelectTransitLine?: (lineData: any) => void;
+  onInspectPoi?: (id: string, fallbackData?: Record<string, unknown>) => void;
+  onSelectTransitLine?: (lineData: ActiveTransitLineData) => void;
 }
 
 interface PlaceSearchResult {
@@ -270,7 +271,7 @@ export function TripTransitDirectionsView({
     return () => {
       window.removeEventListener('paladio:map-picked-location', handleMapPickedLocation);
     };
-  }, [onStartMapPick, onCancelMapPick]);
+  }, [destSite, onStartMapPick, onCancelMapPick]);
 
   // Dynamic place & airport fetcher
   const fetchPlaces = useCallback(

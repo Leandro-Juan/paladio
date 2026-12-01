@@ -1,7 +1,7 @@
-import pytest
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from app.schemas.itinerary import FlightSegment, TravelConstraints
 from app.use_cases.optimize_daily_itinerary import OptimizeDailyItineraryUseCase
 

@@ -103,12 +103,12 @@ async def compute_route_baselines(session: AsyncSession) -> int:
     ), group in pools.items():
         prices = [g.min_base for g in group]
         n_rows = len(prices)
-        obs_days = len(set(g.bucket for g in group))
-        dep_dates = len(set(g.depart_date for g in group))
+        obs_days = len({g.bucket for g in group})
+        dep_dates = len({g.depart_date for g in group})
 
         # Compute quantiles using numpy
         q_vals = np.quantile(prices, quantiles)
-        q02, q05, q10, q25, q50, q75, q90 = [int(round(float(q))) for q in q_vals]
+        q02, q05, q10, q25, q50, q75, q90 = [round(float(q)) for q in q_vals]
 
         # Derive statistical confidence tier
         if (
@@ -297,11 +297,11 @@ async def compute_route_baseline(
     ), group in pools.items():
         prices = [g.min_base for g in group]
         n_rows = len(prices)
-        obs_days = len(set(g.bucket for g in group))
-        dep_dates = len(set(g.depart_date for g in group))
+        obs_days = len({g.bucket for g in group})
+        dep_dates = len({g.depart_date for g in group})
 
         q_vals = np.quantile(prices, quantiles)
-        q02, q05, q10, q25, q50, q75, q90 = [int(round(float(q))) for q in q_vals]
+        q02, q05, q10, q25, q50, q75, q90 = [round(float(q)) for q in q_vals]
 
         if (
             obs_days >= config.MIN_BASELINE_OBS_DAYS

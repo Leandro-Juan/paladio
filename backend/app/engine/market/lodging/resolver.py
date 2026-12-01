@@ -9,10 +9,11 @@ import logging
 import math
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.models import HotelPropertyModel, HotelPropertySourceModel
 from app.engine.market.lodging.normalize import normalize_property_name
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

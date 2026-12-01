@@ -41,7 +41,7 @@ def _load_or_generate_secret_key() -> str:
                     return content
                 time.sleep(0.05)
             raise RuntimeError("Existing JWT secret file is empty.")
-    except Exception:
+    except (OSError, RuntimeError, ValueError):
         if ENVIRONMENT == "production" or APP_ENV == "production":
             raise RuntimeError(
                 "JWT_SECRET_KEY must be explicitly configured or data volume must be writable."
@@ -82,7 +82,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
             "sha256", plain_password.encode("utf-8"), salt, 100000
         )
         return hmac.compare_digest(actual_hash, expected_hash)
-    except Exception:
+    except (ValueError, TypeError, AttributeError):
         return False
 
 

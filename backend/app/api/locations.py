@@ -6,12 +6,10 @@ Zero hardcoded mappings.
 """
 
 import re
-from typing import Any
-import httpx
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from contextlib import suppress
+from typing import Annotated, Any
 
+import httpx
 from app.db.models import AttractionModel, TransitStationModel
 from app.db.session import get_db
 from app.infrastructure.providers.osm_http_client import (
@@ -20,6 +18,10 @@ from app.infrastructure.providers.osm_http_client import (
     acquire_nominatim_slot,
 )
 from app.services.airport_service import get_airport_service
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
 
@@ -93,10 +95,10 @@ async def resolve_city_airport(
     "/hotels", summary="Search hotels and accommodations by name and destination"
 )
 async def search_hotels(
+    session: Annotated[AsyncSession, Depends(get_db)],
     city: str = Query("", description="Destination city name (e.g. Paris, Madrid)"),
     q: str = Query("", description="Hotel name or search query"),
     limit: int = Query(8, ge=1, le=20, description="Max results"),
-    session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """
     Dynamically resolves hotel / accommodation search queries against local DB POIs
@@ -124,7 +126,9 @@ async def search_hotels(
             stmt = stmt.where(AttractionModel.name.ilike(f"%{clean_q}%"))
         stmt = stmt.limit(limit)
 
-        try:
+        with suppress(
+            SQLAlchemyError, OSError, ValueError, TypeError, LookupError, AttributeError
+        ):
             db_res = (await session.execute(stmt)).scalars().all()
             for poi in db_res:
                 loc = poi.location if isinstance(poi.location, dict) else {}
@@ -160,20 +164,18 @@ async def search_hotels(
                             "category": "hotel",
                         }
                     )
-        except Exception:
-            pass
 
     # 2. Resolve destination city coordinates dynamically for spatial biasing
     city_lat: float | None = None
     city_lon: float | None = None
     if clean_city:
-        try:
+        with suppress(
+            OSError, ValueError, TypeError, LookupError, AttributeError, RuntimeError
+        ):
             city_matches = get_airport_service().search_locations(clean_city, limit=1)
             if city_matches:
                 city_lat = float(city_matches[0]["latitude"])
                 city_lon = float(city_matches[0]["longitude"])
-        except Exception:
-            pass
 
     # 3. Query Photon OSM & Nominatim if more results needed
     if len(results) < limit:
@@ -284,7 +286,14 @@ async def search_hotels(
         for search_query in deduped_candidates:
             if len(results) >= limit:
                 break
-            try:
+            with suppress(
+                httpx.HTTPError,
+                OSError,
+                ValueError,
+                TypeError,
+                LookupError,
+                AttributeError,
+            ):
                 params: dict[str, Any] = {
                     "q": search_query,
                     "limit": limit * 2,
@@ -373,15 +382,20 @@ async def search_hotels(
                                     "category": category,
                                 }
                             )
-            except Exception:
-                pass
 
         # Step B: Fallback to Nominatim if results still insufficient
         if len(results) < limit:
             for search_query in deduped_candidates:
                 if len(results) >= limit:
                     break
-                try:
+                with suppress(
+                    httpx.HTTPError,
+                    OSError,
+                    ValueError,
+                    TypeError,
+                    LookupError,
+                    AttributeError,
+                ):
                     await acquire_nominatim_slot()
                     async with httpx.AsyncClient(timeout=10.0) as client:
                         resp = await client.get(
@@ -447,8 +461,6 @@ async def search_hotels(
                                         "category": "hotel",
                                     }
                                 )
-                except Exception:
-                    pass
 
     return results[:limit]
 
@@ -464,7 +476,9 @@ async def reverse_geocode(
     Reverse-geocodes coordinate pair into location name and formatted address.
     Used by interactive map pin placement.
     """
-    try:
+    with suppress(
+        httpx.HTTPError, OSError, ValueError, TypeError, LookupError, AttributeError
+    ):
         await acquire_nominatim_slot()
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
@@ -515,8 +529,6 @@ async def reverse_geocode(
                     "lat": lat,
                     "lng": lon,
                 }
-    except Exception:
-        pass
 
     return {
         "name": f"Pin ({lat:.4f}, {lon:.4f})",
@@ -534,12 +546,12 @@ async def reverse_geocode(
     summary="Search city attractions, hotels, transit stations, and general places",
 )
 async def search_places(
+    session: Annotated[AsyncSession, Depends(get_db)],
     q: str = Query(
         ..., min_length=1, description="Place, attraction, station, or address query"
     ),
     city: str = Query("", description="Destination city name (e.g. Madrid, Paris)"),
     limit: int = Query(10, ge=1, le=25, description="Maximum results"),
-    session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """
     Dynamically resolves place searches across attractions/hotels in the database,
@@ -564,7 +576,9 @@ async def search_places(
             )
         stmt = stmt.limit(limit)
 
-        try:
+        with suppress(
+            SQLAlchemyError, OSError, ValueError, TypeError, LookupError, AttributeError
+        ):
             db_res = (await session.execute(stmt)).scalars().all()
             for poi in db_res:
                 loc = poi.location if isinstance(poi.location, dict) else {}
@@ -596,8 +610,6 @@ async def search_places(
                             "category": poi.category or "attraction",
                         }
                     )
-        except Exception:
-            pass
 
     # 2. Search local DB compiled GTFS transit stations
     if len(results) < limit and clean_q:
@@ -611,7 +623,9 @@ async def search_places(
             )
         ).limit(limit - len(results))
 
-        try:
+        with suppress(
+            SQLAlchemyError, OSError, ValueError, TypeError, LookupError, AttributeError
+        ):
             st_res = (await session.execute(st_stmt)).scalars().all()
             for st in st_res:
                 norm = st.name.lower().strip()
@@ -628,8 +642,6 @@ async def search_places(
                             "category": "transit",
                         }
                     )
-        except Exception:
-            pass
 
     # 3. Query Photon OSM with city biasing if more results needed
     if len(results) < limit and clean_q:
@@ -644,17 +656,24 @@ async def search_places(
         city_lat: float | None = None
         city_lon: float | None = None
         if clean_city:
-            try:
+            with suppress(
+                OSError,
+                ValueError,
+                TypeError,
+                LookupError,
+                AttributeError,
+                RuntimeError,
+            ):
                 city_matches = get_airport_service().search_locations(
                     clean_city, limit=1
                 )
                 if city_matches:
                     city_lat = float(city_matches[0]["latitude"])
                     city_lon = float(city_matches[0]["longitude"])
-            except Exception:
-                pass
 
-        try:
+        with suppress(
+            httpx.HTTPError, OSError, ValueError, TypeError, LookupError, AttributeError
+        ):
             params: dict[str, Any] = {"q": search_target, "limit": limit * 2}
             if city_lat is not None and city_lon is not None:
                 params["lat"] = city_lat
@@ -728,12 +747,12 @@ async def search_places(
                                 ),
                             }
                         )
-        except Exception:
-            pass
 
     # 4. Fallback to Nominatim if results still insufficient
     if len(results) < limit and clean_q:
-        try:
+        with suppress(
+            httpx.HTTPError, OSError, ValueError, TypeError, LookupError, AttributeError
+        ):
             await acquire_nominatim_slot()
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.get(
@@ -817,7 +836,5 @@ async def search_places(
                                 ),
                             }
                         )
-        except Exception:
-            pass
 
     return results[:limit]

@@ -2,12 +2,12 @@
 
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
 from app.application.trip_editing.participant_service import ParticipantService
-from app.mcp.context import get_user_context
+from app.core.access import TripAccessLevel
 from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
+from app.mcp.context import get_user_context
 from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult
 
 
 async def list_participants(
@@ -16,7 +16,7 @@ async def list_participants(
 ) -> ToolResult:
     """Lists all participants and travelers in this trip."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     participants = await ParticipantService.list_participants(
         trip_id, u_ctx.user, u_ctx.session
@@ -58,7 +58,7 @@ async def add_participant(
 ) -> ToolResult:
     """Adds a new traveler or guest participant to the trip."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     p = await ParticipantService.add_participant(
         trip_id=trip_id,
@@ -103,7 +103,7 @@ async def remove_participant(
     Tier C: requires confirmation. Never removes the last participant.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     all_p = await ParticipantService.list_participants(
         trip_id, u_ctx.user, u_ctx.session

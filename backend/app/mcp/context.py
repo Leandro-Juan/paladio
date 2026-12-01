@@ -1,14 +1,14 @@
 """Per-request context, database session, and access verification for MCP."""
 
 import os
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import AsyncGenerator
 
+from mcp.server.fastmcp import Context
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
-from mcp.server.fastmcp import Context
 
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import UserModel
@@ -29,7 +29,7 @@ class UserContext:
     _owns_session: bool = False
 
     async def check_access(
-        self, trip_id: str, level: TripAccessLevel = TripAccessLevel.READ
+        self, trip_id: str, level: TripAccessLevel = TripAccessLevel.VIEWER
     ) -> None:
         """Helper to assert access on this user context."""
         await assert_trip_access(self.user, trip_id, level, self.session)

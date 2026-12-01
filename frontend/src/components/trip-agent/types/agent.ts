@@ -16,6 +16,54 @@ export type ClientMessageType =
   | 'cancel'
   | 'undo';
 
+export interface AgentChangeSet {
+  revision?: number;
+  undo_token?: string;
+  changes?: Array<{ day?: number; stop_id?: string; kind?: string }>;
+  [key: string]: unknown;
+}
+
+export interface RawAgentToolPoi {
+  poi_id?: string;
+  id?: string;
+  osm_id?: string;
+  name?: string;
+  category?: string;
+  type?: string;
+  lat?: number;
+  lng?: number;
+  latitude?: number;
+  longitude?: number;
+  coordinates?: { lat?: number; lng?: number };
+  price?: number;
+  cost_eur?: number;
+  duration_mins?: number;
+  score?: number;
+  rating?: number | null;
+  stars?: number | null;
+  photo_url?: string | null;
+  image?: string | null;
+  photos?: Array<{ url?: string }>;
+  description?: string | null;
+  display_name?: string | null;
+  address?: string | null;
+  neighborhood?: string | null;
+  city?: string | null;
+  opening_hours?: string | null;
+  [key: string]: unknown;
+}
+
+export interface AgentToolData {
+  pois?: RawAgentToolPoi[];
+  places?: RawAgentToolPoi[];
+  nearby?: RawAgentToolPoi[];
+  suggestions?: RawAgentToolPoi[];
+  results?: RawAgentToolPoi[];
+  items?: RawAgentToolPoi[];
+  city?: string;
+  [key: string]: unknown;
+}
+
 export interface AgentServerEvent {
   event: ServerEventType;
   turn_id?: string;
@@ -23,17 +71,13 @@ export interface AgentServerEvent {
   token?: string;
   call_id?: string;
   tool?: string;
-  args?: Record<string, any>;
+  args?: Record<string, unknown>;
   ok?: boolean;
   summary?: string;
-  change_set?: {
-    revision?: number;
-    undo_token?: string;
-    changes?: Array<{ day?: number; stop_id?: string; kind?: string }>;
-  };
-  data?: any;
+  change_set?: AgentChangeSet;
+  data?: AgentToolData;
   proposal_id?: string;
-  diff?: Record<string, any>;
+  diff?: Record<string, unknown>;
   expires_in_seconds?: number;
   revision?: number;
   undo_token?: string;
@@ -57,11 +101,11 @@ export interface AgentClientMessage {
 export interface ToolCallItem {
   call_id: string;
   tool: string;
-  args?: Record<string, any>;
+  args?: Record<string, unknown>;
   summary?: string;
   status: 'running' | 'done' | 'error';
-  change_set?: any;
-  data?: any;
+  change_set?: AgentChangeSet;
+  data?: AgentToolData;
   error?: string;
 }
 
@@ -69,7 +113,7 @@ export interface ProposalItem {
   proposal_id: string;
   tool: string;
   summary: string;
-  diff?: Record<string, any>;
+  diff?: Record<string, unknown>;
   expires_in_seconds?: number;
   created_at: number;
 }

@@ -297,13 +297,12 @@ class PoiEncoder:
         )
         text_corpus = f"{poi.get('name', '')} {description} {category}".lower()
         for pattern, kw, tag in COMPILED_KEYWORD_PATTERNS:
-            if tag in TAG_KEYS:
-                if pattern.search(text_corpus):
-                    # Guardrail: avoid false-positive shopping when "market" is solely a street name
-                    if kw == "market" and MARKET_STREET_PATTERN.search(text_corpus):
-                        continue
-                    idx = PoiEncoder.TAG_START_IDX + TAG_KEYS.index(tag)
-                    features[idx] = 1.0
+            if tag in TAG_KEYS and pattern.search(text_corpus):
+                # Guardrail: avoid false-positive shopping when "market" is solely a street name
+                if kw == "market" and MARKET_STREET_PATTERN.search(text_corpus):
+                    continue
+                idx = PoiEncoder.TAG_START_IDX + TAG_KEYS.index(tag)
+                features[idx] = 1.0
 
         # Metadata tags list if available
         metadata_tags = (
@@ -315,10 +314,9 @@ class PoiEncoder:
             for t in metadata_tags:
                 t_clean = str(t).lower()
                 for pattern, kw, tag in COMPILED_KEYWORD_PATTERNS:
-                    if tag in TAG_KEYS:
-                        if pattern.search(t_clean):
-                            idx = PoiEncoder.TAG_START_IDX + TAG_KEYS.index(tag)
-                            features[idx] = 1.0
+                    if tag in TAG_KEYS and pattern.search(t_clean):
+                        idx = PoiEncoder.TAG_START_IDX + TAG_KEYS.index(tag)
+                        features[idx] = 1.0
 
         # Outdoor flag
         if features[PoiEncoder.TAG_START_IDX + TAG_KEYS.index("nature_outdoors")] > 0:

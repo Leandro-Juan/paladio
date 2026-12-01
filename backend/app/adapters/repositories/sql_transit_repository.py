@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import date
 from typing import Any
 
 from app.db.models import (
@@ -16,6 +16,7 @@ from app.db.models import (
     TransitStationModel,
     TransitTransferModel,
 )
+from app.domain.city_key import city_slug
 from app.domain.interfaces.transit_repository import ITransitRepository
 from sqlalchemy import Float, and_, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +29,7 @@ class SQLTransitRepository(ITransitRepository):
         self.db = db
 
     async def get_transit_cache(self, city: str) -> dict[str, Any] | None:
-        city_lower = city.strip().lower()
+        city_lower = city_slug(city)
         stmt = select(TransitCacheModel).where(TransitCacheModel.city == city_lower)
         result = await self.db.execute(stmt)
         row = result.scalars().first()
@@ -61,6 +62,7 @@ class SQLTransitRepository(ITransitRepository):
         return None
 
     async def get_agencies(self, city: str, build_id: str) -> list[dict[str, Any]]:
+        city = city_slug(city)
         stmt = select(TransitAgencyModel).where(
             TransitAgencyModel.build_id == build_id,
             TransitAgencyModel.city == city,
@@ -81,6 +83,7 @@ class SQLTransitRepository(ITransitRepository):
     async def get_lines(
         self, city: str, build_id: str, mode: str | None = None
     ) -> list[dict[str, Any]]:
+        city = city_slug(city)
         stmt = select(TransitLineModel).where(
             TransitLineModel.build_id == build_id,
             TransitLineModel.city == city,
@@ -129,6 +132,7 @@ class SQLTransitRepository(ITransitRepository):
     async def get_line_detail(
         self, city: str, build_id: str, line_id: str
     ) -> dict[str, Any] | None:
+        city = city_slug(city)
         # 1. Line info
         clean_line = (
             line_id.removeprefix("LINE ")
@@ -272,6 +276,7 @@ class SQLTransitRepository(ITransitRepository):
         max_lon: float,
         limit: int = 200,
     ) -> list[dict[str, Any]]:
+        city = city_slug(city)
         stmt = (
             select(TransitStationModel)
             .where(
@@ -350,7 +355,7 @@ class SQLTransitRepository(ITransitRepository):
     async def _find_station(
         self, city: str, build_id: str | None, station_id: str
     ) -> TransitStationModel | None:
-        city = city.strip().lower()
+        city = city_slug(city)
         raw_id = station_id
         if ":" in raw_id and raw_id.startswith("gtfs:"):
             raw_id = raw_id.split(":")[-1]
@@ -432,7 +437,7 @@ class SQLTransitRepository(ITransitRepository):
     async def get_station_detail(
         self, city: str, build_id: str, station_id: str
     ) -> dict[str, Any] | None:
-        city = city.strip().lower()
+        city = city_slug(city)
         station = await self._find_station(city, build_id, station_id)
         if not station:
             return None
@@ -556,9 +561,10 @@ class SQLTransitRepository(ITransitRepository):
         target_seconds: int,
         limit: int = 10,
     ) -> list[dict[str, Any]]:
+        city = city_slug(city)
         # Resolve day of week and active service_ids for target_date
         try:
-            dt = datetime.strptime(target_date, "%Y-%m-%d")
+            dt = date.fromisoformat(target_date)
             date_int = int(dt.strftime("%Y%m%d"))
             weekday_idx = dt.weekday()  # 0=Monday, 6=Sunday
         except ValueError:

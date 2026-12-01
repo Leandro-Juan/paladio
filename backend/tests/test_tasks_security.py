@@ -35,13 +35,14 @@ def test_zip_slip_path_traversal_detection():
 
 
 def test_city_name_path_traversal_sanitization():
-    import re
+    from app.domain.city_key import city_slug
 
     unsafe_city = "../../etc/passwd"
-    sanitized = re.sub(r"[^a-z0-9_-]", "", unsafe_city.strip().lower())
+    sanitized = city_slug(unsafe_city)
     assert sanitized == "etcpasswd"
     assert "/" not in sanitized
     assert ".." not in sanitized
+    assert city_slug("../..") == ""
 
 
 def test_task_session_maker_uses_nullpool():

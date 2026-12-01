@@ -1,4 +1,4 @@
-from app.bench.tractability import run_single_probe, derive_tractable_nodes_table
+from app.bench.tractability import derive_tractable_nodes_table, run_single_probe
 
 
 def test_run_single_probe():

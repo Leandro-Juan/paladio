@@ -3,7 +3,7 @@
 import React from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { GtfsRegistryResponse, CityGtfsItem } from '@/utils/api';
-import { Spinner, ClockIcon, LightningIcon, RefreshIcon, CheckIcon } from '@/components/icons';
+import { Spinner, ClockIcon, LightningIcon, RefreshIcon } from '@/components/icons';
 import { SyncGtfsTripsModal } from '@/components/SyncGtfsTripsModal';
 import { SettingsHeader } from '../SettingsHeader';
 import { DemoFeatureGate } from '@/components/common/DemoFeatureGate';
@@ -13,7 +13,7 @@ interface TransitSectionProps {
   gtfsTelemetry: GtfsRegistryResponse | null;
   gtfsMessage: { type: 'success' | 'error'; text: string } | null;
   setGtfsMessage: React.Dispatch<React.SetStateAction<{ type: 'success' | 'error'; text: string } | null>>;
-  fetchGtfsData: (silent?: boolean) => Promise<void>;
+  fetchGtfsData: () => Promise<void>;
   deleteGtfsCandidate: CityGtfsItem | null;
   setDeleteGtfsCandidate: React.Dispatch<React.SetStateAction<CityGtfsItem | null>>;
   deletingGtfs: boolean;
@@ -593,7 +593,7 @@ export function TransitSection({
         onClose={() => setSyncTripsModalOpen(false)}
         onSyncSuccess={(msg) => {
           setGtfsMessage({ type: 'success', text: msg });
-          fetchGtfsData(false);
+          fetchGtfsData();
         }}
       />
     </div>

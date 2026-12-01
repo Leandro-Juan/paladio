@@ -519,14 +519,22 @@ class SqlPoiRepository(IPoiRepository):
         return candidates
 
     async def update_poi_embeddings(
-        self, updates: list[tuple[str, list[float]]]
+        self,
+        updates: list[tuple[str, list[float]]],
+        embedding_model: str | None = None,
     ) -> None:
         """Updates 768D semantic embeddings and model provenance for attractions in batch."""
         if not updates:
             return
 
         from app.engine.hydration.document_builder import DOCUMENT_VERSION
+        from app.services.embedding_service import EmbeddingService
         from sqlalchemy import func, update
+
+        resolved_model = (
+            embedding_model
+            or str(getattr(EmbeddingService.get_provider(), "model", ""))
+        )[:64] or None
 
         for poi_id, emb in updates:
             stmt = (
@@ -534,7 +542,7 @@ class SqlPoiRepository(IPoiRepository):
                 .where(AttractionModel.id == poi_id)
                 .values(
                     embedding=emb,
-                    embedding_model="nomic-ai/nomic-embed-text-v1.5-Q",
+                    embedding_model=resolved_model,
                     embedding_version=DOCUMENT_VERSION,
                     embedded_at=func.now(),
                 )

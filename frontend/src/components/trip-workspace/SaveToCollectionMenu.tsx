@@ -144,8 +144,9 @@ export function SaveToCollectionMenu({
         setNewCollectionName('');
         setShowCreateInput(false);
       }
-    } catch (err: any) {
-      const msg = err?.data?.detail || err?.message || t('collections.could_not_create');
+    } catch (err: unknown) {
+      const e = err as { data?: { detail?: string }; message?: string } | null;
+      const msg = e?.data?.detail || e?.message || t('collections.could_not_create');
       notify.warning(t('collections.warning_title'), msg);
     } finally {
       setIsCreating(false);

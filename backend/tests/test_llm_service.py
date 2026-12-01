@@ -4,6 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
+from app.services.llm_service import (
+    SUPPORTED_PROVIDERS,
+    LLMConfig,
+    LLMService,
+    mask_api_key,
+)
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.cerebras import CerebrasModel
 from pydantic_ai.models.google import GoogleModel
@@ -19,13 +25,6 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.providers.together import TogetherProvider
-
-from app.services.llm_service import (
-    LLMConfig,
-    LLMService,
-    SUPPORTED_PROVIDERS,
-    mask_api_key,
-)
 
 
 class _FakeAsyncSession:
@@ -357,9 +356,11 @@ async def test_save_config_validation_and_per_provider_persistence():
     with pytest.raises(ValueError, match="Model identifier cannot be empty"):
         await LLMService.save_config(session, "ollama", "   ")
 
-    with pytest.raises(ValueError, match="API key is required"):
-        with patch.dict("os.environ", {}, clear=True):
-            await LLMService.save_config(session, "anthropic", "claude-sonnet-5-5")
+    with (
+        pytest.raises(ValueError, match="API key is required"),
+        patch.dict("os.environ", {}, clear=True),
+    ):
+        await LLMService.save_config(session, "anthropic", "claude-sonnet-5-5")
 
     # Keyless custom_openai saves cleanly with custom base_url
     saved_custom = await LLMService.save_config(
@@ -405,12 +406,14 @@ async def test_save_config_validation_and_per_provider_persistence():
     assert resumed_ant.base_url == "https://ant-proxy.internal"
 
     # Verify configured_providers preserves custom_openai & anthropic metadata
-    with patch.dict("os.environ", {}, clear=True):
-        with patch("httpx.AsyncClient") as mock_client:
-            mock_client.return_value.__aenter__.return_value.get = AsyncMock(
-                side_effect=httpx.ConnectError("no local ollama")
-            )
-            configured = await LLMService.get_configured_providers(session)
+    with (
+        patch.dict("os.environ", {}, clear=True),
+        patch("httpx.AsyncClient") as mock_client,
+    ):
+        mock_client.return_value.__aenter__.return_value.get = AsyncMock(
+            side_effect=httpx.ConnectError("no local ollama")
+        )
+        configured = await LLMService.get_configured_providers(session)
     assert configured["custom_openai"]["active_model"] == "my-local-qwen"
     assert configured["custom_openai"]["base_url"] == "http://127.0.0.1:9000/v1"
     assert configured["anthropic"]["has_saved_key"] is True

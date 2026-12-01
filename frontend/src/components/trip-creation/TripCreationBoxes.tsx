@@ -136,6 +136,12 @@ export function TripCreationBoxes({
   }, [currentUser, participants, initializeWithUser]);
 
   const lastAppliedPrefillRef = useRef<string | null>(null);
+  const draftStateRef = useRef({ destination, origin, startDate, endDate, budgetUsd, participants });
+  const tRef = useRef(t);
+  useEffect(() => {
+    draftStateRef.current = { destination, origin, startDate, endDate, budgetUsd, participants };
+    tRef.current = t;
+  });
 
   // Synchronize initial query props:
   // - When explicit query prefill params are present (e.g., from a Deal Package "Make it a Trip"),
@@ -168,7 +174,7 @@ export function TripCreationBoxes({
       if (initialArrivalHour) updates.arrivalHour = initialArrivalHour;
 
       if (initialTravelers !== undefined && initialTravelers >= 1) {
-        let nextParticipants = [...participants];
+        let nextParticipants = [...draftStateRef.current.participants];
         if (nextParticipants.length < initialTravelers) {
           let idxCounter = nextParticipants.length + 1;
           while (nextParticipants.length < initialTravelers) {
@@ -176,7 +182,7 @@ export function TripCreationBoxes({
             if (!nextParticipants.some((p) => p.id === candidateId)) {
               nextParticipants.push({
                 id: candidateId,
-                name: t('engine.deal_guest_name', { index: idxCounter }),
+                name: tRef.current('engine.deal_guest_name', { index: idxCounter }),
                 is_guest: true,
                 is_organizer: false,
               });
@@ -213,12 +219,13 @@ export function TripCreationBoxes({
     }
 
     if (!hasUserModified) {
+      const curr = draftStateRef.current;
       const updates: Partial<typeof draft> = {};
-      if (initialDestination && initialDestination !== destination) updates.destination = initialDestination;
-      if (initialOrigin && initialOrigin !== origin) updates.origin = initialOrigin;
-      if (initialStartDate && initialStartDate !== startDate) updates.startDate = initialStartDate;
-      if (initialEndDate && initialEndDate !== endDate) updates.endDate = initialEndDate;
-      if (initialBudget !== undefined && initialBudget !== budgetUsd) updates.budgetUsd = initialBudget;
+      if (initialDestination && initialDestination !== curr.destination) updates.destination = initialDestination;
+      if (initialOrigin && initialOrigin !== curr.origin) updates.origin = initialOrigin;
+      if (initialStartDate && initialStartDate !== curr.startDate) updates.startDate = initialStartDate;
+      if (initialEndDate && initialEndDate !== curr.endDate) updates.endDate = initialEndDate;
+      if (initialBudget !== undefined && initialBudget !== curr.budgetUsd) updates.budgetUsd = initialBudget;
       if (Object.keys(updates).length > 0) {
         updateDraft(updates, { markModified: false });
       }
@@ -241,6 +248,7 @@ export function TripCreationBoxes({
     initialHotelAddress,
     initialTravelers,
     hasUserModified,
+    updateDraft,
   ]);
 
   // Document upload modal state
@@ -276,15 +284,12 @@ export function TripCreationBoxes({
   const setOrigin = (val: string) => updateDraft({ origin: val });
   const setOriginIata = (val: string) => updateDraft({ originIata: val });
   const setDestIata = (val: string) => updateDraft({ destIata: val });
-  const setStartDate = (val: string) => updateDraft({ startDate: val });
-  const setEndDate = (val: string) => updateDraft({ endDate: val });
   const setDepartureHour = (val: string) => updateDraft({ departureHour: val });
   const setArrivalHour = (val: string) => updateDraft({ arrivalHour: val });
   const setBudgetUsd = (val: number | '') => updateDraft({ budgetUsd: val });
   const setCurrency = (val: string) => updateDraft({ currency: val });
   const setTripTitle = (val: string) => updateDraft({ tripTitle: val });
   const setTripDescription = (val: string) => updateDraft({ tripDescription: val });
-  const setHotelArea = (val: string) => updateDraft({ hotelArea: val });
   const setHotelInfo = (
     name: string,
     extra?: { address?: string; lat?: number; lng?: number }
@@ -311,17 +316,6 @@ export function TripCreationBoxes({
   const setCustomPhotoUrl = (val: string) => updateDraft({ customPhotoUrl: val });
   const setIsPhotoRemoved = (val: boolean) => updateDraft({ isPhotoRemoved: val });
   const setPersonalizedPrompt = (val: string) => updateDraft({ personalizedPrompt: val });
-  const setAnchorMode = (val: 'simulated' | 'direct') => updateDraft({ anchorMode: val });
-  const setRawBookingText = (val: string) => updateDraft({ rawBookingText: val });
-  const setScannedDocuments = (
-    updater: TravelDocumentDraft[] | ((prev: TravelDocumentDraft[]) => TravelDocumentDraft[])
-  ) => {
-    if (typeof updater === 'function') {
-      updateDraft({ scannedDocuments: updater(scannedDocuments) });
-    } else {
-      updateDraft({ scannedDocuments: updater });
-    }
-  };
 
   const travelersCount = Math.max(1, participants.length);
   const [meals] = useState<MealRequirement[]>([
@@ -341,15 +335,6 @@ export function TripCreationBoxes({
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   };
-
-  // Calculate inclusive duration in calendar days
-  const tripDurationDays = useMemo(() => {
-    if (!startDate || !endDate) return 5;
-    const start = parseLocalIsoDate(startDate);
-    const end = parseLocalIsoDate(endDate);
-    const diff = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-    return diff >= 0 ? diff + 1 : 1;
-  }, [startDate, endDate]);
 
   const handlePhotoSelect = (dataUrl: string) => {
     setCustomPhotoUrl(dataUrl);

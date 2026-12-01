@@ -15,7 +15,6 @@ from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from app.db.session import async_session
 from app.db.models import (
     DealCandidateModel,
     DealWatchAlertModel,
@@ -23,11 +22,12 @@ from app.db.models import (
     RouteBaselineModel,
     UserModel,
 )
+from app.db.session import async_session
 from app.engine.market.config import config
 from app.engine.market.detector import run_deal_detection_scan
 from app.engine.market.providers.base import NoDataError
 from app.engine.market.verifier import DefaultLiveFareVerifier
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 
 
 async def _setup_route_baseline(
@@ -76,7 +76,7 @@ async def _setup_route_baseline(
 async def test_phase5_unverified_deal_is_never_bookable():
     """Gate test: no deal can reach user as bookable without live verification."""
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         user_id = f"user_unverified_{uuid.uuid4().hex[:6]}"
         user = UserModel(
             id=user_id,
@@ -163,7 +163,7 @@ async def test_phase5_unverified_deal_is_never_bookable():
 async def test_phase5_live_verification_within_tolerance_is_bookable():
     """A verified flight deal is marked flight_deal_verified and is_bookable=True."""
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         user_id = f"user_ver_{uuid.uuid4().hex[:6]}"
         user = UserModel(
             id=user_id,
@@ -263,7 +263,7 @@ async def test_phase5_live_verification_within_tolerance_is_bookable():
 async def test_phase5_feasibility_gate_unknown_when_times_null_and_dead_window_drop():
     """P5.3: Feasibility returns unknown when flight times are null; drops dead-window arrivals."""
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         user_id = f"user_feas_{uuid.uuid4().hex[:6]}"
         user = UserModel(
             id=user_id,
@@ -362,7 +362,7 @@ async def test_phase5_feasibility_gate_unknown_when_times_null_and_dead_window_d
 async def test_phase5_top_n_selection_and_diversity_capping():
     """P5.1: Selects top MARKET_DAILY_TOP_N (3) per user, capping per destination."""
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         user_id = f"user_topn_{uuid.uuid4().hex[:6]}"
         user = UserModel(
             id=user_id,
@@ -456,7 +456,7 @@ async def test_phase5_top_n_selection_and_diversity_capping():
 async def test_phase5_hotel_attached_when_verified_and_passes_gates():
     """P5.4-P5.6: Verified flight with authentic high-quality hotel becomes package_deal."""
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         user_id = f"user_pkg_{uuid.uuid4().hex[:6]}"
         user = UserModel(
             id=user_id,
@@ -569,7 +569,7 @@ async def test_phase5_hotel_attached_when_verified_and_passes_gates():
 async def test_phase5_downgrade_to_flight_when_hotel_fails_quality():
     """P5.4-P5.5: Verified flight with low-quality hotel cleanly downgrades to flight-only."""
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         user_id = f"user_lowq_{uuid.uuid4().hex[:6]}"
         user = UserModel(
             id=user_id,

@@ -1,11 +1,9 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete
-
 from app.engine.trip_frame import build_trip_frame
 from app.infrastructure.providers.travel_data import DefaultTravelDataProvider
 from app.schemas.itinerary import (
@@ -23,6 +21,7 @@ from app.services.travel_document_scanner import (
 from app.swarm.nodes.guardrails import _find_overlapping_trip
 from app.use_cases.fetch_travel_context import FetchTravelContextUseCase
 from app.wallet.seeding import extract_itinerary_seeds
+from sqlalchemy import delete
 
 
 def test_airport_service_secondary_match_returns_orly():
@@ -79,7 +78,7 @@ async def test_hotels_endpoint_reads_attraction_location_jsonb(
 
 
 def test_yearless_next_year_bcbp_and_text_dates_roll_forward():
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     # A date >180 days ago in the current year (e.g. Jan 15 when today is in Nov) wraps to next year
     if today.month >= 8:
         bcbp = "M1GARCIA/CARLOS       EIB1234 MADCDGIB 3400 015Y012A0001 100"
@@ -105,8 +104,8 @@ async def test_fetch_travel_context_preserves_pinned_hotel_and_handles_mismatch(
     constraints_pinned = TravelConstraints(
         destination_city="Paris",
         origin_city="Madrid",
-        start_date=date.today() + timedelta(days=10),
-        end_date=date.today() + timedelta(days=12),
+        start_date=datetime.now(timezone.utc).date() + timedelta(days=10),
+        end_date=datetime.now(timezone.utc).date() + timedelta(days=12),
         booking_anchors=BookingAnchors(
             hotel=HotelAnchor(
                 name="Stay in Paris",
@@ -128,8 +127,8 @@ async def test_fetch_travel_context_preserves_pinned_hotel_and_handles_mismatch(
     constraints_mismatch = TravelConstraints(
         destination_city="Paris",
         origin_city="Madrid",
-        start_date=date.today() + timedelta(days=10),
-        end_date=date.today() + timedelta(days=12),
+        start_date=datetime.now(timezone.utc).date() + timedelta(days=10),
+        end_date=datetime.now(timezone.utc).date() + timedelta(days=12),
         booking_anchors=BookingAnchors(
             hotel=HotelAnchor(name="Wrong City Hotel", city="Lyon")
         ),

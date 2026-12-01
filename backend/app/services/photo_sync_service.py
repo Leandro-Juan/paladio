@@ -1,14 +1,14 @@
 import logging
 from datetime import datetime, timezone
 from typing import Any
-import httpx
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
+import httpx
 from app.db.models import TripModel
 from app.db.session import async_session
 from app.services.photo_storage import find_photo_file
 from app.services.settings_service import SettingsService
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -384,8 +384,8 @@ class PhotoSyncService:
                 ):
                     return
                 await cls.sync_photo(session, trip_id, photo_meta)
-        except Exception as e:
-            logger.exception(f"Background photo sync error for trip {trip_id}: {e}")
+        except Exception:
+            logger.exception("Background photo sync error for trip %s", trip_id)
 
     @classmethod
     async def sync_all_vault_photos(

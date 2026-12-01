@@ -10,6 +10,7 @@ import json
 import logging
 
 from sqlalchemy import select, text
+
 from app.db.models import AttractionModel
 from app.db.session import async_session
 from app.services.google_maps_rating_resolver import GoogleMapsRatingResolver
@@ -111,16 +112,16 @@ async def enrich_city_ratings(
 
                         success_count += 1
                         logger.info(
-                            f"[{idx+1}/{total}] SUCCESS: {poi.name} -> {data['rating']}★ ({data['reviews']:,} reviews) [{data['source']}]"
+                            f"[{idx + 1}/{total}] SUCCESS: {poi.name} -> {data['rating']}★ ({data['reviews']:,} reviews) [{data['source']}]"
                         )
                     else:
                         failed_count += 1
                         logger.warning(
-                            f"[{idx+1}/{total}] NOT FOUND: {poi.name} in {poi.city}"
+                            f"[{idx + 1}/{total}] NOT FOUND: {poi.name} in {poi.city}"
                         )
                 except Exception as e:
                     failed_count += 1
-                    logger.error(f"[{idx+1}/{total}] ERROR for {poi.name}: {e}")
+                    logger.error(f"[{idx + 1}/{total}] ERROR for {poi.name}: {e}")
                 finally:
                     await page.close()
 

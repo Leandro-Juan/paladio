@@ -162,25 +162,25 @@ class WikimediaEnrichmentProvider:
 
                     # P856 official website
                     website = None
-                    if "P856" in claims_raw and claims_raw["P856"]:
+                    if claims_raw.get("P856"):
                         mainsnak = claims_raw["P856"][0].get("mainsnak", {})
                         website = mainsnak.get("datavalue", {}).get("value")
 
                     # P18 image
                     image_name = None
-                    if "P18" in claims_raw and claims_raw["P18"]:
+                    if claims_raw.get("P18"):
                         mainsnak = claims_raw["P18"][0].get("mainsnak", {})
                         image_name = mainsnak.get("datavalue", {}).get("value")
 
                     # P1329 phone number
-                    if "P1329" in claims_raw and claims_raw["P1329"]:
+                    if claims_raw.get("P1329"):
                         mainsnak = claims_raw["P1329"][0].get("mainsnak", {})
                         phone_val = mainsnak.get("datavalue", {}).get("value")
                         if isinstance(phone_val, str) and phone_val.strip():
                             extracted_claims["phone"] = phone_val.strip()
 
                     # P571 inception
-                    if "P571" in claims_raw and claims_raw["P571"]:
+                    if claims_raw.get("P571"):
                         mainsnak = claims_raw["P571"][0].get("mainsnak", {})
                         val = mainsnak.get("datavalue", {}).get("value")
                         if isinstance(val, dict) and "time" in val:
@@ -266,8 +266,8 @@ class WikimediaEnrichmentProvider:
                         continue
                     data = resp.json()
                     pages = data.get("query", {}).get("pages", {})
-                    for page_id, page in pages.items():
-                        if "extract" in page and page["extract"]:
+                    for page in pages.values():
+                        if page.get("extract"):
                             t = page.get("title")
                             clean_text = _clean_wikipedia_prose(page["extract"])
                             if t and clean_text:
@@ -486,11 +486,12 @@ class WikimediaEnrichmentProvider:
                         wv.name.strip().lower() == p_name_norm
                         and p_lat is not None
                         and p_lon is not None
+                        and wv.lat is not None
+                        and wv.lon is not None
+                        and _haversine_m(p_lat, p_lon, wv.lat, wv.lon) <= 250.0
                     ):
-                        if wv.lat is not None and wv.lon is not None:
-                            if _haversine_m(p_lat, p_lon, wv.lat, wv.lon) <= 250.0:
-                                matched_wv = wv
-                                break
+                        matched_wv = wv
+                        break
 
                 if matched_wv:
                     p["metadata"]["wikivoyage_matched"] = True

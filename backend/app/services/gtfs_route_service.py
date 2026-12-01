@@ -2,10 +2,10 @@ import csv
 import logging
 import math
 import os
-import re
 from collections import defaultdict
 from typing import Any
 
+from app.domain.city_key import city_slug
 from app.services.gtfs_translation_helper import GTFSTranslationHelper
 
 logger = logging.getLogger(__name__)
@@ -116,9 +116,7 @@ class GTFSRouteFinder:
                         r_type = type_names.get(
                             str(row.get("route_type", "1")).strip(), "Metro"
                         )
-                        if r_raw.startswith(f"{r_en} (") or r_raw.startswith(
-                            f"{r_en} "
-                        ):
+                        if r_raw.startswith((f"{r_en} (", f"{r_en} ")):
                             r_name = r_raw
                         else:
                             r_name = r_en
@@ -426,7 +424,7 @@ class GTFSRouteFinder:
         best_o = orig_cands[0]
         best_d = dest_cands[0]
         r1_id = (
-            list(self.stop_routes[best_o["id"]])[0]
+            next(iter(self.stop_routes[best_o["id"]]))
             if self.stop_routes[best_o["id"]]
             else None
         )
@@ -458,7 +456,7 @@ def get_gtfs_route_finder(city_name: str) -> GTFSRouteFinder | None:
     """
     if not city_name:
         return None
-    city_clean = re.sub(r"[^a-z0-9_-]", "", city_name.strip().lower())
+    city_clean = city_slug(city_name)
     if not city_clean:
         return None
     if city_clean in _FINDERS:

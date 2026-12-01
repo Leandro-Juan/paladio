@@ -1,6 +1,6 @@
-import pytest
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from app.domain.entities.poi import TransitLeg, TransitStep
 from app.services.transit_service import calculate_point_to_point_directions
 
@@ -37,12 +37,15 @@ async def test_reasonable_route_heuristic_short_walk():
         geometry=[[40.4168, -3.7038], [40.4150, -3.7070]],
     )
 
-    with patch(
-        "app.services.transit_service.get_detailed_walking_leg",
-        new=AsyncMock(return_value=mock_walk),
-    ), patch(
-        "app.services.transit_service.get_detailed_transit_leg",
-        new=AsyncMock(return_value=mock_transit),
+    with (
+        patch(
+            "app.services.transit_service.get_detailed_walking_leg",
+            new=AsyncMock(return_value=mock_walk),
+        ),
+        patch(
+            "app.services.transit_service.get_detailed_transit_leg",
+            new=AsyncMock(return_value=mock_transit),
+        ),
     ):
         result = await calculate_point_to_point_directions(
             origin={"name": "Sol", "lat": 40.4168, "lon": -3.7038},
@@ -87,12 +90,15 @@ async def test_reasonable_route_heuristic_long_trip():
         geometry=[[40.4168, -3.7038], [40.4531, -3.6883]],
     )
 
-    with patch(
-        "app.services.transit_service.get_detailed_walking_leg",
-        new=AsyncMock(return_value=mock_walk),
-    ), patch(
-        "app.services.transit_service.get_detailed_transit_leg",
-        new=AsyncMock(return_value=mock_transit),
+    with (
+        patch(
+            "app.services.transit_service.get_detailed_walking_leg",
+            new=AsyncMock(return_value=mock_walk),
+        ),
+        patch(
+            "app.services.transit_service.get_detailed_transit_leg",
+            new=AsyncMock(return_value=mock_transit),
+        ),
     ):
         result = await calculate_point_to_point_directions(
             origin={"name": "Sol", "lat": 40.4168, "lon": -3.7038},
@@ -129,12 +135,15 @@ async def test_reasonable_route_heuristic_transit_has_no_transit_steps():
         geometry=[[40.4168, -3.7038], [40.4200, -3.7000]],
     )
 
-    with patch(
-        "app.services.transit_service.get_detailed_walking_leg",
-        new=AsyncMock(return_value=mock_walk),
-    ), patch(
-        "app.services.transit_service.get_detailed_transit_leg",
-        new=AsyncMock(return_value=mock_transit_walk_only),
+    with (
+        patch(
+            "app.services.transit_service.get_detailed_walking_leg",
+            new=AsyncMock(return_value=mock_walk),
+        ),
+        patch(
+            "app.services.transit_service.get_detailed_transit_leg",
+            new=AsyncMock(return_value=mock_transit_walk_only),
+        ),
     ):
         result = await calculate_point_to_point_directions(
             origin={"name": "Sol", "lat": 40.4168, "lon": -3.7038},
@@ -173,12 +182,15 @@ async def test_transit_directions_api_endpoints(async_client):
         geometry=[[40.4168, -3.7038], [40.4180, -3.7050]],
     )
 
-    with patch(
-        "app.services.transit_service.get_detailed_walking_leg",
-        new=AsyncMock(return_value=mock_walk),
-    ), patch(
-        "app.services.transit_service.get_detailed_transit_leg",
-        new=AsyncMock(return_value=mock_transit),
+    with (
+        patch(
+            "app.services.transit_service.get_detailed_walking_leg",
+            new=AsyncMock(return_value=mock_walk),
+        ),
+        patch(
+            "app.services.transit_service.get_detailed_transit_leg",
+            new=AsyncMock(return_value=mock_transit),
+        ),
     ):
         resp = await async_client.post(
             "/api/transit/directions",

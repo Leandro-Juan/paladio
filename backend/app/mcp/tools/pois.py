@@ -3,20 +3,25 @@
 import math
 import uuid
 from typing import Any
+
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
-from app.application.trip_editing.trip_service import TripService
-from app.application.trip_editing.itinerary_editor import ItineraryEditor
-from app.mcp.context import get_user_context
-from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
+from app.api.locations import search_places as api_search_places
 from app.api.pois import (
-    search_pois as api_search_pois,
-    get_poi_details as api_get_poi_details,
     PoiSearchResponse,
 )
-from app.api.locations import search_places as api_search_places
+from app.api.pois import (
+    get_poi_details as api_get_poi_details,
+)
+from app.api.pois import (
+    search_pois as api_search_pois,
+)
+from app.application.trip_editing.itinerary_editor import ItineraryEditor
+from app.application.trip_editing.trip_service import TripService
+from app.core.access import TripAccessLevel
+from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
+from app.mcp.schemas import ToolResult
 
 
 def _extract_poi_items(results: Any) -> list[dict[str, Any]]:
@@ -141,7 +146,7 @@ async def search_pois(
     Caps results to 50 max.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     clean_limit = min(max(1, limit), 50)
@@ -193,7 +198,7 @@ async def get_poi_details(
     photos, and descriptions.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -240,7 +245,7 @@ async def search_places(
     Biased towards trip destination.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     clean_limit = min(max(1, limit), 25)
@@ -283,7 +288,7 @@ async def find_nearby(
     Finds attractions, food, or stations within radius_meters of a stop or coordinate.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -382,7 +387,7 @@ async def suggest_additions(
     and user preferences.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -451,7 +456,7 @@ async def create_custom_stop(
     Strictly isolated to this trip - NEVER mutates the global catalog.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     custom_poi = {
         "id": f"custom_{uuid.uuid4().hex[:8]}",
@@ -475,7 +480,7 @@ async def create_custom_stop(
             notes=notes,
         )
 
-    change_set, updated_doc = await TripService.apply_mutation(
+    change_set, _updated_doc = await TripService.apply_mutation(
         trip_id=trip_id,
         mutation_fn=_mutation,
         summary=f"Created custom stop '{name}' on Day {day}",

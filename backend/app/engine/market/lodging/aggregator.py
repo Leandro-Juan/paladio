@@ -10,8 +10,7 @@ import hashlib
 import logging
 import uuid
 from datetime import date, datetime, timezone
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.models import (
     HotelRateObservationModel,
     HotelScanRunModel,
@@ -25,6 +24,8 @@ from app.engine.market.providers.agoda import AgodaProvider
 from app.engine.market.providers.booking_scraper import BookingScraperProvider
 from app.engine.market.providers.google_travel import GoogleTravelHotelsProvider
 from app.engine.market.providers.trip_com import TripComProvider
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,7 @@ class LodgingAggregator:
         nights = max((check_out - check_in).days, 1)
 
         # 1. Resolve destination bbox and universe size
-        city_id, bbox, city_name = await self.universe_manager.get_city_id_and_bbox(
+        city_id, _bbox, _city_name = await self.universe_manager.get_city_id_and_bbox(
             session, dest
         )
         universe_size = await self.universe_manager.get_universe_size(session, dest)
@@ -163,7 +164,7 @@ class LodgingAggregator:
                 continue
 
             # Resolve to canonical hotel_properties.id
-            canonical_id, is_new = await self.resolver.resolve_or_create(
+            canonical_id, _is_new = await self.resolver.resolve_or_create(
                 session=session,
                 destination_code=dest,
                 provider=quote.source,
@@ -182,14 +183,14 @@ class LodgingAggregator:
                 currency=quote.currency,
                 session=session,
             )
-            price_nightly_cents = int(round(eur_nightly * 100))
+            price_nightly_cents = round(eur_nightly * 100)
             price_total_cents = price_nightly_cents * nights
 
             # Content hash for idempotent storage
             hash_input = (
                 f"{canonical_id}:{quote.source}:{check_in}:{check_out}:"
                 f"{price_nightly_cents}:EUR"
-            ).encode("utf-8")
+            ).encode()
             c_hash = hashlib.sha256(hash_input).digest()
 
             obs = HotelRateObservationModel(

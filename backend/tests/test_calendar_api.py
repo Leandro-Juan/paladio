@@ -1,7 +1,7 @@
 import pytest
-from app.services.holiday_service import HolidayService
 from app.api.calendar import get_calendar_holidays, get_supported_countries
 from app.schemas.user import UserPreferences
+from app.services.holiday_service import HolidayService
 
 
 def test_user_preferences_home_location():

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getApiBaseUrl } from '@/utils/api';
 
 // In-memory global cache across component mounts

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-import geonamescache
 
+import geonamescache
 from app.services.airport_service import get_airport_service
 
 logger = logging.getLogger(__name__)
@@ -18,8 +18,6 @@ logger = logging.getLogger(__name__)
 
 class UnknownAirportError(ValueError):
     """Raised when an IATA code cannot be resolved to a valid airport."""
-
-    pass
 
 
 @dataclass(frozen=True)

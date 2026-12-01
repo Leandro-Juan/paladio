@@ -1,17 +1,17 @@
-import pytest
 import uuid
-from datetime import date, timedelta
-from unittest.mock import patch, AsyncMock
-from httpx import AsyncClient, ASGITransport
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, patch
 
-from app.main import app
+import pytest
+from app.api.market import _format_deal_package_item
 from app.db.models import (
-    DealWatchAlertModel,
-    DealEventModel,
     DealCandidateModel,
+    DealEventModel,
+    DealWatchAlertModel,
     UserModel,
 )
-from app.api.market import _format_deal_package_item
+from app.main import app
+from httpx import ASGITransport, AsyncClient
 
 
 @pytest.mark.asyncio
@@ -25,7 +25,7 @@ async def test_route_creation_with_participants():
                 if r.get("origin_iata") == "MAD" and r.get("destination_code") == "FCO":
                     await client.delete(f"/api/market/routes/{r['id']}")
 
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         participants_data = [
             {"id": "p_org", "name": "Organizer Alice", "is_organizer": True},
             {"id": "p_guest", "name": "Guest Bob", "is_organizer": False},
@@ -42,11 +42,14 @@ async def test_route_creation_with_participants():
             "max_budget_eur": 500.0,
         }
 
-        with patch(
-            "app.api.market.backfill_route_corpus", new_callable=AsyncMock
-        ) as mock_backfill, patch(
-            "app.api.market.ingest_flight_ticks", new_callable=AsyncMock
-        ) as mock_ingest:
+        with (
+            patch(
+                "app.api.market.backfill_route_corpus", new_callable=AsyncMock
+            ) as mock_backfill,
+            patch(
+                "app.api.market.ingest_flight_ticks", new_callable=AsyncMock
+            ) as mock_ingest,
+        ):
             mock_backfill.return_value = {"ticks_ingested": 12, "status": "ready"}
             mock_ingest.return_value = 6
 
@@ -104,8 +107,8 @@ async def test_deal_package_pricing_scaling_for_multiple_travelers(db_session):
         user_id=user_id,
         origin_iata="MAD",
         destinations=["FCO"],
-        earliest_date=date.today() + timedelta(days=10),
-        latest_date=date.today() + timedelta(days=40),
+        earliest_date=datetime.now(timezone.utc).date() + timedelta(days=10),
+        latest_date=datetime.now(timezone.utc).date() + timedelta(days=40),
         min_nights=3,
         max_nights=5,
         travelers=2,
@@ -125,8 +128,8 @@ async def test_deal_package_pricing_scaling_for_multiple_travelers(db_session):
         idempotency_key=f"deal:test:{cand_id}",
         origin_iata="MAD",
         destination_code="FCO",
-        depart_date=date.today() + timedelta(days=10),
-        return_date=date.today() + timedelta(days=13),
+        depart_date=datetime.now(timezone.utc).date() + timedelta(days=10),
+        return_date=datetime.now(timezone.utc).date() + timedelta(days=13),
         currency="EUR",
         cached_flight_base_cents=5000,
         lodging_estimate_cents=21000,

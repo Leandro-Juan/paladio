@@ -4,8 +4,9 @@ Provides high-performance deterministic combinatorial routing solving the
 Time-Constrained Orienteering Problem with Time Windows (TCOPTW).
 """
 
-from typing import Any, List, Optional
 import enum
+from typing import Any
+
 import numpy as np
 import numpy.typing as npt
 
@@ -82,7 +83,6 @@ class POI:
         category_id: int = 255,
     ) -> None:
         """Constructs a POI and automatically pre-computes meal classification flags."""
-        ...
 
 class OptimizationConfig:
     """Global constraints, bounding budgets, and human-realism parameters for the solver.
@@ -95,13 +95,13 @@ class OptimizationConfig:
     max_budget: float
     """Upper bound on total expenditure (sum of visit costs + transit fares) in currency units."""
 
-    start_node_index: Optional[int]
+    start_node_index: int | None
     """Index of mandatory starting node. If None, solver searches all feasible root candidates."""
 
-    end_node_type: Optional[NodeType]
+    end_node_type: NodeType | None
     """Optional required categorical type for the final node in the tour."""
 
-    end_node_index: Optional[int]
+    end_node_index: int | None
     """Optional required specific terminal node index (e.g., returning to hotel for round-trip)."""
 
     end_time_limit: int
@@ -146,9 +146,9 @@ class OptimizationConfig:
     def __init__(
         self,
         max_budget: float,
-        start_node_index: Optional[int] = None,
-        end_node_type: Optional[NodeType] = None,
-        end_node_index: Optional[int] = None,
+        start_node_index: int | None = None,
+        end_node_type: NodeType | None = None,
+        end_node_index: int | None = None,
         end_time_limit: int = -1,
         breakfast_deadline: int = -1,
         lunch_deadline: int = -1,
@@ -167,10 +167,10 @@ class OptimizationConfig:
 class OptimizationResult:
     """Optimal solution summary returned by the combinatorial solver."""
 
-    path: List[int]
+    path: list[int]
     """Ordered sequence of visited POI node indices from start to terminal."""
 
-    arrival_times: List[int]
+    arrival_times: list[int]
     """Sequence of arrival times in minutes from midnight for each node in path."""
 
     total_cost: float
@@ -189,7 +189,7 @@ class OptimizationResult:
     """True if search was halted by timeout_ms or max_nodes_expanded limit."""
 
 def optimize_itinerary(
-    pois: List[POI],
+    pois: list[POI],
     durations: npt.NDArray[np.int32] | Any,
     costs: npt.NDArray[np.float64] | Any,
     config: OptimizationConfig,
@@ -212,7 +212,6 @@ def optimize_itinerary(
         ValueError: If N > 64, if transit arrays have mismatched lengths or are not 1D,
                     or if start/end node indices are out of bounds.
     """
-    ...
 
 def solve_tsp_tour(
     durations: npt.NDArray[np.int32] | Any,
@@ -220,12 +219,11 @@ def solve_tsp_tour(
     start_node: int = 0,
     end_node: int = -1,
     fixed_end: bool = False,
-) -> List[int]:
+) -> list[int]:
     """Computes a non-crossing, minimal-duration TSP tour over n nodes using C++20 local search.
 
     Releases GIL during computation.
     """
-    ...
 
 def solve_tsptw(
     durations: npt.NDArray[np.int32] | Any,
@@ -237,9 +235,8 @@ def solve_tsptw(
     end_node: int = -1,
     fixed_end: bool = False,
     penalty_weight: float = 100.0,
-) -> List[int]:
+) -> list[int]:
     """Computes a TSP tour respecting time windows and dwell times.
 
     Releases GIL during computation.
     """
-    ...

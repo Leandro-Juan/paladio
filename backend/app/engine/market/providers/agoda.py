@@ -8,9 +8,8 @@ import logging
 import re
 import urllib.parse
 from datetime import date, datetime, timezone
+
 import httpx
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import CityModel, DestinationAirportModel
 from app.engine.market.lodging.browser_pool import browser_pool
 from app.engine.market.lodging.normalize import parse_money
@@ -21,6 +20,8 @@ from app.engine.market.providers.base import (
     ParseDriftError,
     ProviderBlockedError,
 )
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +146,7 @@ class AgodaProvider(BaseQuoteProvider):
                     if not price_val or price_val <= 0:
                         continue
 
-                    nightly_cents = int(round(price_val * 100))
+                    nightly_cents = round(price_val * 100)
                     prop_id = re.sub(r"[^a-z0-9]", "_", name.lower())[:64]
 
                     quotes.append(

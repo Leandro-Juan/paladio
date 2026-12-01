@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PoiCategoryIcon } from '@/components/PoiCategoryBadge';
 import { isHotelPoi, isAirportPoi } from '@/utils/poiCategory';
@@ -81,7 +82,6 @@ export function MinimalistPoiCard({
   canMoveUp = false,
   canMoveDown = false,
   extraBadge,
-  title,
   className,
   style,
 }: MinimalistPoiCardProps) {
@@ -517,9 +517,12 @@ export function MinimalistPoiCard({
         }}
       >
         {resolvedPhoto && !imgFailed ? (
-          <img
+          <Image
             src={resolvedPhoto}
             alt={name}
+            width={48}
+            height={48}
+            unoptimized
             draggable={false}
             loading="lazy"
             style={{

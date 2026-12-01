@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
+import type { DayOutput, ScheduledPoi, TransitLeg } from '@/types/domain';
 import { Trip, TripExpense, TripSettlement, useTrips } from '@/hooks/useTrips';
 import { TripTicket } from '@/hooks/useTripTickets';
 import { apiFetch, resolveApiMediaUrl } from '@/utils/api';
@@ -9,6 +10,60 @@ import { extractTripTitle, countWaypoints, extractTotalCost } from '@/utils/trip
 import { formatTransitDuration, getScheduledPoiTimes } from '@/utils/date';
 import { BarcodeStripe } from '@/components/past-trip/BarcodeStripe';
 import { CodeRenderer } from '@/components/trip-workspace/wallet/codes/CodeRenderer';
+
+interface DossierPoi {
+  name?: string;
+  category?: string;
+  cost_eur?: number;
+  duration_mins?: number;
+  address?: string;
+  description?: string;
+  photo_url?: unknown;
+  image_url?: unknown;
+  [key: string]: unknown;
+}
+
+interface DossierStop extends Omit<ScheduledPoi, 'poi' | 'transit_from_previous'> {
+  poi?: DossierPoi;
+  transit_from_previous?: TransitLeg | null;
+}
+
+interface DossierDay extends Omit<DayOutput, 'itinerary'> {
+  itinerary?: {
+    path?: DossierStop[];
+  };
+}
+
+interface DossierTravelConstraints {
+  budget_usd?: number | null;
+  currency?: string;
+  [key: string]: unknown;
+}
+
+interface DossierItineraryData {
+  photos?: unknown[];
+  cover_photo?: unknown;
+  photo_url?: unknown;
+  description?: string;
+  notes?: string;
+  summary?: string;
+  budget?: number | null;
+  currency?: string;
+  travel_constraints?: DossierTravelConstraints;
+  days?: DossierDay[];
+  [key: string]: unknown;
+}
+
+interface TicketMeta {
+  departure_iata?: string;
+  origin_station?: string;
+  arrival_iata?: string;
+  destination_station?: string;
+  departure_city?: string;
+  arrival_city?: string;
+  flight_number?: string;
+  [key: string]: unknown;
+}
 
 interface TripPrintDossierProps {
   trip: Trip;
@@ -108,7 +163,7 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
   }, [tripId, getTripExpenses, getTripSettlement]);
 
   const itineraryData = useMemo(() => {
-    return (trip.itinerary_data || {}) as Record<string, any>;
+    return (trip.itinerary_data || {}) as DossierItineraryData;
   }, [trip.itinerary_data]);
 
   const tripTitle = useMemo(() => extractTripTitle(trip), [trip]);
@@ -151,7 +206,7 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
   }, [itineraryData, trip.destination, t]);
 
   // Constraints & metrics
-  const travelConstraints = (itineraryData.travel_constraints || {}) as Record<string, any>;
+  const travelConstraints: DossierTravelConstraints = itineraryData.travel_constraints || {};
   const totalWaypoints = countWaypoints(itineraryData);
   const totalCost = extractTotalCost(itineraryData);
   const allocatedBudget = travelConstraints.budget_usd ?? itineraryData.budget ?? null;
@@ -848,11 +903,11 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
         </div>
 
         {/* Days loop */}
-        {days.map((dayObj: any, dayIdx: number) => {
+        {days.map((dayObj: DossierDay, dayIdx: number) => {
           const dayNumber = typeof dayObj.day === 'number' ? dayObj.day : dayIdx + 1;
           const dayTitle = dayObj.theme || dayObj.anchor || t('print.day_highlights', { day: dayNumber });
           const dayDate = calculateDayDate(trip.start_date, dayIdx, locale);
-          const path: any[] = Array.isArray(dayObj.itinerary?.path) ? dayObj.itinerary.path : [];
+          const path: DossierStop[] = Array.isArray(dayObj.itinerary?.path) ? dayObj.itinerary.path : [];
 
           return (
             <div
@@ -924,7 +979,7 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
                     {t('print.rest_day_empty')}
                   </div>
                 ) : (
-                  path.map((stop: any, stopIdx: number) => {
+                  path.map((stop: DossierStop, stopIdx: number) => {
                     const times = getScheduledPoiTimes(stop);
                     const poi = stop.poi || {};
                     const transit = stop.transit_from_previous;
@@ -1158,7 +1213,7 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
         ) : (
           <div>
             {tickets.map((ticket, idx) => {
-              const meta = (ticket.metadata || {}) as Record<string, any>;
+              const meta = (ticket.metadata || {}) as TicketMeta;
               const isFlight = ticket.ticket_type === 'flight';
               const isHotel = ticket.ticket_type === 'hotel';
               const isTransit = ticket.ticket_type === 'transit';

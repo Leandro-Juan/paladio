@@ -35,11 +35,9 @@ class MLScorer:
 
     async def _get_embedding_provider(self) -> IEmbeddingProvider:
         if self.embedding_provider is None:
-            from app.infrastructure.providers.onnx_embedding_provider import (
-                OnnxEmbeddingProvider,
-            )
+            from app.services.embedding_service import EmbeddingService
 
-            self.embedding_provider = OnnxEmbeddingProvider()
+            self.embedding_provider = EmbeddingService.get_provider()
         return self.embedding_provider
 
     async def _get_semantic_engine(self) -> SemanticLearningEngine:

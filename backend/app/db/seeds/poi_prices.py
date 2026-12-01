@@ -7,11 +7,11 @@ pricing for anchor sights across supported cities.
 import logging
 import uuid
 from typing import Any
+
+from app.db.models import CityModel, PoiPriceCatalogModel
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.db.models import CityModel, PoiPriceCatalogModel
 
 logger = logging.getLogger(__name__)
 

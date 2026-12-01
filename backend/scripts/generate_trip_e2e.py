@@ -70,7 +70,7 @@ TRIP_SCENARIOS = [
 
 def log_step(category: str, message: str) -> None:
     """Print formatted timestamped telemetry message."""
-    ts = datetime.datetime.now().strftime("%H:%M:%S")
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
     print(f"[{ts}] [{category:<10}] {message}", flush=True)
 
 
@@ -163,7 +163,7 @@ async def execute_frontend_trip_e2e(
         origin_city != destination_city
     ), f"Domain guardrail violation: origin and destination must differ ('{origin_city}' == '{destination_city}')"
 
-    today = datetime.date.today()
+    today = datetime.datetime.now(datetime.timezone.utc).date()
     start_date = (today + datetime.timedelta(days=7)).strftime("%Y-%m-%d")
     end_date = (
         today + datetime.timedelta(days=7 + max(0, duration_days - 1))

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -49,6 +49,60 @@ function extractPhotoUrl(val: unknown): string {
   return '';
 }
 
+interface ConfigHotelData {
+  name?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  check_in_date?: string;
+  check_out_date?: string;
+  check_in_time?: string;
+  check_out_time?: string;
+  [key: string]: unknown;
+}
+
+interface ConfigTravelConstraints {
+  origin_city?: string;
+  origin_iata?: string;
+  destination_iata?: string;
+  departure_hour?: string;
+  arrival_hour?: string;
+  accommodation?: string;
+  hotel?: ConfigHotelData;
+  budget_usd?: number;
+  currency?: string;
+  pace?: string;
+  [key: string]: unknown;
+}
+
+interface ConfigItineraryData {
+  origin?: string;
+  origin_iata?: string;
+  destination_iata?: string;
+  departure_hour?: string;
+  arrival_hour?: string;
+  accommodation?: string;
+  hotel?: ConfigHotelData;
+  description?: string;
+  notes?: string;
+  budget?: number;
+  currency?: string;
+  photos?: unknown[];
+  cover_photo?: unknown;
+  photo_url?: unknown;
+  days?: Array<{
+    itinerary?: {
+      path?: Array<{
+        poi?: {
+          photo_url?: unknown;
+        };
+      }>;
+    };
+  }>;
+  travel_constraints?: ConfigTravelConstraints;
+  [key: string]: unknown;
+}
+
 export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -65,11 +119,11 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
 
   // Extract initial values from trip and itinerary_data
   const itin = useMemo(() => {
-    return (trip.itinerary_data || {}) as Record<string, any>;
+    return (trip.itinerary_data || {}) as ConfigItineraryData;
   }, [trip.itinerary_data]);
 
   const travelConstraints = useMemo(() => {
-    return (itin.travel_constraints || {}) as Record<string, any>;
+    return (itin.travel_constraints || {}) as ConfigTravelConstraints;
   }, [itin]);
 
   // Form states
@@ -213,9 +267,9 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
       });
     }
     if (Array.isArray(itin.days)) {
-      itin.days.forEach((d: any) => {
+      itin.days.forEach((d) => {
         if (Array.isArray(d?.itinerary?.path)) {
-          d.itinerary.path.forEach((stop: any) => {
+          d.itinerary.path.forEach((stop) => {
             const url = extractPhotoUrl(stop?.poi?.photo_url);
             if (url && !list.includes(url)) {
               list.push(url);
@@ -528,8 +582,8 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
       } else {
         setSaveError(t('trip_config.save_failed_network'));
       }
-    } catch (err: any) {
-      setSaveError(err?.message || t('trip_config.save_failed_unexpected'));
+    } catch (err: unknown) {
+      setSaveError(err instanceof Error ? err.message : t('trip_config.save_failed_unexpected'));
     } finally {
       setIsSaving(false);
     }
@@ -1106,7 +1160,7 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
           onClose={() => setIsCurrencyWheelOpen(false)}
           selectedCurrency={currency}
           onSelectCurrency={(c) => {
-            setCurrency(c);
+            setCurrency(c.code);
             setIsCurrencyWheelOpen(false);
           }}
         />

@@ -30,11 +30,9 @@ def _has_data_provenance(poi: dict[str, Any]) -> bool:
     if str_id.startswith("default_") or str_id in ("synthetic", "placeholder", "mock"):
         return False
     source = str(poi.get("cost_source") or "").lower()
-    if any(
+    return not any(
         k in source for k in ("synthetic", "mock", "placeholder", "fallback_generated")
-    ):
-        return False
-    return True
+    )
 
 
 def _time_str_to_mins(t_str: str | None) -> int | None:
@@ -47,10 +45,10 @@ def _time_str_to_mins(t_str: str | None) -> int | None:
         return None
 
 
-def _mins_to_time_str(mins: int | float | None) -> str:
+def _mins_to_time_str(mins: float | None) -> str:
     if mins is None:
         return "--:--"
-    mins_total = int(round(float(mins)))
+    mins_total = round(float(mins))
     h = (mins_total // 60) % 24
     m = mins_total % 60
     return f"{h:02d}:{m:02d}"
@@ -219,7 +217,7 @@ def evaluate_day_quality(
         if meal_mins[i + 1] - meal_mins[i] < 180:
             spacing_violations += 1
             violations.append(
-                f"Meal spacing violation: only {meal_mins[i+1] - meal_mins[i]} mins between meals"
+                f"Meal spacing violation: only {meal_mins[i + 1] - meal_mins[i]} mins between meals"
             )
 
     if not is_departure and not is_arrival:

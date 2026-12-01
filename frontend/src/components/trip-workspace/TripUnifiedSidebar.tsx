@@ -1,16 +1,17 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import Image from 'next/image';
 import { DayOutput, OptimizationResult, ScheduledPoi, PoiDetail } from '@/types/domain';
-import { classifyPoiCategory, getPoiCategoryLabel, isCategoryMatch, PoiCategoryType, isAirportPoi, isHotelPoi } from '@/utils/poiCategory';
+import { classifyPoiCategory, getPoiCategoryLabel, PoiCategoryType } from '@/utils/poiCategory';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAnimatedMount } from '@/hooks/useAnimatedMount';
 import { translate } from '@/stores/localeStore';
-import { PoiCategoryIcon, PoiCategoryBadge } from '@/components/PoiCategoryBadge';
+import { PoiCategoryIcon } from '@/components/PoiCategoryBadge';
 import { MinimalistPoiCard } from './MinimalistPoiCard';
-import { TransitRecommendationCard, TransitLegView } from '@/components/TransitLegView';
-import { EmptyState } from '@/components/EmptyState';
+import { TransitLegView } from '@/components/TransitLegView';
 import { TripTransitTab } from './TripTransitTab';
+import { DirectionsRouteResult } from './TripTransitDirectionsView';
 import { TripWeatherTab } from './TripWeatherTab';
 import { CollectionsTab } from './CollectionsTab';
 import { AgentTab, WorkspaceContextData } from '@/components/trip-agent';
@@ -22,7 +23,7 @@ import { getApiBaseUrl, getAuthToken, downloadCityPoisApi, fetchCityPoisStatusAp
 import { hydrateDayTransitIndices } from '@/utils/transitFetch';
 import { autoFillDayItineraryHours } from '@/utils/itinerarySchedule';
 import { notify } from '@/utils/notify';
-import { formatTransitDuration, getScheduledPoiTimes, getPoiOpeningHours } from '@/utils/date';
+import { formatTransitDuration, getScheduledPoiTimes } from '@/utils/date';
 import { usePoiPhotos } from '@/hooks/usePoiPhotos';
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useDestinationCurrency, getCurrencyInfo } from '@/utils/currencyResolver';
@@ -46,22 +47,14 @@ import {
   SearchIcon,
   CheckIcon,
   ClockIcon,
-  AlertTriangleIcon,
   BookmarkIcon,
   CloseIcon,
   Spinner,
-  LockIcon,
-  UnlockIcon,
-  ChevronUpIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  WalkIcon,
-  TransitIcon,
   PlusIcon,
   EditIcon,
-  CpuIcon,
-  LayersViewIcon,
   StarIcon,
   TrashIcon,
 } from '@/components/icons';
@@ -108,9 +101,12 @@ function SearchPoiThumbnail({ id, name, category, photoUrl, city = '' }: SearchP
       }}
     >
       {resolvedPhoto && !imgFailed ? (
-        <img
+        <Image
           src={resolvedPhoto}
           alt={name}
+          width={40}
+          height={40}
+          unoptimized
           draggable={false}
           loading="lazy"
           style={{
@@ -142,10 +138,19 @@ interface PoiSearchResponseData {
   is_hydrating?: boolean;
 }
 
-export function isCustomPoi(p: { id?: string; match_type?: string; source?: string; metadata?: any; metadata_field?: any; cost_source?: string }) {
+interface CustomPoiCandidate {
+  id?: string;
+  match_type?: string;
+  source?: string;
+  metadata?: { source?: string };
+  metadata_field?: { source?: string };
+  cost_source?: string | null;
+}
+
+export function isCustomPoi(p: CustomPoiCandidate) {
   const idStr = String(p?.id || '');
   const matchType = p?.match_type;
-  const source = p?.source || p?.metadata?.source || (p as any)?.metadata_field?.source;
+  const source = p?.source || p?.metadata?.source || p?.metadata_field?.source;
   const costSource = p?.cost_source;
   return (
     idStr.startsWith('custom-') ||
@@ -206,7 +211,7 @@ export interface TripUnifiedSidebarProps {
   activeMapPickField?: 'origin' | 'destination' | null;
   onStartMapPick?: (field: 'origin' | 'destination') => void;
   onCancelMapPick?: () => void;
-  onRouteCalculated?: (routeResult: any, activeMode: 'primary' | 'alternative') => void;
+  onRouteCalculated?: (routeResult: DirectionsRouteResult | null, activeMode: 'primary' | 'alternative') => void;
   sidebarTab?: MainTabType;
   onTabChange?: (tab: MainTabType) => void;
   uiContext?: WorkspaceContextData;
@@ -1381,27 +1386,20 @@ export function TripUnifiedSidebar({
   categoryFilter,
   onCategoryFilterChange,
   transitMode = 'simple',
-  onTransitModeChange,
-  places = [],
   onPlaceClick,
   onCategoryPoisChange,
   hotelAnchor,
   airportAnchor,
   onInspectPoi,
-  inspectedPoiId,
-  onCloseInspect,
   onAddToDay,
   onAddDay,
   onRemoveDay,
   onReorderDays,
   onRenameDay,
   onFocusFromInspector,
-  availableDays = [],
-  initialDay = 1,
   isEditMode = false,
   onReoptimizeDay,
   isReoptimizing = false,
-  onToggleTransitMode,
   activeMapPickField,
   onStartMapPick,
   onCancelMapPick,
@@ -1411,10 +1409,6 @@ export function TripUnifiedSidebar({
   uiContext,
   onTripUpdated,
   spatialCircle,
-  onSpatialCircleChange,
-  isDroppingWaypoint,
-  onToggleDropWaypoint,
-  onClearSpatialCircle,
 }: TripUnifiedSidebarProps) {
   const { t, locale } = useTranslation();
   const auth = useOptionalAuth();
@@ -1436,7 +1430,6 @@ export function TripUnifiedSidebar({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [draggedDayTab, setDraggedDayTab] = useState<number | null>(null);
   const [dragOverDayTab, setDragOverDayTab] = useState<number | null>(null);
-  const [searchErrorMessage, setSearchErrorMessage] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [isAddPoiModalOpen, setIsAddPoiModalOpen] = useState(false);
   const [onlyCustomPois, setOnlyCustomPois] = useState(false);
@@ -1601,7 +1594,6 @@ export function TripUnifiedSidebar({
 
   // Collections & Saved state
   const {
-    collections,
     isPoiSaved,
     poiCollectionMap,
   } = useTripCollections(tripId);
@@ -1644,12 +1636,6 @@ export function TripUnifiedSidebar({
     poi?: unknown;
   } | null>(null);
   const [removingPoi, setRemovingPoi] = useState<{ day: number; index: number; id?: string } | null>(null);
-  const [unlockConfirmAnchor, setUnlockConfirmAnchor] = useState<{
-    dayNum: number;
-    poiIdx: number;
-    name: string;
-    type: string;
-  } | null>(null);
   const [pendingDrop, setPendingDrop] = useState<{
     payload: { source?: string; day?: number; index?: number; poi?: Record<string, unknown> };
     targetDayNum: number;
@@ -1877,8 +1863,8 @@ export function TripUnifiedSidebar({
       ) {
         return;
       }
-      const lat = p.location?.latitude ?? (p as any).lat;
-      const lng = p.location?.longitude ?? (p as any).lng;
+      const lat = p.location?.latitude ?? p.lat;
+      const lng = p.location?.longitude ?? p.lng;
       if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
         cityPoints.push({ lat, lng });
       }
@@ -1888,8 +1874,8 @@ export function TripUnifiedSidebar({
       targetDayData.itinerary.path.forEach((sp: ScheduledPoi) => {
         const p = sp.poi;
         if (!p) return;
-        const lat = p.location?.latitude ?? (p as any).lat;
-        const lng = p.location?.longitude ?? (p as any).lng;
+        const lat = p.location?.latitude ?? p.lat;
+        const lng = p.location?.longitude ?? p.lng;
         if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
           cityPoints.push({ lat, lng });
         }
@@ -1912,8 +1898,8 @@ export function TripUnifiedSidebar({
     targetDayData.itinerary.path.forEach((sp: ScheduledPoi) => {
       const p = sp.poi;
       if (!p) return;
-      const lat = p.location?.latitude ?? (p as any).lat;
-      const lng = p.location?.longitude ?? (p as any).lng;
+      const lat = p.location?.latitude ?? p.lat;
+      const lng = p.location?.longitude ?? p.lng;
       if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
         minLat = Math.min(minLat, lat);
         maxLat = Math.max(maxLat, lat);
@@ -1947,7 +1933,6 @@ export function TripUnifiedSidebar({
       }
       const reqId = ++searchReqSeqRef.current;
       const signal = searchAbortRef.current?.signal;
-      setSearchErrorMessage(null);
       setHasSearched(true);
 
       try {
@@ -2080,8 +2065,7 @@ export function TripUnifiedSidebar({
         if (reqId !== searchReqSeqRef.current) {
           return;
         }
-        const msg = err instanceof Error ? err.message : t('sidebar.search_error_fallback');
-        setSearchErrorMessage(msg);
+        console.warn('POI search failed:', err);
       } finally {
         if (reqId === searchReqSeqRef.current) {
           setIsLoadingSearch(false);
@@ -2264,7 +2248,7 @@ export function TripUnifiedSidebar({
     // Rating star filter (0.5 to 5.0)
     if (minRating > 0) {
       list = list.filter((p) => {
-        const r = (p as any).rating ?? (p as any).scoring?.rating ?? 0;
+        const r = p.rating ?? p.scoring?.rating ?? 0;
         return r >= minRating;
       });
     }
@@ -2273,9 +2257,9 @@ export function TripUnifiedSidebar({
     if (onlyCustomPois) {
       list = list.filter((p) => {
         const idStr = String(p.id || '');
-        const matchType = (p as any).match_type;
-        const source = (p as any).source || (p as any).metadata?.source;
-        const costSource = (p as any).cost_source;
+        const matchType = p.match_type;
+        const source = p.source || p.metadata?.source;
+        const costSource = p.cost_source;
         return (
           idStr.startsWith('custom-') ||
           matchType === 'custom' ||
@@ -2293,16 +2277,16 @@ export function TripUnifiedSidebar({
     } else if (sortOption === 'best') {
       // Iconicity is a really important factor (60% iconicity + 40% affinity/similarity)
       list.sort((a, b) => {
-        const iconA = a.iconicity_score ?? (a as any).scoring?.iconicity_score ?? 0;
-        const iconB = b.iconicity_score ?? (b as any).scoring?.iconicity_score ?? 0;
+        const iconA = a.iconicity_score ?? a.scoring?.iconicity_score ?? 0;
+        const iconB = b.iconicity_score ?? b.scoring?.iconicity_score ?? 0;
         const scoreA = 0.60 * iconA + 0.40 * (a.similarity || 0);
         const scoreB = 0.60 * iconB + 0.40 * (b.similarity || 0);
         return scoreB - scoreA;
       });
     } else if (sortOption === 'rating') {
       list.sort((a, b) => {
-        const rateA = (a as any).rating ?? (a as any).scoring?.rating ?? 0;
-        const rateB = (b as any).rating ?? (b as any).scoring?.rating ?? 0;
+        const rateA = a.rating ?? a.scoring?.rating ?? 0;
+        const rateB = b.rating ?? b.scoring?.rating ?? 0;
         return rateB - rateA;
       });
     }
@@ -2601,7 +2585,7 @@ export function TripUnifiedSidebar({
         }
       );
     },
-    [itinerary, onItineraryUpdate, destinationCity, tripId, t]
+    [itinerary, onItineraryUpdate, destinationCity, tripId]
   );
 
   // Remove scheduled waypoint from the route (e.g. dropped outside route or collection, or '-' in edit mode)
@@ -2646,7 +2630,7 @@ export function TripUnifiedSidebar({
         }
       }
     },
-    [itinerary, onItineraryUpdate, destinationCity, tripId, t]
+    [itinerary, onItineraryUpdate, destinationCity, tripId]
   );
 
   // Drag and drop handlers for Route reordering
@@ -2757,7 +2741,7 @@ export function TripUnifiedSidebar({
     [itinerary, onItineraryUpdate, destinationCity, tripId, t]
   );
 
-  const handleDrop = (e: React.DragEvent, targetDayNum: number, targetIdx: number) => {
+  const handleDrop = useCallback((e: React.DragEvent, targetDayNum: number, targetIdx: number) => {
     e.preventDefault();
     cleanupCustomDragPreview();
     setActiveDropTarget(null);
@@ -2837,7 +2821,7 @@ export function TripUnifiedSidebar({
         (window as unknown as { __paladioActiveSearchPoi?: unknown }).__paladioActiveSearchPoi = null;
       }
     }
-  };
+  }, [draggedPoi, executeDrop, itinerary, onItineraryUpdate, t]);
 
   const handleDayTabDrop = useCallback((e: React.DragEvent, targetDay: number | 'all') => {
     clearDayHoverTimer();
@@ -4049,7 +4033,7 @@ export function TripUnifiedSidebar({
                       <CustomDropdown
                         ariaLabel={t('sidebar.sort_order_aria')}
                         value={sortOption}
-                        onChange={(val) => setSortOption(val as any)}
+                        onChange={(val) => setSortOption(val as 'best' | 'rating' | 'cost' | 'name')}
                         options={[
                           { value: 'best', label: t('sidebar.sort_recommended') },
                           { value: 'rating', label: t('sidebar.sort_top_rated') },

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import Image from 'next/image';
 import { User } from '@/types/auth';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getLocaleInfo } from '@/utils/locales';
@@ -121,8 +122,10 @@ export function PersonalAccountSection({
   // Profile Credentials State
   const initialUsername = currentUser?.username || '';
   const initialEmail = currentUser?.email || '';
-  const userPrefs = (currentUser?.preferences || {}) as Record<string, any>;
-  const initialAvatar = (currentUser as any)?.avatar_url || userPrefs.avatar_url || '';
+  const userPrefs = (currentUser?.preferences || {}) as Record<string, unknown>;
+  const initialAvatar =
+    (currentUser as (User & { avatar_url?: string }) | null)?.avatar_url ||
+    (typeof userPrefs.avatar_url === 'string' ? userPrefs.avatar_url : '');
 
   const [username, setUsername] = useState(initialUsername);
   const [email, setEmail] = useState(initialEmail);
@@ -136,7 +139,7 @@ export function PersonalAccountSection({
   const initialDistance = userPrefs.distance_unit === 'mi' ? 'mi' : 'km';
   const initialTemp = userPrefs.temperature_unit === 'F' ? 'F' : 'C';
   const initialClock = userPrefs.clock_format === '12h' ? '12h' : '24h';
-  const initialDate = userPrefs.date_format || 'YYYY-MM-DD';
+  const initialDate = (typeof userPrefs.date_format === 'string' ? userPrefs.date_format : '') || 'YYYY-MM-DD';
   const initialCurrency = (userPrefs.default_currency as string) || 'EUR';
   const initialHomeCity = (userPrefs.home_city as string) || (typeof window !== 'undefined' ? localStorage.getItem('paladio_home_city') || 'Madrid' : 'Madrid');
   const initialHomeCountry = (userPrefs.home_country as string) || (typeof window !== 'undefined' ? localStorage.getItem('paladio_home_country') || 'ES' : 'ES');
@@ -463,7 +466,7 @@ export function PersonalAccountSection({
             }}
           >
             {safeAvatar ? (
-              <img src={safeAvatar} alt={username || t('config.avatar_alt')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <Image src={safeAvatar} alt={username || t('config.avatar_alt')} width={64} height={64} unoptimized style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-accent-teal)' }}>
                 {(username || 'U')[0].toUpperCase()}
@@ -514,9 +517,12 @@ export function PersonalAccountSection({
                 }}
               >
                 {safeAvatar ? (
-                  <img
+                  <Image
                     src={safeAvatar}
                     alt={username || t('config.avatar_alt')}
+                    width={56}
+                    height={56}
+                    unoptimized
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 ) : (

@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ChevronLeftIcon } from '@/components/icons';
 import type { Trip, TripExpense, TripSettlement } from '@/hooks/useTrips';
+import type { ScheduledPoi, TransitLeg } from '@/types/domain';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTripTickets } from '@/hooks/useTripTickets';
 import { useTrips } from '@/hooks/useTrips';
-import { getCountryForDestination } from '@/components/VaultMap';
 import { PastTripUserProfile } from './PastTripUserProfile';
 import { PastTripFlightTicket } from './PastTripFlightTicket';
 import { PastTripParticipants } from './PastTripParticipants';
@@ -146,7 +146,7 @@ export function PastTripRecap({ trip, onTripUpdated }: PastTripRecapProps) {
             };
             arrival_time?: string;
             departure_time?: string;
-            transit_from_previous?: unknown;
+            transit_from_previous?: TransitLeg | null;
           }>;
         };
       }>;
@@ -173,7 +173,7 @@ export function PastTripRecap({ trip, onTripUpdated }: PastTripRecapProps) {
               p?.lng;
 
             if (typeof lat === 'number' && !isNaN(lat) && typeof lng === 'number' && !isNaN(lng)) {
-              const { start: aTime, end: dTime } = getScheduledPoiTimes(scheduledPoi as any);
+              const { start: aTime, end: dTime } = getScheduledPoiTimes(scheduledPoi as ScheduledPoi);
               const poiItem: MapPoi = {
                 id: p?.id,
                 name: p?.name || t('vault.waypoint_default'),
@@ -184,7 +184,7 @@ export function PastTripRecap({ trip, onTripUpdated }: PastTripRecapProps) {
                 departureTime: dTime !== '--:--' ? dTime : undefined,
                 durationMins: p?.duration_mins,
                 costEur: p?.cost_eur,
-                transitFromPrevious: scheduledPoi.transit_from_previous as any,
+                transitFromPrevious: scheduledPoi.transit_from_previous,
               };
               dayPois.push(poiItem);
 
@@ -296,7 +296,6 @@ export function PastTripRecap({ trip, onTripUpdated }: PastTripRecapProps) {
     [trip.id, trip.itinerary_data, updateTrip, onTripUpdated]
   );
 
-  const countryName = getCountryForDestination(trip.destination);
   const primaryParticipant = trip.participants?.[0] || null;
 
   return (

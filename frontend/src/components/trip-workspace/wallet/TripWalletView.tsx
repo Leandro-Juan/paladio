@@ -117,12 +117,9 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
     setIsFormModalOpen(true);
   };
 
-  const handleSaveForm = async (data: Record<string, unknown>) => {
-    if (editingTicket) {
-      await updateTicket(editingTicket.id, data as unknown as TripTicketUpdateInput);
-    } else {
-      await createTicket(data as unknown as TripTicketCreateInput);
-    }
+  const handleSaveForm = async (data: TripTicketUpdateInput) => {
+    const saved = editingTicket ? await updateTicket(editingTicket.id, data) : await createTicket(data);
+    if (!saved) throw new Error(t('wallet.err_save_ticket'));
   };
 
   const handleConfirmScanDrafts = async (drafts: TravelDocumentDraft[], uploadId?: string) => {
@@ -132,14 +129,14 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
         title: d.title,
         status: 'confirmed',
         provider: d.provider || undefined,
-        booking_reference: d.booking_reference || undefined,
+        reference_code: d.reference_code || undefined,
         holder_name: d.holder_name || undefined,
         seat_or_room: d.seat_or_room || undefined,
         location_or_venue: d.location_or_venue || undefined,
         start_time: d.start_time || undefined,
         end_time: d.end_time || undefined,
-        departure_tz: d.departure_tz || undefined,
-        arrival_tz: d.arrival_tz || undefined,
+        start_tz: d.start_tz || undefined,
+        end_tz: d.end_tz || undefined,
         barcode_value: d.barcode_value || undefined,
         barcode_format: (d.barcode_format as 'qr' | 'aztec' | 'pdf417' | 'code128' | 'datamatrix') || undefined,
         access_code: d.access_code || undefined,
@@ -163,7 +160,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = tk.title.toLowerCase().includes(query);
-        const matchesRef = (tk.booking_reference || '').toLowerCase().includes(query);
+        const matchesRef = (tk.reference_code || '').toLowerCase().includes(query);
         const matchesProvider = (tk.provider || '').toLowerCase().includes(query);
         const matchesVenue = (tk.location_or_venue || '').toLowerCase().includes(query);
         const matchesCode = (tk.barcode_value || '').toLowerCase().includes(query);
@@ -196,18 +193,37 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '1.5rem',
-        padding: '0 0.5rem 3rem 0.5rem',
-        maxWidth: '1280px',
+        gap: '1.75rem',
+        padding: '2rem',
+        maxWidth: '1440px',
         margin: '0 auto',
-        width: '100%',
+        minHeight: '100%',
+        position: 'relative',
       }}
     >
-      {/* Header Banner */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <p className="font-mono text-xs" style={{ margin: 0, color: 'var(--color-text-primary, #1A2B32)', fontWeight: 700 }}>
-          {t('wallet.header_subtitle')}
-        </p>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          paddingBottom: '1.25rem',
+          borderBottom: '1px solid var(--color-border-subtle, rgba(0,0,0,0.08))',
+        }}
+      >
+        <h2
+          className="font-display"
+          style={{
+            margin: 0,
+            fontSize: '1.45rem',
+            color: 'var(--color-text-primary, #181614)',
+            fontWeight: 600,
+            textTransform: 'uppercase',
+          }}
+        >
+          {t('workspace.tabs.wallet')}
+        </h2>
       </div>
 
       {/* Summary Bar */}

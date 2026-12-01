@@ -1,52 +1,73 @@
 # Security Policy
 
-Paladio takes the security, privacy, and integrity of our self-hosted travel intelligence platform seriously. We prioritize local data isolation, secure inter-service communication, and robust memory safety across our C++ and Python engines.
+Paladio is self-hosted software: each operator runs their own instance and holds their own data, including trip details, wallet entries (booking codes, Wi-Fi keys) and any LLM or API keys they configure. We take vulnerabilities seriously and appreciate responsible reports.
 
----
+## Supported versions
 
-## Supported Versions
+Security fixes are released for the latest minor release line only. Please reproduce on the latest release or on `main` before reporting.
 
-Only the latest active major/minor release stream receives security updates. We strongly recommend all operators run the latest tagged release.
+| Version | Supported |
+| ------- | --------- |
+| 3.0.x   | ✅        |
+| < 3.0   | ❌        |
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 3.0.x   | :white_check_mark: |
-| < 3.0   | :x:                |
+## Reporting a vulnerability
 
----
+**Do not open a public issue, discussion or PR for a security problem.**
 
-## Reporting a Vulnerability
+1. **Preferred:** [report privately through GitHub Security Advisories](https://github.com/Leandro-Juan/paladio/security/advisories/new).
+2. **Fallback:** email [l.juanalba@proton.me](mailto:l.juanalba@proton.me) with the subject `[SECURITY] Paladio`.
 
-**Please do not report security vulnerabilities through public GitHub issues.**
+Please include:
 
-If you believe you have found a security vulnerability in Paladio, please report it responsibly using one of the following methods:
+- The affected component (backend API, auth, MCP server, Bookings Wallet, C++ core, swarm/agent, frontend, Docker/Compose or installer) and version or commit.
+- A description of the issue and its impact.
+- Steps to reproduce or a minimal proof of concept.
+- Any suggested fix.
 
-1. **GitHub Security Advisory (Preferred):**
-   Submit a confidential advisory directly via GitHub at:
-   [https://github.com/Leandro-Juan/paladio/security/advisories/new](https://github.com/Leandro-Juan/paladio/security/advisories/new)
+Don't include real personal data or live credentials in the report.
 
-2. **Direct Maintainer Email:**
-   If GitHub Security Advisories are inaccessible, email the principal maintainer directly:
-   **Leandro Juan** — [l.juanalba@proton.me](mailto:l.juanalba@proton.me)
-   *(Subject line: `[SECURITY] Vulnerability in Paladio`)*
+## What to expect
 
----
+Paladio is maintained by one person, so these are best-effort targets:
 
-## What to Include in Your Report
+| Step                                   | Target                                                   |
+| -------------------------------------- | -------------------------------------------------------- |
+| Acknowledgement                        | within 48 hours                                          |
+| Initial assessment and severity        | within 5 days                                            |
+| Fix or mitigation for confirmed issues | critical/high: as fast as possible; others: next release |
 
-To help us triage and resolve the issue quickly, please provide as much context as possible:
+We will keep you updated, develop the fix privately, publish a GitHub Security Advisory (with a CVE where warranted) alongside a patched release, and credit you if you wish. We ask for coordinated disclosure: please allow up to **7 days** from your report before publishing details, or until a fix ships, whichever is sooner.
 
-- **Component Affected:** (e.g., FastAPI Gateway, C++ Core Solver, LangGraph Swarm, Docker Compose networking, Next.js frontend).
-- **Vulnerability Type:** (e.g., Memory safety / buffer handling, authentication/authorization bypass, SSRF, injection, denial of service).
-- **Reproduction Steps:** Step-by-step instructions or minimal reproducer script.
-- **Proof of Concept:** Working exploit or curl command demonstrating the issue without causing denial of service to shared resources.
-- **Impact Assessment:** What an attacker could achieve if the vulnerability is exploited.
+## Scope
 
----
+**In scope:**
 
-## Response & Disclosure Process
+- Authentication and authorization flaws (JWT handling, admin-only endpoints, MCP/API token handling, registration bypass).
+- Injection, SSRF, path traversal or archive extraction (GTFS, `.trip`, `.pkpass`), unsafe file upload or attachment handling, ReDoS, XSS/CSRF.
+- Exposure or weak protection of stored secrets (Fernet-encrypted wallet codes, provider API keys, backups, and sanitized Shareable `.trip` exports).
+- Memory-safety bugs in the C++ core or its pybind11 bindings.
+- Insecure defaults in the shipped `docker-compose.yml` and installer.
+- Vulnerable dependencies with a demonstrable impact on Paladio.
 
-1. **Acknowledgement:** We will acknowledge receipt of your report within **48 hours**.
-2. **Assessment & Triage:** Within **5 business days**, we will confirm or clarify the vulnerability and provide an estimated timeline for remediation.
-3. **Fix & Validation:** A fix will be developed in a private branch and thoroughly validated against our test suites and sanitizers (AddressSanitizer, UBSan).
-4. **Coordinated Disclosure:** A security advisory and patched release (e.g., `v3.0.x`) will be published. With your permission, we will publicly credit your contribution in the release notes.
+**Out of scope:**
+
+- Issues that require an already-compromised host, admin account or container.
+- Misconfiguration of your own deployment (exposing the instance without TLS or a reverse proxy, binding internal ports with `docker-compose.dev.yml` in production, exposing `/mcp` to the public internet, weak `.env` values, enabling `ALLOW_PUBLIC_REGISTRATION` on the open internet).
+- Vulnerabilities in third-party services you connect (LLM or embedding providers, Immich, Synology, transit/price APIs), unless Paladio's use of them is the cause.
+- The public demo site (static, sandboxed showcase).
+- Denial of service through volumetric traffic, spam, social engineering, physical attacks, and automated scanner output without a demonstrated impact.
+- Missing best-practice headers or findings with no practical exploit path.
+
+## Safe harbor
+
+If you act in good faith, test only against your own instance (never against other people's), avoid accessing or destroying other users' data, and give us reasonable time to fix the issue, we will not pursue legal action and will treat your research as authorized.
+
+## Hardening your deployment
+
+- Run behind HTTPS (reverse proxy), don't expose PostgreSQL (`5432`), Redis (`6379`), or Valhalla (`8002`) ports, and keep `/mcp` local.
+- Keep `ENVIRONMENT=production`, and back up and protect `.jwt_secret` and `.wallet_key`; losing the wallet key makes stored secrets unrecoverable.
+- Leave `ALLOW_PUBLIC_REGISTRATION=false` unless you need it.
+- Update regularly; GitHub Security Alerts monitor dependencies, and security fixes ship in versioned releases and container images.
+
+See [Reverse proxy and security](../docs/self-hosting/reverse-proxy-and-security.md) and [Self-Hosting configuration](../docs/self-hosting/configuration.md) for details.

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -124,7 +125,7 @@ export function UserMenu({ isCollapsed = false, dockMode = false, placement = 't
             }}
           >
             {avatarUrl ? (
-              <img src={avatarUrl} alt={user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <Image src={avatarUrl} alt={user.username} width={32} height={32} unoptimized style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               initial
             )}
@@ -175,7 +176,7 @@ export function UserMenu({ isCollapsed = false, dockMode = false, placement = 't
               }}
             >
               {avatarUrl ? (
-                <img src={avatarUrl} alt={user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <Image src={avatarUrl} alt={user.username} width={32} height={32} unoptimized style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
                 initial
               )}
@@ -284,7 +285,7 @@ export function UserMenu({ isCollapsed = false, dockMode = false, placement = 't
               }}
             >
               {avatarUrl ? (
-                <img src={avatarUrl} alt={user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <Image src={avatarUrl} alt={user.username} width={32} height={32} unoptimized style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
                 initial
               )}

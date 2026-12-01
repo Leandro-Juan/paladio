@@ -1,6 +1,7 @@
 """Toolsets on-demand loading and context info MCP tools."""
 
 from mcp.server.fastmcp import Context
+
 from app.mcp.schemas import ToolResult
 
 TOOLSETS: dict[str, list[str]] = {

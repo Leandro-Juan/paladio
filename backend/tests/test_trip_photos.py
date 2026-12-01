@@ -1,8 +1,9 @@
 import io
 import uuid
+
 import pytest
-from PIL import Image
 from httpx import AsyncClient
+from PIL import Image
 
 
 def _create_test_image_bytes(

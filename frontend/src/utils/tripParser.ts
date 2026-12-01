@@ -1,16 +1,40 @@
-export function extractDestination(itineraryData: any): string {
-  if (!itineraryData) return "Unknown Destination";
+interface ParsableStop {
+  poi?: {
+    city?: string;
+  };
+}
 
-  if (typeof itineraryData.destination === 'string' && itineraryData.destination.trim() && itineraryData.destination.trim() !== 'Unknown') {
-    return itineraryData.destination.trim();
+interface ParsableDay {
+  flight_info?: {
+    destination?: string;
+  };
+  itinerary?: {
+    path?: ParsableStop[];
+  };
+}
+
+interface ParsableItinerary {
+  destination?: string;
+  travel_constraints?: {
+    destination_city?: string;
+  };
+  days?: ParsableDay[];
+}
+
+export function extractDestination(itineraryData: unknown): string {
+  if (!itineraryData || typeof itineraryData !== 'object') return "Unknown Destination";
+  const data = itineraryData as ParsableItinerary;
+
+  if (typeof data.destination === 'string' && data.destination.trim() && data.destination.trim() !== 'Unknown') {
+    return data.destination.trim();
   }
-  const destCity = itineraryData.travel_constraints?.destination_city;
+  const destCity = data.travel_constraints?.destination_city;
   if (typeof destCity === 'string' && destCity.trim() && destCity.trim() !== 'Unknown') {
     return destCity.trim();
   }
 
-  if (Array.isArray(itineraryData.days)) {
-    for (const day of itineraryData.days) {
+  if (Array.isArray(data.days)) {
+    for (const day of data.days) {
       if (day.flight_info && day.flight_info.destination) {
         return day.flight_info.destination;
       }
@@ -26,11 +50,18 @@ export function extractDestination(itineraryData: any): string {
   return "Unknown Destination";
 }
 
-export function countWaypoints(itineraryData: any): number {
+export function countWaypoints(itineraryData: unknown): number {
   if (!itineraryData) return 0;
-  
-  if (Array.isArray(itineraryData.days)) {
-    return itineraryData.days.reduce((acc: number, day: any) => {
+
+  if (Array.isArray(itineraryData)) {
+    return itineraryData.length;
+  }
+
+  if (typeof itineraryData !== 'object') return 0;
+  const data = itineraryData as ParsableItinerary;
+
+  if (Array.isArray(data.days)) {
+    return data.days.reduce((acc: number, day: ParsableDay) => {
       let count = 0;
       if (day.itinerary && Array.isArray(day.itinerary.path)) {
         count = day.itinerary.path.length;
@@ -38,11 +69,7 @@ export function countWaypoints(itineraryData: any): number {
       return acc + count;
     }, 0);
   }
-  
-  if (Array.isArray(itineraryData)) {
-    return itineraryData.length;
-  }
-  
+
   return 0;
 }
 

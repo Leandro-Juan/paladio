@@ -3,15 +3,14 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Optional
-
-from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
 
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import TripExpenseModel, TripParticipantModel, UserModel
 from app.domain.schemas.itinerary_document import ItineraryDocument
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +20,8 @@ def _compute_splits(
     split_type: str,
     payer_id: str,
     participants: list[TripParticipantModel],
-    raw_splits: Optional[list[dict[str, Any]]],
-    excluded_participant_ids: Optional[list[str]] = None,
+    raw_splits: list[dict[str, Any]] | None,
+    excluded_participant_ids: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     excluded = set(excluded_participant_ids or [])
 
@@ -106,9 +105,9 @@ class ExpenseService:
         currency: str = "EUR",
         category: str = "other",
         split_type: str = "equal",
-        splits: Optional[list[dict[str, Any]]] = None,
-        excluded_participant_ids: Optional[list[str]] = None,
-        expense_date: Optional[str] = None,
+        splits: list[dict[str, Any]] | None = None,
+        excluded_participant_ids: list[str] | None = None,
+        expense_date: str | None = None,
     ) -> TripExpenseModel:
         await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)
 
@@ -166,14 +165,14 @@ class ExpenseService:
         expense_id: str,
         user: UserModel | None,
         session: AsyncSession,
-        amount: Optional[float] = None,
-        description: Optional[str] = None,
-        payer_id: Optional[str] = None,
-        category: Optional[str] = None,
-        currency: Optional[str] = None,
-        split_type: Optional[str] = None,
-        splits: Optional[list[dict[str, Any]]] = None,
-        expense_date: Optional[str] = None,
+        amount: float | None = None,
+        description: str | None = None,
+        payer_id: str | None = None,
+        category: str | None = None,
+        currency: str | None = None,
+        split_type: str | None = None,
+        splits: list[dict[str, Any]] | None = None,
+        expense_date: str | None = None,
     ) -> TripExpenseModel:
         await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)
 
