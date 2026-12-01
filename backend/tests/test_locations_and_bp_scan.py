@@ -100,10 +100,10 @@ async def test_scan_boarding_pass_past_date_rejected(async_client: AsyncClient):
 async def test_scan_boarding_pass_invalid_date_range_rejected(
     async_client: AsyncClient,
 ):
-    from datetime import date, timedelta
+    from datetime import timedelta
 
-    dep_date = (date.today() + timedelta(days=20)).isoformat()
-    ret_date = (date.today() + timedelta(days=10)).isoformat()
+    dep_date = (datetime.now(timezone.utc).date() + timedelta(days=20)).isoformat()
+    ret_date = (datetime.now(timezone.utc).date() + timedelta(days=10)).isoformat()
     # Return date preceding departure date must be rejected with 400
     flight_text = f"""
     AIRLINE CONFIRMATION - FLIGHT AF1234
@@ -154,10 +154,10 @@ async def test_create_trip_with_participants(async_client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_scan_flight_with_landing_and_takeoff_hours(async_client: AsyncClient):
-    from datetime import date, timedelta
+    from datetime import timedelta
 
-    dep_date = (date.today() + timedelta(days=10)).isoformat()
-    ret_date = (date.today() + timedelta(days=15)).isoformat()
+    dep_date = (datetime.now(timezone.utc).date() + timedelta(days=10)).isoformat()
+    ret_date = (datetime.now(timezone.utc).date() + timedelta(days=15)).isoformat()
     flight_text = f"""
     AIRLINE CONFIRMATION - FLIGHT AF1234
     Booking Ref: PNR789
@@ -239,9 +239,9 @@ async def test_scan_image_with_tesseract_ocr(async_client: AsyncClient):
     if font is None:
         font = ImageFont.load_default()
 
-    from datetime import date
-
-    future_ocr_date = (date.today() + timedelta(days=14)).isoformat()
+    future_ocr_date = (
+        datetime.now(timezone.utc).date() + timedelta(days=14)
+    ).isoformat()
     img = Image.new("RGB", (500, 160), color="white")
     draw = ImageDraw.Draw(img)
     draw.text(
@@ -288,9 +288,8 @@ async def test_scan_ryanair_boarding_pass_ocr(async_client: AsyncClient):
     assert "precedes the current date" in res_past.json()["detail"]
 
     # 2. Upcoming pass with valid future date must succeed
-    from datetime import date
 
-    future_ryanair = date.today() + timedelta(days=14)
+    future_ryanair = datetime.now(timezone.utc).date() + timedelta(days=14)
     future_ryanair_str = future_ryanair.strftime("%d %b %Y")
     raw_ocr_future = (
         "Lynsey-Anne Duncan-Williams\n\n"
@@ -353,12 +352,12 @@ async def test_hotel_search_and_reverse_geocode(async_client: AsyncClient):
 async def test_scan_hotel_document_with_parenthesized_hours_and_booking_date(
     async_client: AsyncClient,
 ):
-    from datetime import date, timedelta
+    from datetime import timedelta
 
-    cin_d = (date.today() + timedelta(days=12)).isoformat()
-    cout_d = (date.today() + timedelta(days=17)).isoformat()
+    cin_d = (datetime.now(timezone.utc).date() + timedelta(days=12)).isoformat()
+    cout_d = (datetime.now(timezone.utc).date() + timedelta(days=17)).isoformat()
     hotel_text = f"""
-    Booked on: {date.today().isoformat()}
+    Booked on: {datetime.now(timezone.utc).date().isoformat()}
     MARRIOTT BONVOY RESERVATION CONFIRMATION
     Hotel: AC Hotel Sevilla Torneo
     Location: Sevilla

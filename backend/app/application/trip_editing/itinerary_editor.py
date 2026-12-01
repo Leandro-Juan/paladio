@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, timedelta
-from typing import Any, Optional
+from typing import Any
 
 from app.application.trip_editing.schemas import Change, ChangeSet
 from app.domain.schemas.itinerary_document import (
@@ -35,11 +35,11 @@ class ItineraryEditor:
         doc: ItineraryDocument,
         day: int,
         poi: dict[str, Any],
-        after_stop_id: Optional[str] = None,
+        after_stop_id: str | None = None,
         duration_mins: int = 60,
         custom_stop: bool = False,
-        notes: Optional[str] = None,
-        scheduled_start: Optional[int | str] = None,
+        notes: str | None = None,
+        scheduled_start: int | str | None = None,
     ) -> tuple[ChangeSet, Stop]:
         _, day_plan = cls._find_day(doc, day)
         new_stop_id = str(uuid.uuid4())
@@ -104,11 +104,11 @@ class ItineraryEditor:
         doc: ItineraryDocument,
         stop_id: str,
         to_day: int,
-        after_stop_id: Optional[str] = None,
+        after_stop_id: str | None = None,
     ) -> ChangeSet:
         # 1. Locate and remove stop from current day
         source_day = None
-        target_stop: Optional[Stop] = None
+        target_stop: Stop | None = None
         for day_plan in doc.days:
             for idx, s in enumerate(day_plan.itinerary.path):
                 if s.stop_id == stop_id:
@@ -181,8 +181,8 @@ class ItineraryEditor:
 
     @classmethod
     def swap_days(cls, doc: ItineraryDocument, day_a: int, day_b: int) -> ChangeSet:
-        idx_a, plan_a = cls._find_day(doc, day_a)
-        idx_b, plan_b = cls._find_day(doc, day_b)
+        _idx_a, plan_a = cls._find_day(doc, day_a)
+        _idx_b, plan_b = cls._find_day(doc, day_b)
 
         # Swap itineraries
         plan_a.itinerary, plan_b.itinerary = plan_b.itinerary, plan_a.itinerary
@@ -204,10 +204,10 @@ class ItineraryEditor:
         doc: ItineraryDocument,
         stop_id: str,
         scheduled_start: int | str,
-        scheduled_end: Optional[int | str] = None,
+        scheduled_end: int | str | None = None,
         lock: bool = True,
     ) -> ChangeSet:
-        d_idx, s_idx, stop = doc.find_stop(stop_id)
+        d_idx, _s_idx, stop = doc.find_stop(stop_id)
         if not stop or d_idx is None:
             raise ValueError(f"Stop '{stop_id}' not found.")
 
@@ -307,9 +307,9 @@ class ItineraryEditor:
         doc: ItineraryDocument,
         day: int,
         meal_type: str,
-        scheduled_start: Optional[int | str] = None,
+        scheduled_start: int | str | None = None,
         duration_mins: int = 60,
-        name: Optional[str] = None,
+        name: str | None = None,
     ) -> tuple[ChangeSet, Stop]:
         meal_title = name or f"{meal_type.capitalize()} Break"
         poi = {
@@ -334,7 +334,7 @@ class ItineraryEditor:
         doc: ItineraryDocument,
         day: int,
         duration_mins: int = 60,
-        after_stop_id: Optional[str] = None,
+        after_stop_id: str | None = None,
     ) -> tuple[ChangeSet, Stop]:
         poi = {
             "id": f"free_time_{uuid.uuid4().hex[:6]}",
@@ -375,7 +375,7 @@ class ItineraryEditor:
         return ChangeSet(ok=True, summary=summary, changes=changes)
 
     @classmethod
-    def add_day(cls, doc: ItineraryDocument, date: Optional[str] = None) -> ChangeSet:
+    def add_day(cls, doc: ItineraryDocument, date: str | None = None) -> ChangeSet:
         next_day_num = max([d.day for d in doc.days], default=0) + 1
         new_day = DayPlan(day=next_day_num, date=date, itinerary=DayItinerary(path=[]))
         doc.days.append(new_day)
@@ -431,8 +431,8 @@ class ItineraryEditor:
         cls,
         doc: ItineraryDocument,
         day: int,
-        start_time: Optional[int | str] = None,
-        end_time: Optional[int | str] = None,
+        start_time: int | str | None = None,
+        end_time: int | str | None = None,
     ) -> ChangeSet:
         _, day_plan = cls._find_day(doc, day)
         if day_plan.hotel_depot is None:
@@ -493,11 +493,11 @@ class ItineraryEditor:
         cls,
         doc: ItineraryDocument,
         new_start_date: str,
-        old_start_date: Optional[str] = None,
+        old_start_date: str | None = None,
     ) -> tuple[ChangeSet, int]:
         """Shifts all itinerary days, travel constraints, and lodging dates to a new start date."""
         new_start = date.fromisoformat(new_start_date[:10])
-        base_str: Optional[str] = old_start_date
+        base_str: str | None = old_start_date
         if not base_str and doc.travel_constraints:
             base_str = doc.travel_constraints.get("start_date")
         if not base_str and doc.days and doc.days[0].date:

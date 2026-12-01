@@ -1,20 +1,20 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import suppress
 import json
 import logging
 import os
 import uuid
-from typing import Any, AsyncGenerator, Optional, Set
+from collections.abc import AsyncGenerator
+from contextlib import suppress
+from typing import Any
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.ollama import OllamaModel
 from pydantic_ai.settings import ModelSettings
-from pydantic_ai.mcp import MCPToolset
-from app.services.llm_service import LLMService
-from app.services.hardware_service import HardwareService
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.events import AgentServerEvent
 from app.agent.prompts import build_system_prompt, build_trip_digest
@@ -31,7 +31,8 @@ from app.application.trip_editing.validation import ItineraryValidator
 from app.db.models import UserModel
 from app.mcp.context import with_user_context
 from app.mcp.server import mcp
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.services.hardware_service import HardwareService
+from app.services.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
 
@@ -47,9 +48,9 @@ class InstrumentedMCPToolset(MCPToolset):
         event_queue: asyncio.Queue[AgentServerEvent],
         turn_id: str,
         tools_called: list[str],
-        allowed_tool_names: Set[str],
+        allowed_tool_names: set[str],
         trip_id: str,
-        cancel_event: Optional[asyncio.Event] = None,
+        cancel_event: asyncio.Event | None = None,
         **kwargs: Any,
     ):
         kwargs.setdefault("tool_error_behavior", "error")
@@ -120,11 +121,11 @@ class InstrumentedMCPToolset(MCPToolset):
                     call_id=call_id,
                     tool=name,
                     ok=False,
-                    summary=f"Tool '{name}' failed with error: {str(e)}",
+                    summary=f"Tool '{name}' failed with error: {e!s}",
                     error=str(e),
                 )
             )
-            raise e
+            raise
 
         # Extract structured details from ToolResult or JSON representation
         res_data: dict[str, Any] = {}
@@ -141,7 +142,7 @@ class InstrumentedMCPToolset(MCPToolset):
         elif isinstance(raw_res, str):
             try:
                 res_data = json.loads(raw_res)
-            except Exception:
+            except (ValueError, TypeError):
                 res_data = {"summary": raw_res}
 
         ok = res_data.get("ok", True)
@@ -213,15 +214,15 @@ class TripAgentRunner:
 
     def __init__(
         self,
-        model: Optional[Any] = None,
-        model_name: Optional[str] = None,
-        ollama_base_url: Optional[str] = None,
+        model: Any | None = None,
+        model_name: str | None = None,
+        ollama_base_url: str | None = None,
     ):
         self._explicit_model = model
         self.model_name = model_name
 
     @property
-    def model(self) -> Optional[Any]:
+    def model(self) -> Any | None:
         if self._explicit_model is not None:
             return self._explicit_model
         return LLMService.get_model(model_name=self.model_name)
@@ -236,8 +237,8 @@ class TripAgentRunner:
         user: UserModel,
         session: AsyncSession,
         user_message: str,
-        ui_context: Optional[dict[str, Any]] = None,
-        cancel_event: Optional[asyncio.Event] = None,
+        ui_context: dict[str, Any] | None = None,
+        cancel_event: asyncio.Event | None = None,
     ) -> AsyncGenerator[AgentServerEvent, None]:
         turn_id = f"turn_{uuid.uuid4().hex[:8]}"
 
@@ -269,7 +270,7 @@ class TripAgentRunner:
 
         event_queue: asyncio.Queue[AgentServerEvent] = asyncio.Queue()
         tools_called: list[str] = []
-        worker_task: Optional[asyncio.Task[str]] = None
+        worker_task: asyncio.Task[str] | None = None
 
         try:
             # 1. Fetch trip, itinerary, issues, and budget
@@ -437,7 +438,7 @@ class TripAgentRunner:
                 code="CANCELLED",
             )
         except Exception as e:
-            logger.exception(f"Error in TripAgentRunner turn {turn_id}: {e}")
+            logger.exception("Error in TripAgentRunner turn %s", turn_id)
             err_str = str(e)
             err_lower = err_str.lower()
             if (

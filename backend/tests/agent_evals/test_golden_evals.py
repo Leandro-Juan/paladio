@@ -1,14 +1,14 @@
 import json
-import pytest
 from pathlib import Path
 
+import pytest
 from app.agent.toolsets import (
+    DOMAIN_TOOLSETS,
     detect_domain_toolsets,
     get_allowed_tool_names,
-    DOMAIN_TOOLSETS,
 )
 from app.application.trip_editing.ticket_service import mask_secret
-from app.mcp.proposals import create_proposal, consume_proposal
+from app.mcp.proposals import consume_proposal, create_proposal
 
 
 def load_golden_cases():
@@ -58,11 +58,11 @@ def test_toolset_routing_accuracy():
             cat = c["category"]
             if cat in DOMAIN_TOOLSETS:
                 domain_tools = DOMAIN_TOOLSETS[cat]
-                if expected_tool in domain_tools and any(
-                    t in allowed_tools for t in domain_tools
+                if (
+                    expected_tool in domain_tools
+                    and any(t in allowed_tools for t in domain_tools)
+                    or cat in detected_domains
                 ):
-                    success_count += 1
-                elif cat in detected_domains:
                     success_count += 1
 
     accuracy = success_count / total_evaluable

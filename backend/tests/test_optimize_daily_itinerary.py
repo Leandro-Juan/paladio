@@ -169,7 +169,7 @@ async def test_gtfs_trigger_failure_does_not_abort_optimization(
     sample_constraints, sample_pois_data
 ):
     """Ensure that any failure in async_trigger_city_gtfs_download_if_needed does not crash optimization."""
-    from unittest.mock import patch, AsyncMock
+    from unittest.mock import AsyncMock, patch
 
     use_case = OptimizeDailyItineraryUseCase(
         transit_matrix_fn=lambda p, c: [

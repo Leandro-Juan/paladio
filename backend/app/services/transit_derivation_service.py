@@ -23,6 +23,7 @@ from app.db.models import (
     TransitStationModel,
     TransitTransferModel,
 )
+from app.domain.city_key import city_slug
 from app.services.gtfs_translation_helper import GTFSTranslationHelper
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -183,7 +184,7 @@ class TransitDerivationService:
         self.gtfs_base_dir = gtfs_base_dir
 
     async def derive_city(self, city_name: str) -> dict[str, Any]:
-        city_lower = city_name.strip().lower()
+        city_lower = city_slug(city_name)
         feed_dir = os.path.join(self.gtfs_base_dir, city_lower)
         if not os.path.isdir(feed_dir):
             raise FileNotFoundError(
@@ -568,7 +569,7 @@ class TransitDerivationService:
                     station_groups[s["stop_id"]].append(s)
                     stop_to_station_id[s["stop_id"]] = s["stop_id"]
 
-            for name, stops in name_clusters.items():
+            for stops in name_clusters.values():
                 if len(stops) == 1:
                     s = stops[0]
                     station_groups[s["stop_id"]].append(s)

@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/hooks/useTranslation';
 import { RouteCalendar, CalendarDay, LodgingSummary } from '@/hooks/useRouteMonitoring';
 import { PlaneIcon, CloseIcon, ChevronRightIcon } from '@/components/icons';
 import { formatCurrencyAmount } from '@/utils/currencyResolver';
-import { useTrips, Trip } from '@/hooks/useTrips';
+import { useTrips } from '@/hooks/useTrips';
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import styles from './MonitoringCalendar.module.css';
 
@@ -49,6 +49,10 @@ export function MonitoringCalendar({
   );
   const [isFetchingLodging, setIsFetchingLodging] = useState<boolean>(false);
   const [dayLodgingMap, setDayLodgingMap] = useState<Record<string, LodgingSummary>>({});
+  const dayLodgingMapRef = useRef(dayLodgingMap);
+  useEffect(() => {
+    dayLodgingMapRef.current = dayLodgingMap;
+  }, [dayLodgingMap]);
 
   // Existing trips from database
   const { trips: fetchedTrips } = useTrips();
@@ -138,7 +142,7 @@ export function MonitoringCalendar({
     if (!selectedDay || currentView !== 'roundtrip' || !onFetchLodging) return;
     const dateKey = selectedDay.date;
     // Skip if already observed with authentic property details
-    if (dayLodgingMap[dateKey]?.property_name || selectedDay.lodging?.property_name) return;
+    if (dayLodgingMapRef.current[dateKey]?.property_name || selectedDay.lodging?.property_name) return;
 
     let isMounted = true;
     queueMicrotask(() => {
@@ -163,7 +167,7 @@ export function MonitoringCalendar({
     return () => {
       isMounted = false;
     };
-  }, [selectedDay?.date, selectedDay?.nights, currentView, onFetchLodging]);
+  }, [selectedDay, currentView, onFetchLodging]);
 
   const effectiveLodging: LodgingSummary | null = useMemo(() => {
     if (!selectedDay) return null;

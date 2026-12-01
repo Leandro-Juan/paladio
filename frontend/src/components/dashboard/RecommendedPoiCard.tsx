@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/hooks/useTranslation';
 import { classifyPoiCategory } from '@/utils/poiCategory';
@@ -92,9 +93,12 @@ export function RecommendedPoiCard({
       {/* Top Photo Section with Smooth Gradient Fade */}
       <div className={styles.imageContainer}>
         {!imgFailed ? (
-          <img
+          <Image
             src={photoUrl}
             alt={name}
+            width={400}
+            height={260}
+            unoptimized
             className={styles.image}
             loading="lazy"
             onError={() => setImgFailed(true)}

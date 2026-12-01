@@ -64,7 +64,7 @@ def test_critic_detects_meal_gap_on_full_day():
     ]
     itinerary = {"days": days}
 
-    issues, j_score = evaluate_itinerary_quality(itinerary, constraints)
+    issues, _j_score = evaluate_itinerary_quality(itinerary, constraints)
 
     meal_issues = [i for i in issues if i.issue_type == CriticIssueType.MEAL_GAP]
     assert len(meal_issues) == 1
@@ -84,7 +84,7 @@ def test_critic_detects_overloaded_day():
     ]
     itinerary = {"days": days}
 
-    issues, j_score = evaluate_itinerary_quality(itinerary, constraints)
+    issues, _j_score = evaluate_itinerary_quality(itinerary, constraints)
 
     overloaded = [i for i in issues if i.issue_type == CriticIssueType.DAY_OVERLOADED]
     assert len(overloaded) == 1

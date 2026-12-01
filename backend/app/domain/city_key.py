@@ -46,14 +46,85 @@ def _get_geonamescache():
     return _GC_INSTANCE if _GC_INSTANCE is not False else None
 
 
-def clean_ascii_slug(text: str) -> str:
-    """Produces a clean [a-z0-9_-] slug from arbitrary text using NFKD normalization."""
+_TRANSLITERATION_TABLE = str.maketrans(
+    {
+        "ł": "l",
+        "Ł": "L",
+        "ø": "o",
+        "Ø": "O",
+        "đ": "d",
+        "Đ": "D",
+        "ð": "d",
+        "Ð": "D",
+        "ß": "ss",
+        "ẞ": "SS",
+        "æ": "ae",
+        "Æ": "AE",
+        "œ": "oe",
+        "Œ": "OE",
+        "þ": "th",
+        "Þ": "TH",
+        "ı": "i",
+        "ħ": "h",
+        "Ħ": "H",
+        "ŋ": "ng",
+        "Ŋ": "NG",
+        "ŧ": "t",
+        "Ŧ": "T",
+        "ĸ": "k",
+        "ŀ": "l",
+        "Ŀ": "L",
+        "ĳ": "ij",
+        "Ĳ": "IJ",
+        "ə": "e",
+        "Ə": "E",
+    }
+)
+
+
+def _transliterate_to_ascii(text: str) -> str:
+    """Transliterates Latin diacritics and non-decomposing Latin letters to ASCII."""
     if not text:
         return ""
-    nfkd = unicodedata.normalize("NFKD", text.strip())
-    ascii_text = nfkd.encode("ascii", "ignore").decode("ascii").lower()
-    slug = re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")
-    return slug
+    mapped = text.strip().translate(_TRANSLITERATION_TABLE)
+    nfkd = unicodedata.normalize("NFKD", mapped)
+    return nfkd.encode("ascii", "ignore").decode("ascii").lower()
+
+
+def clean_ascii_slug(text: str) -> str:
+    """Produces a clean hyphen-separated [a-z0-9-] slug from arbitrary text."""
+    ascii_text = _transliterate_to_ascii(text)
+    if not ascii_text:
+        return ""
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")
+
+
+def city_slug(text: str) -> str:
+    """Produces a path-safe, Redis-safe [a-z0-9_-] slug by transliterating rather than stripping.
+
+    Preserves underscores and hyphens while transliterating diacritics and
+    non-decomposing Latin letters (e.g. 'Wrocław' -> 'wroclaw', 'Łódź' -> 'lodz',
+    'København' -> 'kobenhavn', 'München' -> 'munchen').
+    For purely non-Latin city names (e.g. '東京', 'Москва'), resolves via GeoNames
+    to an ASCII slug or falls back to a deterministic hash slug when alphanumeric
+    characters are present.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    ascii_text = _transliterate_to_ascii(raw)
+    slug = re.sub(r"[^a-z0-9_-]", "", ascii_text)
+    if slug:
+        return slug
+    if not any(ch.isalnum() for ch in raw):
+        return ""
+    resolved_name, _, _ = resolve_city_identity(raw)
+    resolved_ascii = _transliterate_to_ascii(resolved_name)
+    resolved_slug = re.sub(r"[^a-z0-9_-]", "", resolved_ascii)
+    if resolved_slug:
+        return resolved_slug
+    h = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+    return f"city-{h}"
 
 
 def resolve_city_identity(

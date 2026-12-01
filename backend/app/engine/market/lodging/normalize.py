@@ -6,12 +6,11 @@ and property name canonicalization without hardcoded assumptions.
 
 import re
 import unicodedata
+
+from app.db.models import FXRateModel
+from app.domain.reference.iso_currencies import COUNTRY_TO_CURRENCY
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.models import FXRateModel
-
-
-from app.domain.reference.iso_currencies import COUNTRY_TO_CURRENCY
 
 # Build set of all unique standard ISO 4217 currency codes
 ALL_ISO_CURRENCIES: set[str] = set(COUNTRY_TO_CURRENCY.values())

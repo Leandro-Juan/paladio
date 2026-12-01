@@ -1,12 +1,24 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import suppress
 import json
 import logging
-from typing import Any, Optional
+from contextlib import suppress
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
+import httpx
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
+from mcp.server.fastmcp.exceptions import FastMCPError
+from mcp.shared.exceptions import McpError
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.events import AgentClientMessage, AgentServerEvent
@@ -18,8 +30,8 @@ from app.agent.session import (
 )
 from app.application.trip_editing.trip_service import TripService
 from app.core.access import TripAccessLevel, assert_trip_access
-from app.db.session import get_db
 from app.core.redis import get_redis
+from app.db.session import get_db
 from app.mcp.auth import resolve_user_from_jwt
 from app.mcp.context import with_user_context
 from app.mcp.proposals import consume_proposal, get_proposal
@@ -34,7 +46,7 @@ router = APIRouter(tags=["Trip Agent"])
 async def trip_agent_websocket(
     websocket: WebSocket,
     trip_id: str,
-    db: AsyncSession = Depends(get_db),
+    db: Annotated[AsyncSession, Depends(get_db)],
 ):
     # 1. Extract authentication token
     token = (
@@ -59,7 +71,7 @@ async def trip_agent_websocket(
     # 2. Assert trip access
     try:
         await assert_trip_access(user, trip_id, TripAccessLevel.VIEWER, db)
-    except Exception as e:
+    except (HTTPException, SQLAlchemyError, ValueError, OSError) as e:
         logger.warning(
             f"TripAgent WS connection unauthorized for user {user.id} on trip {trip_id}: {e}"
         )
@@ -70,9 +82,9 @@ async def trip_agent_websocket(
     logger.info(f"TripAgent WS connected: trip={trip_id}, user={user.id}")
 
     runner = TripAgentRunner()
-    active_turn_task: Optional[asyncio.Task] = None
-    cancel_event: Optional[asyncio.Event] = None
-    pubsub_task: Optional[asyncio.Task] = None
+    active_turn_task: asyncio.Task | None = None
+    cancel_event: asyncio.Event | None = None
+    pubsub_task: asyncio.Task | None = None
 
     # 3. Dedicated Redis pub/sub listener for paladio:trip:{trip_id}
     async def _trip_events_listener():
@@ -95,11 +107,20 @@ async def trip_agent_websocket(
                             changed_stop_ids=payload.get("changed_stop_ids"),
                         )
                         await websocket.send_text(ev.model_dump_json())
-                    except Exception as parse_err:
+                    except WebSocketDisconnect:
+                        break
+                    except (
+                        ValueError,
+                        TypeError,
+                        KeyError,
+                        AttributeError,
+                        RuntimeError,
+                        OSError,
+                    ) as parse_err:
                         logger.debug(f"Error parsing trip event: {parse_err}")
         except asyncio.CancelledError:
             pass
-        except Exception as e:
+        except (RedisError, OSError, RuntimeError) as e:
             logger.warning(f"Pubsub listener error for trip {trip_id}: {e}")
 
     pubsub_task = asyncio.create_task(_trip_events_listener())
@@ -111,7 +132,7 @@ async def trip_agent_websocket(
             try:
                 data = json.loads(raw_text)
                 client_msg = AgentClientMessage.model_validate(data)
-            except Exception as e:
+            except (ValueError, TypeError) as e:
                 err_ev = AgentServerEvent(
                     event="error",
                     message=f"Invalid message format: {e}",
@@ -136,7 +157,9 @@ async def trip_agent_websocket(
                 cancel_event = await register_cancel_token(trip_id)
 
                 async def _run_turn_task(
-                    message_text: str, ui_ctx: Optional[dict[str, Any]]
+                    message_text: str,
+                    ui_ctx: dict[str, Any] | None,
+                    turn_cancel_event: asyncio.Event | None,
                 ):
                     try:
                         async for ev in runner.run_turn(
@@ -145,11 +168,11 @@ async def trip_agent_websocket(
                             session=db,
                             user_message=message_text,
                             ui_context=ui_ctx,
-                            cancel_event=cancel_event,
+                            cancel_event=turn_cancel_event,
                         ):
                             await websocket.send_text(ev.model_dump_json())
                     except Exception as turn_err:
-                        logger.exception(f"Turn error for trip {trip_id}: {turn_err}")
+                        logger.exception("Turn error for trip %s", trip_id)
                         err_ev = AgentServerEvent(
                             event="error", message=str(turn_err), code="TURN_FAILED"
                         )
@@ -158,7 +181,11 @@ async def trip_agent_websocket(
                         await unregister_cancel_token(trip_id)
 
                 active_turn_task = asyncio.create_task(
-                    _run_turn_task(client_msg.message or "", client_msg.ui_context)
+                    _run_turn_task(
+                        client_msg.message or "",
+                        client_msg.ui_context,
+                        cancel_event,
+                    )
                 )
 
             # B) Cancel
@@ -231,7 +258,23 @@ async def trip_agent_websocket(
                             data=res_dict.get("data"),
                         )
                         await websocket.send_text(ok_ev.model_dump_json())
-                    except Exception as e:
+                    except WebSocketDisconnect:
+                        raise
+                    except (
+                        FastMCPError,
+                        McpError,
+                        HTTPException,
+                        SQLAlchemyError,
+                        RedisError,
+                        httpx.HTTPError,
+                        OSError,
+                        RuntimeError,
+                        ValueError,
+                        TypeError,
+                        LookupError,
+                        AttributeError,
+                        ArithmeticError,
+                    ) as e:
                         err_ev = AgentServerEvent(
                             event="error",
                             message=f"Approval execution failed: {e}",
@@ -259,7 +302,17 @@ async def trip_agent_websocket(
                         )
                     else:
                         await TripService.undo_last_change(trip_id, user, db)
-                except Exception as undo_err:
+                except (
+                    HTTPException,
+                    SQLAlchemyError,
+                    RedisError,
+                    OSError,
+                    RuntimeError,
+                    ValueError,
+                    TypeError,
+                    LookupError,
+                    AttributeError,
+                ) as undo_err:
                     err_ev = AgentServerEvent(
                         event="error",
                         message=f"Undo failed: {undo_err}",

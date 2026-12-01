@@ -1,3 +1,0 @@
-{
-  "ignoreCommand": "bash -c '[ \"$VERCEL_GIT_COMMIT_REF\" = \"demo\" ] && exit 1 || exit 0'"
-}

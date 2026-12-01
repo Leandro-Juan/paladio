@@ -3,6 +3,7 @@
 import json
 import uuid
 from typing import Any
+
 from app.core.redis import get_redis
 from app.mcp.schemas import ProposalData
 

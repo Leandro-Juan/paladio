@@ -22,8 +22,6 @@ logger = logging.getLogger(__name__)
 class TripPackageValidationError(Exception):
     """Raised when a .trip archive violates package integrity or structure."""
 
-    pass
-
 
 class TripUnpacker:
     """Safely inspects, validates, and unpacks a .trip archive file."""
@@ -111,9 +109,10 @@ class TripUnpacker:
                         target_path.mkdir(parents=True, exist_ok=True)
                     else:
                         target_path.parent.mkdir(parents=True, exist_ok=True)
-                        with zf.open(member) as source, open(
-                            target_path, "wb"
-                        ) as target:
+                        with (
+                            zf.open(member) as source,
+                            open(target_path, "wb") as target,
+                        ):
                             target.write(source.read())
                         extracted_files.append(target_path)
 

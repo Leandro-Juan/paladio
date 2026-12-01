@@ -39,5 +39,7 @@ export function SanitizedImage({ src, alt = '', ...props }: SanitizedImageProps)
     return null;
   }
 
+  // Imperative sanitized blob/HTTP src assignment via ref prevents passing raw src at render time.
+  // eslint-disable-next-line @next/next/no-img-element
   return <img ref={imgRef} alt={alt} {...props} />;
 }

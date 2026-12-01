@@ -39,7 +39,7 @@ Set these variables in `.env` (or container environment overrides) before runnin
 | `PALADIO_API_TOKEN` | Unset | For MCP `stdio` | Bearer secret used when running `python -m app.mcp` over `stdio` |
 | `API_PORT` / `FRONTEND_PORT` | `8000` / `3000` | No | Host port overrides read at runtime by `docker-compose.yml` and Next.js `RootLayout` |
 | `PALADIO_PUBLIC_API_URL` | Unset (auto-derived from browser host + `API_PORT`) | Reverse proxy setups | Full public API base URL injected at runtime (e.g. `https://paladio.example.com/api`) |
-| `PALADIO_VERSION` | `latest` | No | Image tag for `paladio-api` and `paladio-frontend` in `docker-compose.yml` |
+| `PALADIO_VERSION` | `latest` | No | Image tag for `paladio-api` and `paladio-frontend` in `docker-compose.yml` (`latest` for official releases, `edge` for `main`, or a pinned version such as `3.0.0`) |
 | `PALADIO_API_IMAGE` / `PALADIO_FRONTEND_IMAGE` | `ghcr.io/leandro-juan/paladio-api` / `ghcr.io/leandro-juan/paladio-frontend` | No | Registry image overrides for `migrate`/`api`/`worker`/`beat` and `frontend` in `docker-compose.yml` |
 | `VALHALLA_TILE_URLS` | Monaco Geofabrik seed extract | No | Initial `.osm.pbf` URL(s) compiled by `valhalla` when `/custom_files` is empty |
 | `PALADIO_DATA_DIR` | `.local/data` (repo) / `/data` (Docker `appdata` volume) | No | Base runtime directory for `.jwt_secret`, `.wallet_key`, `trip_photos`, `wallet_attachments`, and Celery Beat schedule |

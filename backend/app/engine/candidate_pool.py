@@ -13,12 +13,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
+from pydantic import BaseModel, ConfigDict, Field
+
 from app.domain.entities.poi import Poi
 from app.domain.interfaces.poi_repository import IPoiRepository
 from app.engine.scoring.learned_ranker import TasteRankerModel
 from app.engine.scoring.semantic_learning import SemanticLearningEngine
 from app.schemas.itinerary import TravelConstraints
-from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 
@@ -262,7 +263,7 @@ def compute_taste_score(
     # 6. Deterministic seeded exploration bonus (uncertainty-driven to avoid filter bubbles)
     unc = float((tp.get("tag_uncertainties") or {}).get(tax_cat, 0.0))
     if unc > 0.12:
-        h = zlib.crc32(f"{tp.get('version', 1)}:{poi.id or poi.name}".encode("utf-8"))
+        h = zlib.crc32(f"{tp.get('version', 1)}:{poi.id or poi.name}".encode())
         if (h % 100) < 15:
             t_score += min(12.0, unc * 45.0)
 
@@ -517,8 +518,7 @@ def _add_or_update_pool(
                             and cand.iconicity_score > existing.iconicity_score
                         ):
                             del pool[existing_id]
-                            if e_norm in name_to_id:
-                                del name_to_id[e_norm]
+                            name_to_id.pop(e_norm, None)
                             pool[cand.id] = cand
                             name_to_id[norm_name] = cand.id
                         return
@@ -659,10 +659,11 @@ async def build_candidate_pool(
         for c in pool.values():
             c_id = c.id.lower()
             c_name = c.name.lower()
-            if c_id in mand_names or c_name in mand_names:
-                c.is_mandatory = True
-            elif not c.is_meal_spot and any(
-                len(m) >= 4 and m in c_name for m in mand_names
+            if (
+                c_id in mand_names
+                or c_name in mand_names
+                or not c.is_meal_spot
+                and any(len(m) >= 4 and m in c_name for m in mand_names)
             ):
                 c.is_mandatory = True
 

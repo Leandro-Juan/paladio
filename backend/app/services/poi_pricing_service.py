@@ -66,7 +66,6 @@ _WIKIDATA_CATALOG: dict[str, VerifiedPoiPrice] = {}
 
 def _ensure_catalog_initialized() -> None:
     """Lazily populates in-memory catalog from seed definitions if not yet loaded."""
-    global _NORMALIZED_CATALOG, _WIKIDATA_CATALOG
     if _NORMALIZED_CATALOG:
         return
 
@@ -91,20 +90,18 @@ _CITY_CURRENCY_CACHE: dict[str, str] = {}
 
 def _ensure_city_currencies_initialized() -> None:
     """Lazily populates in-memory city currency cache dynamically from PostgreSQL if empty."""
-    global _CITY_CURRENCY_CACHE
     if _CITY_CURRENCY_CACHE:
         return
     try:
         import asyncio
 
+        from app.db.session import DATABASE_URL, async_session
         from sqlalchemy.ext.asyncio import (
             AsyncSession,
             async_sessionmaker,
             create_async_engine,
         )
         from sqlalchemy.pool import NullPool
-
-        from app.db.session import DATABASE_URL, async_session
 
         async def _fetch_on_current_pool():
             async with async_session() as session:
@@ -275,7 +272,6 @@ class PoiPricingService:
     @classmethod
     async def load_catalog_from_db(cls, session: AsyncSession) -> int:
         """Load catalog from PostgreSQL poi_price_catalog table into memory."""
-        global _NORMALIZED_CATALOG, _WIKIDATA_CATALOG
         res = await session.execute(select(PoiPriceCatalogModel))
         rows = res.scalars().all()
         count = 0
@@ -294,7 +290,6 @@ class PoiPricingService:
                 _WIKIDATA_CATALOG[row.wikidata_id] = vp
             count += 1
         # Dynamically populate city currencies from PostgreSQL cities table
-        global _CITY_CURRENCY_CACHE
         city_res = await session.execute(
             select(CityModel.id, CityModel.name, CityModel.aliases, CityModel.currency)
         )
@@ -375,7 +370,7 @@ class PoiPricingService:
 
         # Tier 3: Check Wikivoyage listing price
         if wikivoyage_price:
-            wv_cost, wv_free = parse_wikivoyage_price(wikivoyage_price, city=city)
+            wv_cost, _wv_free = parse_wikivoyage_price(wikivoyage_price, city=city)
             if wv_cost is not None:
                 return wv_cost, False, "wikivoyage_listing"
 

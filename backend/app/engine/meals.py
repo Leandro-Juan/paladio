@@ -14,12 +14,12 @@ from app.domain.entities.poi import (
     ScheduledPoi,
     TransitLeg,
 )
-from app.engine.transit_matrix import haversine_distance
 from app.engine.candidate_pool import CandidatePoi
 from app.engine.exceptions import ItineraryInfeasible
 from app.engine.rhythm import RhythmProfile, get_meal_time_window
 from app.engine.selection import normalize_poi_name
 from app.engine.taxonomy import CANONICAL_CATEGORIES
+from app.engine.transit_matrix import haversine_distance
 from app.schemas.itinerary import TravelConstraints
 
 _HEAVY_CULTURAL_CATS = frozenset({"museum", "art_gallery", "gallery"})
@@ -219,10 +219,10 @@ def _time_str_to_mins(t_str: str | None) -> int | None:
         return None
 
 
-def _mins_to_time_str(mins: int | float | None) -> str:
+def _mins_to_time_str(mins: float | None) -> str:
     if mins is None:
         return "--:--"
-    mins_total = int(round(float(mins)))
+    mins_total = round(float(mins))
     h = (mins_total // 60) % 24
     m = mins_total % 60
     return f"{h:02d}:{m:02d}"
@@ -433,6 +433,17 @@ def snap_corridor_meals(
 
         def _score_candidates(
             relax_level: int,
+            *,
+            _target_arr: int = target_arr,
+            _slot: str = slot,
+            _meal_duration: int = meal_duration,
+            _slot_window: tuple[int, int] | None = slot_window,
+            _lat_prev: float = lat_prev,
+            _lon_prev: float = lon_prev,
+            _lat_next: float = lat_next,
+            _lon_next: float = lon_next,
+            _d_direct: float = d_direct,
+            _preferred_cuisines: list[str] = preferred_cuisines,
         ) -> list[tuple[float, CandidatePoi | Poi, float, float]]:
             tier_scored: list[tuple[float, CandidatePoi | Poi, float, float]] = []
             for cand in dining_candidates:
@@ -481,14 +492,14 @@ def snap_corridor_meals(
                             and len(windows[day_weekday]) >= 2
                         ):
                             eff_target = (
-                                min(target_arr, 870)
-                                if (slot == "lunch" and relax_level >= 1)
-                                else target_arr
+                                min(_target_arr, 870)
+                                if (_slot == "lunch" and relax_level >= 1)
+                                else _target_arr
                             )
                             window_open = any(
                                 not (
                                     eff_target < iv_o - 15
-                                    or (eff_target + meal_duration) > iv_c + 15
+                                    or (eff_target + _meal_duration) > iv_c + 15
                                 )
                                 for iv_o, iv_c in windows[day_weekday]
                             )
@@ -496,27 +507,29 @@ def snap_corridor_meals(
                                 continue
                         else:
                             slot_end = (
-                                slot_window[1] if slot_window else target_arr + 120
+                                _slot_window[1] if _slot_window else _target_arr + 120
                             )
-                            slot_start = slot_window[0] if slot_window else target_arr
+                            slot_start = (
+                                _slot_window[0] if _slot_window else _target_arr
+                            )
                             if not (o_time == 0 and c_time in (0, 1440)) and (
                                 c_time < slot_start + 30 or o_time > slot_end - 30
                             ):
                                 continue  # Closed during meal time
 
-                if slot == "breakfast":
+                if _slot == "breakfast":
                     max_open = (
                         540 if relax_level == 0 else (570 if relax_level == 1 else 600)
                     )
                     if o_time > 0 and o_time > max_open:
                         continue
 
-                d_from_prev = haversine_distance(lat_prev, lon_prev, c_lat, c_lon)
-                d_to_next = haversine_distance(c_lat, c_lon, lat_next, lon_next)
-                detour_km = max(0.0, (d_from_prev + d_to_next) - d_direct)
+                d_from_prev = haversine_distance(_lat_prev, _lon_prev, c_lat, c_lon)
+                d_to_next = haversine_distance(c_lat, c_lon, _lat_next, _lon_next)
+                detour_km = max(0.0, (d_from_prev + d_to_next) - _d_direct)
                 d_to_hotel = haversine_distance(c_lat, c_lon, depot_lat, depot_lon)
 
-                if slot == "dinner":
+                if _slot == "dinner":
                     if relax_level == 0:
                         if d_from_prev > 3.0:
                             continue
@@ -533,7 +546,7 @@ def snap_corridor_meals(
                         if d_to_hotel > 12.0 and d_from_prev > 12.0:
                             continue
                         dist_penalty = 8.0 * d_to_hotel + 4.0 * d_from_prev
-                elif slot == "breakfast":
+                elif _slot == "breakfast":
                     max_hotel_km = (
                         2.5 if relax_level == 0 else (4.5 if relax_level == 1 else 8.0)
                     )
@@ -564,8 +577,8 @@ def snap_corridor_meals(
                 quality_score = base_taste + iconicity * 20.0
 
                 cand_name_lower = cand.name.lower()
-                if preferred_cuisines and any(
-                    pc in cand_name_lower for pc in preferred_cuisines
+                if _preferred_cuisines and any(
+                    pc in cand_name_lower for pc in _preferred_cuisines
                 ):
                     quality_score += 25.0
 

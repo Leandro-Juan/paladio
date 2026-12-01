@@ -260,9 +260,9 @@ except ImportError:
             curr_time = window_starts[start_node] + dwell_times[start_node]
             while unvisited:
 
-                def node_metric(v):
-                    transit = durations[curr * n + v]
-                    reach = curr_time + transit
+                def node_metric(v, c=curr, ct=curr_time):
+                    transit = durations[c * n + v]
+                    reach = ct + transit
                     if reach > window_ends[v]:
                         penalty = penalty_weight * (reach - window_ends[v]) ** 2
                     elif reach < window_starts[v]:

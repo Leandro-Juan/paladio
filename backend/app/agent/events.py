@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Literal, Optional
+from typing import Any, Literal
+
 from pydantic import BaseModel, Field
 
 # Server-to-Client Event Types
@@ -35,45 +36,45 @@ class AgentServerEvent(BaseModel):
     timestamp: float = Field(default_factory=time.time)
 
     # Payload fields depending on event type
-    token: Optional[str] = None
+    token: str | None = None
 
     # tool_call
-    call_id: Optional[str] = None
-    tool: Optional[str] = None
-    args: Optional[dict[str, Any]] = None
+    call_id: str | None = None
+    tool: str | None = None
+    args: dict[str, Any] | None = None
 
     # tool_result
-    ok: Optional[bool] = None
-    summary: Optional[str] = None
-    change_set: Optional[dict[str, Any]] = None
-    data: Optional[Any] = None
+    ok: bool | None = None
+    summary: str | None = None
+    change_set: dict[str, Any] | None = None
+    data: Any | None = None
 
     # proposal
-    proposal_id: Optional[str] = None
-    diff: Optional[dict[str, Any]] = None
-    expires_in_seconds: Optional[int] = None
+    proposal_id: str | None = None
+    diff: dict[str, Any] | None = None
+    expires_in_seconds: int | None = None
 
     # trip_updated
-    revision: Optional[int] = None
-    undo_token: Optional[str] = None
-    affected_days: Optional[list[int]] = None
-    changed_stop_ids: Optional[list[str]] = None
+    revision: int | None = None
+    undo_token: str | None = None
+    affected_days: list[int] | None = None
+    changed_stop_ids: list[str] | None = None
 
     # warning / error
-    message: Optional[str] = None
-    code: Optional[str] = None
+    message: str | None = None
+    code: str | None = None
 
     # turn_done
-    final_text: Optional[str] = None
-    tools_called: Optional[list[str]] = None
+    final_text: str | None = None
+    tools_called: list[str] | None = None
 
 
 class AgentClientMessage(BaseModel):
     """Message received from client over WebSocket."""
 
     type: ClientMessageType
-    message: Optional[str] = None
-    proposal_id: Optional[str] = None
-    ui_context: Optional[dict[str, Any]] = None
-    undo_token: Optional[str] = None
-    revision: Optional[int] = None
+    message: str | None = None
+    proposal_id: str | None = None
+    ui_context: dict[str, Any] | None = None
+    undo_token: str | None = None
+    revision: int | None = None

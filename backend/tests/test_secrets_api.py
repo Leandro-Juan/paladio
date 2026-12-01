@@ -1,13 +1,12 @@
 import uuid
 
 import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete
-
 from app.core.security import create_access_token
 from app.db.models import SystemConfigModel, UserModel
 from app.db.session import get_db
 from app.main import app
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import delete
 
 
 @pytest.mark.asyncio

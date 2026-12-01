@@ -311,7 +311,7 @@ def get_currency_exponent(currency: str) -> int:
 def to_minor_units(amount: float, currency: str) -> int:
     """Converts a major currency float to integer minor units."""
     exp = get_currency_exponent(currency)
-    return int(round(amount * (10**exp)))
+    return round(amount * (10**exp))
 
 
 def from_minor_units(amount_minor: int, currency: str) -> float:

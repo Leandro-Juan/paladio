@@ -7,6 +7,7 @@ Create Date: 2026-09-09 17:50:00.000000
 """
 
 from collections.abc import Sequence
+
 from alembic import op
 
 # revision identifiers, used by Alembic.

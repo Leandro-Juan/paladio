@@ -9,9 +9,12 @@ Integrates paladio_core per-day solver with:
 """
 
 import asyncio
+import itertools
 import logging
 from collections.abc import Callable
 from typing import Any
+
+from pydantic import BaseModel, Field
 
 from app.domain.entities.poi import (
     Itinerary,
@@ -28,7 +31,6 @@ from app.engine.day_assignment import (
     compute_surplus_quota,
 )
 from app.engine.feasibility import probe_mandatory_feasibility
-from app.engine.transit_matrix import haversine_distance
 from app.engine.meals import (
     _extract_base_venue_name,
     _identify_meal_indices,
@@ -38,15 +40,15 @@ from app.engine.meals import (
     snap_corridor_meals,
     verify_day_schedule,
 )
-from app.engine.selection import normalize_poi_name
 from app.engine.rhythm import RhythmProfile
+from app.engine.selection import normalize_poi_name
+from app.engine.transit_matrix import haversine_distance
 from app.infrastructure.engine.struct_mapper import (
     build_cpp_pois,
     build_optimization_config,
     flatten_transit_matrix,
 )
 from app.schemas.itinerary import PacePreference, TravelConstraints
-from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -134,9 +136,8 @@ def _two_opt_smooth_path(
             if o_m != -1 and curr_m < o_m:
                 curr_m = o_m
             arr_times.append(curr_m)
-            if o_m != -1 and c_m != -1 and c_m > o_m:
-                if curr_m + dur > c_m:
-                    return False, 100000, []
+            if o_m != -1 and c_m != -1 and c_m > o_m and curr_m + dur > c_m:
+                return False, 100000, []
             curr_m += dur
 
         if curr_m > assigned_day.end_time_mins + 15:
@@ -267,7 +268,7 @@ def _smooth_post_snap_itinerary(
     def _museum_stack_count(steps: list[ScheduledPoi]) -> int:
         direct = sum(
             1
-            for a, b in zip(steps, steps[1:])
+            for a, b in itertools.pairwise(steps)
             if _is_intensive_museum(a) and _is_intensive_museum(b)
         )
         sights_only = [
@@ -284,7 +285,7 @@ def _smooth_post_snap_itinerary(
         ]
         sight_adj = sum(
             1
-            for a, b in zip(sights_only, sights_only[1:])
+            for a, b in itertools.pairwise(sights_only)
             if _is_intensive_museum(a) and _is_intensive_museum(b)
         )
         return direct * 2 + sight_adj

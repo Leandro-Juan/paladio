@@ -9,8 +9,8 @@ Evaluates generated itineraries against realism rules:
 Emits typed CriticIssues and computes the deterministic objective score J.
 """
 
-from enum import Enum
 import logging
+from enum import Enum
 from typing import Any
 
 from app.engine.transit_matrix import haversine_distance

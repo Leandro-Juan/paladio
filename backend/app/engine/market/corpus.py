@@ -139,7 +139,7 @@ async def backfill_route_corpus(
     corpus_status.min_price_cents = min_cents
     corpus_status.max_price_cents = max_cents
     corpus_status.median_price_cents = (
-        int(round((min_cents + max_cents) / 2)) if min_cents and max_cents else None
+        round((min_cents + max_cents) / 2) if min_cents and max_cents else None
     )
     corpus_status.error_message = None
     corpus_status.last_backfill_at = now
@@ -241,11 +241,11 @@ async def get_top_candidate_deal_dates(
     from stored market price ticks to target hotel pre-warming.
     Zero synthetic or hardcoded data.
     """
-    from datetime import date
+
     from app.db.models import MarketPriceTickModel
     from sqlalchemy import func
 
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     stmt = (
         select(
             MarketPriceTickModel.depart_date,

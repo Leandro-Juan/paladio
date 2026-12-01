@@ -8,11 +8,10 @@ from __future__ import annotations
 import logging
 import math
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.db.models import AttractionModel, CityModel
 from app.engine.scoring.features import CATEGORY_TO_TAG, TAG_KEYS
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

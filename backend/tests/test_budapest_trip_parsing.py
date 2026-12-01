@@ -1,9 +1,10 @@
 from unittest.mock import AsyncMock, MagicMock
-import pytest
 
+import pytest
 from app.infrastructure.swarm.swarm_session_adapter import SwarmSessionAdapter
 from app.swarm.agents.ticket_parser import ticket_parser_node
 from app.swarm.nodes.constraint_builder import assemble_constraints_node
+
 from tests.fixtures.mock_tickets import generate_mock_tickets
 
 

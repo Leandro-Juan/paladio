@@ -94,11 +94,11 @@ class _GeoCity:
     """Memory-compact city record (~5x smaller than raw geonamescache dicts)."""
 
     __slots__ = (
-        "name",
-        "norm_name",
+        "countrycode",
         "latitude",
         "longitude",
-        "countrycode",
+        "name",
+        "norm_name",
         "population",
     )
 
@@ -190,7 +190,7 @@ class AirportService:
 
         # Sort airports in multi-airport cities dynamically by commercial scale:
         # Prioritize "International" / "Intercontinental" in name, then elevation
-        for norm_c, ap_list in self._city_to_airports.items():
+        for ap_list in self._city_to_airports.values():
             ap_list.sort(
                 key=lambda x: (
                     0

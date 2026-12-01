@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import AsyncSession
 
+import pytest
+from app.agent.runner import TripAgentRunner
 from app.core.security import create_access_token
 from app.db.models import TripModel, UserModel
 from app.main import app
 from app.mcp.proposals import create_proposal
-from app.agent.runner import TripAgentRunner
+from fastapi.testclient import TestClient
 from pydantic_ai.models.test import TestModel
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.websockets import WebSocketDisconnect
 
 
 @pytest.fixture
@@ -104,23 +105,29 @@ def test_ws_auth_and_idor_protection(ws_test_trip):
     client = TestClient(app)
 
     # 1. No token -> rejected
-    with pytest.raises(Exception):
-        with client.websocket_connect(f"/api/ws/trip-agent/{trip_id}") as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"/api/ws/trip-agent/{trip_id}") as ws,
+    ):
+        pass
 
     # 2. Invalid token -> rejected
-    with pytest.raises(Exception):
-        with client.websocket_connect(
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(
             f"/api/ws/trip-agent/{trip_id}?token=invalid.jwt.token"
-        ) as ws:
-            pass
+        ) as ws,
+    ):
+        pass
 
     # 3. IDOR: stranger accessing someone else's trip -> rejected
-    with pytest.raises(Exception):
-        with client.websocket_connect(
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(
             f"/api/ws/trip-agent/{trip_id}?token={stranger_token}"
-        ) as ws:
-            pass
+        ) as ws,
+    ):
+        pass
 
     # 4. Valid owner -> accepted cleanly
     with client.websocket_connect(

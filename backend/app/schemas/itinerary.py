@@ -2,9 +2,8 @@ import json
 from datetime import date, time
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
-
 from app.schemas.user import PacePreference
+from pydantic import BaseModel, Field, model_validator
 
 
 class FlightSegment(BaseModel):

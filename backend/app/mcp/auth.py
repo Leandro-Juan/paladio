@@ -1,12 +1,13 @@
 """MCP Authentication and Security Verification."""
 
 import os
-from starlette.requests import Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
-from app.core.security import decode_access_token
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import Request
+
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
+from app.core.security import decode_access_token
 from app.db.models import UserModel
 
 

@@ -1,6 +1,6 @@
 import pytest
-from httpx import AsyncClient
 from app.api.trips import _populate_initial_anchors
+from httpx import AsyncClient
 
 
 def test_populate_initial_anchors_multi_day():

@@ -1,11 +1,11 @@
 import uuid
-import pytest
-from httpx import AsyncClient
-from sqlalchemy import select
 
+import pytest
 from app.core.wallet_encryption import decrypt_wallet_secret
 from app.db.models import TripTicketModel
 from app.services.travel_document_scanner import parse_iata_bcbp
+from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 

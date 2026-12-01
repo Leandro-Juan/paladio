@@ -10,6 +10,8 @@ import logging
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
+from sqlalchemy import text
+
 from app.adapters.repositories.sql_city_repository import SqlCityRepository
 from app.db.session import async_session
 from app.domain.entities.city import City
@@ -22,7 +24,6 @@ from app.infrastructure.providers.osm_city_ingest import (
     geocode_city,
 )
 from app.utils.timezone_utils import cache_city_timezone
-from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +84,7 @@ def is_valid_embedding(emb: list[float] | None, dim: int = 768) -> bool:
         return False
     target = 1.0 / (dim**0.5)
     # Check if first and last elements match uniform dummy vector
-    if abs(emb[0] - target) < 1e-4 and abs(emb[-1] - target) < 1e-4:
-        return False
-    return True
+    return not (abs(emb[0] - target) < 0.0001 and abs(emb[-1] - target) < 0.0001)
 
 
 @dataclass

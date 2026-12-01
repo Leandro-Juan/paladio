@@ -7,8 +7,8 @@ descriptions in PostgreSQL, triggering fresh, authentic resolution.
 import asyncio
 import logging
 
-from app.db.session import async_session
 from app.db.models import AttractionModel
+from app.db.session import async_session
 from app.services.wikimedia_photo_resolver import WikimediaPhotoResolver
 
 logging.basicConfig(level=logging.INFO)
@@ -20,8 +20,9 @@ async def main():
 
     # 1. Clean Redis cache for affected POIs
     try:
-        import redis.asyncio as aioredis
         import os
+
+        import redis.asyncio as aioredis
 
         redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
         r = aioredis.from_url(redis_url, decode_responses=True)

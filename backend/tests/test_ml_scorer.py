@@ -1,8 +1,9 @@
+from unittest.mock import AsyncMock, MagicMock
+
 import numpy as np
 import pytest
-from unittest.mock import AsyncMock, MagicMock
 from app.domain.entities.poi import Poi
-from app.engine.scoring.features import PoiEncoder, TAG_KEYS
+from app.engine.scoring.features import TAG_KEYS, PoiEncoder
 from app.infrastructure.engine.ml_scorer import MLScorer
 from app.infrastructure.scoring.hybrid_scorer import HybridSovereignScorer
 

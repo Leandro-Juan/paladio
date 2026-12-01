@@ -2,16 +2,16 @@
 
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
-from app.application.trip_editing.trip_service import TripService
-from app.application.trip_editing.recompute import RecomputeService
-from app.application.trip_editing.schemas import ChangeSet, Change
-from app.mcp.context import get_user_context
-from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
-from app.mcp.proposals import create_proposal
-from app.api.weather import get_weather_forecast as api_get_weather
 from app.api.pois import search_pois as api_search_pois
+from app.api.weather import get_weather_forecast as api_get_weather
+from app.application.trip_editing.recompute import RecomputeService
+from app.application.trip_editing.schemas import Change, ChangeSet
+from app.application.trip_editing.trip_service import TripService
+from app.core.access import TripAccessLevel
+from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
+from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult
 from app.mcp.tools.pois import _extract_poi_items
 
 
@@ -21,7 +21,7 @@ async def get_weather_forecast(
 ) -> ToolResult:
     """Retrieves live multi-day weather forecast and environmental telemetry for the trip destination."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -66,7 +66,7 @@ async def suggest_weather_swaps(
 ) -> ToolResult:
     """Suggests indoor alternatives (museums, indoor markets, art galleries) for a rainy or stormy day."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -117,7 +117,7 @@ async def get_route_price_history(
 ) -> ToolResult:
     """Retrieves monitored flight or transit corridor price statistics."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -162,7 +162,7 @@ async def change_hotel_anchor(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
