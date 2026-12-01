@@ -4542,7 +4542,10 @@
     "wake_lock_tooltip": "画面を常時点灯します",
     "wifi_password_label": "Wi-Fi パスワード",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "ゾーン"
+    "zone": "ゾーン",
+    "err_scan_title": "スキャンエラー",
+    "err_scan_failed": "ドキュメントのスキャンに失敗しました。",
+    "err_scan_no_response": "スキャンの応答がありませんでした。"
   },
   "weather": {
     "air_quality": "空気質",

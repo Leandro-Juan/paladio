@@ -4542,7 +4542,10 @@
     "wake_lock_tooltip": "Lo schermo resterà attivo",
     "wifi_password_label": "Password Wi-Fi",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "ZONA"
+    "zone": "ZONA",
+    "err_scan_title": "Errore di scansione",
+    "err_scan_failed": "Impossibile scansionare il documento.",
+    "err_scan_no_response": "Nessuna risposta di scansione ricevuta."
   },
   "weather": {
     "air_quality": "Qualità dell'Aria",

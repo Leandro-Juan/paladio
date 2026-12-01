@@ -4542,7 +4542,10 @@
     "wake_lock_tooltip": "Screen will stay awake",
     "wifi_password_label": "Wi-Fi Password",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "ZONE"
+    "zone": "ZONE",
+    "err_scan_title": "Scan Error",
+    "err_scan_failed": "Failed to scan document.",
+    "err_scan_no_response": "No scan response received."
   },
   "weather": {
     "air_quality": "Air Quality",

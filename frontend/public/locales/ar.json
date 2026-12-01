@@ -4542,7 +4542,10 @@
     "wake_lock_tooltip": "ستبقى الشاشة مضاءة",
     "wifi_password_label": "كلمة مرور Wi-Fi",
     "wifi_ssid_prefix": "SSID: {ssid}",
-    "zone": "المنطقة"
+    "zone": "المنطقة",
+    "err_scan_title": "خطأ في المسح",
+    "err_scan_failed": "فشل مسح المستند.",
+    "err_scan_no_response": "لم يتم استلام استجابة من المسح."
   },
   "weather": {
     "air_quality": "جودة الهواء",
