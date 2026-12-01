@@ -2,8 +2,10 @@ import asyncio
 import logging
 import os
 import time
-from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
+from typing import Any, TypeVar
+
 import httpx
+from app.services.hardware_service import HardwareProfile, HardwareService
 from openai import AsyncOpenAI
 from pydantic import BaseModel
 from pydantic_ai import Agent
@@ -32,15 +34,13 @@ from pydantic_ai.settings import ModelSettings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.hardware_service import HardwareProfile, HardwareService
-
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
 CONFIG_KEY = "llm_config"
 
-SUPPORTED_PROVIDERS: Dict[str, Dict[str, Any]] = {
+SUPPORTED_PROVIDERS: dict[str, dict[str, Any]] = {
     "openai": {
         "name": "OpenAI",
         "default_base_url": "https://api.openai.com/v1",
@@ -179,7 +179,7 @@ SUPPORTED_PROVIDERS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-_ENV_KEY_PRIORITY: Tuple[str, ...] = (
+_ENV_KEY_PRIORITY: tuple[str, ...] = (
     "openai",
     "anthropic",
     "google",
@@ -193,7 +193,7 @@ _ENV_KEY_PRIORITY: Tuple[str, ...] = (
     "cerebras",
 )
 
-_PROVIDER_ENV_VARS: Dict[str, Tuple[str, ...]] = {
+_PROVIDER_ENV_VARS: dict[str, tuple[str, ...]] = {
     "openai": ("OPENAI_API_KEY",),
     "anthropic": ("ANTHROPIC_API_KEY",),
     "google": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
@@ -208,7 +208,7 @@ _PROVIDER_ENV_VARS: Dict[str, Tuple[str, ...]] = {
     "ollama": ("OLLAMA_API_KEY",),
 }
 
-_OPENAI_NON_CHAT_PREFIXES: Tuple[str, ...] = (
+_OPENAI_NON_CHAT_PREFIXES: tuple[str, ...] = (
     "whisper",
     "tts-",
     "dall-e",
@@ -223,7 +223,7 @@ _OPENAI_NON_CHAT_PREFIXES: Tuple[str, ...] = (
     "ft:",
 )
 
-_GOOGLE_NON_CHAT_TOKENS: Tuple[str, ...] = (
+_GOOGLE_NON_CHAT_TOKENS: tuple[str, ...] = (
     "embedding",
     "imagen",
     "veo",
@@ -236,11 +236,11 @@ _GOOGLE_NON_CHAT_TOKENS: Tuple[str, ...] = (
 class LLMConfig(BaseModel):
     provider: str = "ollama"
     model: str = "qwen2.5:3b"
-    api_key: Optional[str] = None
-    base_url: Optional[str] = None
+    api_key: str | None = None
+    base_url: str | None = None
 
 
-def mask_api_key(key: Optional[str]) -> Optional[str]:
+def mask_api_key(key: str | None) -> str | None:
     if not key or len(key) < 6:
         return "******" if key else None
     if len(key) <= 10:
@@ -248,14 +248,14 @@ def mask_api_key(key: Optional[str]) -> Optional[str]:
     return f"{key[:4]}...{key[-4:]}"
 
 
-def _is_masked_key(key: Optional[str]) -> bool:
+def _is_masked_key(key: str | None) -> bool:
     if not key:
         return True
     cleaned = key.strip()
     return not cleaned or cleaned == "******" or "..." in cleaned
 
 
-def _get_env_api_key(provider: str) -> Optional[str]:
+def _get_env_api_key(provider: str) -> str | None:
     for env_name in _PROVIDER_ENV_VARS.get(provider.lower().strip(), ()):
         val = os.getenv(env_name)
         if val and val.strip():
@@ -263,7 +263,7 @@ def _get_env_api_key(provider: str) -> Optional[str]:
     return None
 
 
-def resolve_ollama_base_url(custom_url: Optional[str] = None) -> str:
+def resolve_ollama_base_url(custom_url: str | None = None) -> str:
     env_url = os.getenv("OLLAMA_BASE_URL")
     if not custom_url or (
         env_url
@@ -280,25 +280,25 @@ def resolve_ollama_base_url(custom_url: Optional[str] = None) -> str:
     return url
 
 
-def _resolve_ollama_root_url(custom_url: Optional[str] = None) -> str:
+def _resolve_ollama_root_url(custom_url: str | None = None) -> str:
     v1_url = resolve_ollama_base_url(custom_url)
-    return v1_url[:-3] if v1_url.endswith("/v1") else v1_url
+    return v1_url.removesuffix("/v1")
 
 
 def _custom_openai_client(
-    base_url: Optional[str],
+    base_url: str | None,
     default_url: str,
-    api_key: Optional[str],
-) -> Optional[AsyncOpenAI]:
+    api_key: str | None,
+) -> AsyncOpenAI | None:
     clean_url = base_url.strip().rstrip("/") if base_url else ""
     if not clean_url or clean_url == default_url.rstrip("/"):
         return None
     return AsyncOpenAI(api_key=api_key or "api-key-not-set", base_url=clean_url)
 
 
-def _dedupe_preserve_order(items: List[str]) -> List[str]:
+def _dedupe_preserve_order(items: list[str]) -> list[str]:
     seen: set[str] = set()
-    out: List[str] = []
+    out: list[str] = []
     for item in items:
         if item and item not in seen:
             seen.add(item)
@@ -318,10 +318,10 @@ class LLMService:
     - If no API key is configured, it falls back to local Ollama.
     """
 
-    _cached_config: Optional[LLMConfig] = None
+    _cached_config: LLMConfig | None = None
 
     @classmethod
-    def get_default_ollama_config(cls, model_name: Optional[str] = None) -> LLMConfig:
+    def get_default_ollama_config(cls, model_name: str | None = None) -> LLMConfig:
         hardware = HardwareService.get_hardware_profile()
         model = (
             model_name
@@ -462,8 +462,8 @@ class LLMService:
         session: AsyncSession,
         provider: str,
         model: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
     ) -> LLMConfig:
         """Update and persist active LLM configuration in PostgreSQL."""
         from app.db.models import SystemConfigModel
@@ -482,10 +482,10 @@ class LLMService:
         result = await session.execute(stmt)
         record = result.scalar_one_or_none()
 
-        val: Dict[str, Any] = dict(record.value) if record and record.value else {}
-        provider_keys: Dict[str, str] = dict(val.get("provider_keys", {}))
-        provider_base_urls: Dict[str, str] = dict(val.get("provider_base_urls", {}))
-        provider_models: Dict[str, str] = dict(val.get("provider_models", {}))
+        val: dict[str, Any] = dict(record.value) if record and record.value else {}
+        provider_keys: dict[str, str] = dict(val.get("provider_keys", {}))
+        provider_base_urls: dict[str, str] = dict(val.get("provider_base_urls", {}))
+        provider_models: dict[str, str] = dict(val.get("provider_models", {}))
         existing_key = (
             val.get("api_key") if val.get("provider") == clean_provider else None
         )
@@ -506,7 +506,7 @@ class LLMService:
             stripped_url = base_url.strip()
             if stripped_url:
                 if clean_provider == "ollama":
-                    effective_base_url: Optional[str] = resolve_ollama_base_url(
+                    effective_base_url: str | None = resolve_ollama_base_url(
                         stripped_url
                     )
                 else:
@@ -577,10 +577,10 @@ class LLMService:
         if record is None or not record.value:
             return await cls.get_config_from_db(session)
 
-        val: Dict[str, Any] = dict(record.value)
-        provider_keys: Dict[str, str] = dict(val.get("provider_keys", {}))
-        provider_base_urls: Dict[str, str] = dict(val.get("provider_base_urls", {}))
-        provider_models: Dict[str, str] = dict(val.get("provider_models", {}))
+        val: dict[str, Any] = dict(record.value)
+        provider_keys: dict[str, str] = dict(val.get("provider_keys", {}))
+        provider_base_urls: dict[str, str] = dict(val.get("provider_base_urls", {}))
+        provider_models: dict[str, str] = dict(val.get("provider_models", {}))
 
         provider_keys.pop(clean_provider, None)
         provider_base_urls.pop(clean_provider, None)
@@ -613,7 +613,7 @@ class LLMService:
     @classmethod
     async def get_configured_providers(
         cls, session: AsyncSession
-    ) -> Dict[str, Dict[str, Any]]:
+    ) -> dict[str, dict[str, Any]]:
         """
         Scan database records, active configuration, and environment variables
         to return an exhaustive map of all ready/configured providers and their available models.
@@ -624,13 +624,13 @@ class LLMService:
         result = await session.execute(stmt)
         record = result.scalar_one_or_none()
 
-        db_provider_keys: Dict[str, str] = {}
-        provider_base_urls: Dict[str, str] = {}
-        provider_models: Dict[str, str] = {}
+        db_provider_keys: dict[str, str] = {}
+        provider_base_urls: dict[str, str] = {}
+        provider_models: dict[str, str] = {}
         hardware = HardwareService.get_hardware_profile()
         active_provider = "ollama"
         active_model = hardware.recommended_model
-        active_base_url: Optional[str] = None
+        active_base_url: str | None = None
 
         if record and record.value:
             val = record.value
@@ -645,7 +645,7 @@ class LLMService:
             if val.get("provider") and active_base_url:
                 provider_base_urls[active_provider] = active_base_url
 
-        provider_keys: Dict[str, str] = dict(db_provider_keys)
+        provider_keys: dict[str, str] = dict(db_provider_keys)
         for prov_key in SUPPORTED_PROVIDERS:
             env_key = _get_env_api_key(prov_key)
             if env_key and prov_key not in provider_keys:
@@ -658,7 +658,7 @@ class LLMService:
             active_base_url if active_provider == "ollama" else None
         )
         ollama_root_url = _resolve_ollama_root_url(ollama_custom_url)
-        ollama_headers: Dict[str, str] = {}
+        ollama_headers: dict[str, str] = {}
         if provider_keys.get("ollama"):
             ollama_headers["Authorization"] = f"Bearer {provider_keys['ollama']}"
         try:
@@ -676,7 +676,7 @@ class LLMService:
         except Exception:
             ollama_reachable = False
 
-        result_map: Dict[str, Dict[str, Any]] = {}
+        result_map: dict[str, dict[str, Any]] = {}
         for prov_key, meta in SUPPORTED_PROVIDERS.items():
             is_active = prov_key == active_provider
             has_key = bool(provider_keys.get(prov_key))
@@ -957,8 +957,8 @@ class LLMService:
     @classmethod
     def get_model(
         cls,
-        config: Optional[LLMConfig] = None,
-        model_name: Optional[str] = None,
+        config: LLMConfig | None = None,
+        model_name: str | None = None,
     ) -> Model:
         """
         Synchronously resolves the active Model.
@@ -982,8 +982,8 @@ class LLMService:
     @classmethod
     async def get_model_async(
         cls,
-        session: Optional[AsyncSession] = None,
-        model_name: Optional[str] = None,
+        session: AsyncSession | None = None,
+        model_name: str | None = None,
     ) -> Model:
         """Asynchronously resolves the active Model, refreshing from database if session is provided."""
         if session is not None:
@@ -1007,10 +1007,10 @@ class LLMService:
     async def _resolve_provider_credentials(
         cls,
         provider: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        session: Optional[AsyncSession] = None,
-    ) -> Tuple[Optional[str], Optional[str]]:
+        api_key: str | None = None,
+        base_url: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> tuple[str | None, str | None]:
         """Resolve effective API key and base URL from explicit inputs, DB, cache, or env."""
         clean_provider = provider.lower().strip()
         meta = SUPPORTED_PROVIDERS.get(clean_provider, {})
@@ -1026,7 +1026,7 @@ class LLMService:
         )
         effective_base_url = explicit_base_url
 
-        db_val: Dict[str, Any] = {}
+        db_val: dict[str, Any] = {}
         if session is not None and (not effective_key or not effective_base_url):
             from app.db.models import SystemConfigModel
 
@@ -1100,10 +1100,10 @@ class LLMService:
         cls,
         provider: str,
         model: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        session: Optional[AsyncSession] = None,
-    ) -> Dict[str, Any]:
+        api_key: str | None = None,
+        base_url: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> dict[str, Any]:
         """
         Executes a lightweight verification prompt against the designated LLM endpoint.
         If api_key is omitted or masked, reuses the saved or environment key for this provider.
@@ -1177,10 +1177,10 @@ class LLMService:
     async def list_provider_models(
         cls,
         provider: str,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        session: Optional[AsyncSession] = None,
-    ) -> Dict[str, Any]:
+        api_key: str | None = None,
+        base_url: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> dict[str, Any]:
         """Query the live provider models catalog endpoint and return normalized model IDs."""
         clean_provider = provider.lower().strip()
         if clean_provider not in SUPPORTED_PROVIDERS:
@@ -1232,7 +1232,7 @@ class LLMService:
                 timeout=10.0,
                 headers={"User-Agent": "Paladio/3.0"},
             ) as client:
-                models: List[str] = []
+                models: list[str] = []
 
                 if clean_provider == "anthropic":
                     resp = await client.get(
@@ -1264,11 +1264,7 @@ class LLMService:
                         if methods is not None and "generateContent" not in methods:
                             continue
                         raw_name = str(item.get("name") or "")
-                        model_id = (
-                            raw_name[len("models/") :]
-                            if raw_name.startswith("models/")
-                            else raw_name
-                        )
+                        model_id = raw_name.removeprefix("models/")
                         if model_id and not any(
                             tok in model_id.lower() for tok in _GOOGLE_NON_CHAT_TOKENS
                         ):
@@ -1379,12 +1375,12 @@ class LLMService:
     @classmethod
     async def run_structured_extraction(
         cls,
-        output_type: Type[T],
+        output_type: type[T],
         prompt: str,
         instructions: str,
-        session: Optional[AsyncSession] = None,
+        session: AsyncSession | None = None,
         retries: int = 2,
-    ) -> Optional[T]:
+    ) -> T | None:
         """
         Universally executes a structured extraction task using the currently configured LLM.
         """
@@ -1410,8 +1406,8 @@ class LLMService:
     @classmethod
     async def unload_ollama_model(
         cls,
-        model_name: Optional[str] = None,
-        base_url: Optional[str] = None,
+        model_name: str | None = None,
+        base_url: str | None = None,
     ) -> bool:
         """
         Signals local Ollama daemon to immediately unload a resident model

@@ -5,6 +5,7 @@ import os
 import sys
 
 from app.db.session import async_session
+from app.domain.city_key import city_slug
 from app.services.transit_derivation_service import TransitDerivationService
 
 logging.basicConfig(
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 async def run_derive_transit(city: str) -> None:
-    city_lower = city.strip().lower()
+    city_lower = city_slug(city)
     gtfs_base = os.getenv("GTFS_BASE_DIR", "/gtfs_feeds")
     city_dir = os.path.join(gtfs_base, city_lower)
 
@@ -37,8 +38,8 @@ async def run_derive_transit(city: str) -> None:
             )
             logger.info(f"Capabilities: {result['capabilities']}")
             logger.info(f"Quality Report: {result['quality']}")
-        except Exception as e:
-            logger.exception(f"Derivation failed for '{city_lower}': {e}")
+        except Exception:
+            logger.exception("Derivation failed for '%s'", city_lower)
             sys.exit(1)
 
 

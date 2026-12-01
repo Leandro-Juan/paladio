@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -123,9 +124,13 @@ export default function SetupPage() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1.5rem' }}>
-            <img
+            <Image
               src="/logo.png"
               alt={t('common.paladio_logo')}
+              width={42}
+              height={42}
+              priority
+              unoptimized
               style={{ width: '42px', height: '42px', objectFit: 'contain' }}
             />
             <div>

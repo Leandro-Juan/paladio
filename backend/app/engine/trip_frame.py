@@ -7,11 +7,12 @@ pace preferences, arrival/departure flight buffers, meal windows, and budget sha
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from app.engine.currency import eur_to_usd, usd_to_eur
 from app.engine.rhythm import RhythmProfile
 from app.schemas.itinerary import TravelConstraints
 from app.schemas.user import PacePreference
-from pydantic import BaseModel, Field
 
 __all__ = [
     "DayFrame",
@@ -209,9 +210,7 @@ def build_trip_frame(
 
         if bp:
             if bp.get("start_time_mins") is not None:
-                start_time = int(
-                    round(0.5 * start_time + 0.5 * int(bp["start_time_mins"]))
-                )
+                start_time = round(0.5 * start_time + 0.5 * int(bp["start_time_mins"]))
             if bp.get("end_time_mins") is not None:
                 end_time = min(end_time, int(bp["end_time_mins"]))
 
@@ -245,8 +244,8 @@ def build_trip_frame(
             and not (is_arr or is_dep)
             and bp.get("preferred_stops_per_day") is not None
         ):
-            learned_stops = int(round(float(bp["preferred_stops_per_day"])))
-            max_a = max(1, min(6, int(round(0.5 * max_a + 0.5 * learned_stops))))
+            learned_stops = round(float(bp["preferred_stops_per_day"]))
+            max_a = max(1, min(6, round(0.5 * max_a + 0.5 * learned_stops)))
 
         total_anchors += max_a
 
@@ -273,26 +272,35 @@ def build_trip_frame(
                 ).lower()
                 if "breakfast" in m_type:
                     if (
-                        not is_arr
-                        or arrival_flight_mins is None
-                        or start_time <= b_start + 90
-                    ) and end_time >= b_start + 30:
-                        if "breakfast" not in day_meals:
-                            day_meals.append("breakfast")
-                            next_start = min(start_time, b_start)
-                            start_time = (
-                                max(arrival_buffered_start, next_start)
-                                if arrival_buffered_start is not None
-                                else next_start
-                            )
+                        (
+                            not is_arr
+                            or arrival_flight_mins is None
+                            or start_time <= b_start + 90
+                        )
+                        and end_time >= b_start + 30
+                        and "breakfast" not in day_meals
+                    ):
+                        day_meals.append("breakfast")
+                        next_start = min(start_time, b_start)
+                        start_time = (
+                            max(arrival_buffered_start, next_start)
+                            if arrival_buffered_start is not None
+                            else next_start
+                        )
                 elif "lunch" in m_type:
-                    if start_time <= l_start + 60 and end_time >= l_start + 60:
-                        if "lunch" not in day_meals:
-                            day_meals.append("lunch")
+                    if (
+                        start_time <= l_start + 60
+                        and end_time >= l_start + 60
+                        and "lunch" not in day_meals
+                    ):
+                        day_meals.append("lunch")
                 elif "dinner" in m_type:
-                    if start_time <= d_start + 90 and end_time >= d_start + 60:
-                        if "dinner" not in day_meals:
-                            day_meals.append("dinner")
+                    if (
+                        start_time <= d_start + 90
+                        and end_time >= d_start + 60
+                        and "dinner" not in day_meals
+                    ):
+                        day_meals.append("dinner")
                 else:
                     if m_type not in day_meals:
                         day_meals.append(m_type)

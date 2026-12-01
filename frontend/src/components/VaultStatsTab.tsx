@@ -147,7 +147,6 @@ function haversineDistanceKm(
 }
 
 export default function VaultStatsTab({
-  trips,
   completedTrips,
   onSelectDestination,
   getTripCoordinates,

@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
   Tooltip,
+  type TooltipContentProps,
   ResponsiveContainer,
   ReferenceLine,
   ReferenceArea,
@@ -76,19 +77,13 @@ export function PriceTrendGraph({
   p10Deal,
   p50Median,
   p90Peak,
-  verdict,
   corpus,
   currency = 'EUR',
-  isScanning = false,
-  isBackfilling = false,
-  onTriggerBackfill,
   earliestDate,
   latestDate,
-  minNights,
   maxNights,
 }: PriceTrendGraphProps) {
   const { t } = useTranslation();
-  const isBusy = isBackfilling || isScanning;
   const [directionView, setDirectionView] = useState<'both' | 'outbound' | 'return'>('both');
 
   const symbol = getCurrencyInfo(currency).symbol;
@@ -222,9 +217,13 @@ export function PriceTrendGraph({
   };
 
   // Shared tooltip renderer for synchronized scrubber
-  const renderSharedTooltip = ({ active, payload }: any) => {
+  const renderSharedTooltip = ({
+    active,
+    payload,
+  }: TooltipContentProps) => {
     if (!active || !payload || !payload.length) return null;
-    const d: ChartDataItem = payload[0].payload;
+    const d = payload[0]?.payload as ChartDataItem | undefined;
+    if (!d) return null;
     return (
       <div className={styles.tooltipContainer}>
         <div className={styles.tooltipHeader}>

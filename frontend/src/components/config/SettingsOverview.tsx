@@ -43,6 +43,7 @@ interface SettingsOverviewProps {
     localeCode?: string;
     currencyCode?: string;
     llmProvider?: string;
+    embeddingProvider?: string;
     gtfsCompiledCount?: number;
     userCount?: number;
     containerOnlineCount?: number;
@@ -117,6 +118,10 @@ export function SettingsOverview({
         return telemetrySummary.currencyCode ? { text: telemetrySummary.currencyCode, active: true } : null;
       case 'llm':
         return telemetrySummary.llmProvider ? { text: telemetrySummary.llmProvider.toUpperCase(), active: true } : null;
+      case 'embeddings':
+        return telemetrySummary.embeddingProvider
+          ? { text: telemetrySummary.embeddingProvider.toUpperCase(), active: true }
+          : null;
       case 'transit':
         return typeof telemetrySummary.gtfsCompiledCount === 'number'
           ? { text: t('config.badge_count_active', { count: telemetrySummary.gtfsCompiledCount }), active: telemetrySummary.gtfsCompiledCount > 0 }

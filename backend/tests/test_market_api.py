@@ -1,7 +1,8 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
-from httpx import AsyncClient, ASGITransport
-from datetime import date, timedelta
 from app.main import app
+from httpx import ASGITransport, AsyncClient
 
 
 @pytest.mark.asyncio
@@ -29,7 +30,7 @@ async def test_market_api_lifecycle(db_session):
         assert isinstance(routes, list)
 
         # 3. Create route
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         payload = {
             "origin_iata": "MAD",
             "destination_code": "FCO",
@@ -124,11 +125,12 @@ async def test_market_api_lifecycle(db_session):
 async def test_discard_deal_lifecycle(db_session, async_client):
     import uuid
     from datetime import datetime, timezone
+
     from app.db.models import (
-        DealEventModel,
         DealCandidateModel,
-        UserModel,
+        DealEventModel,
         DealWatchAlertModel,
+        UserModel,
     )
 
     user_id = f"test_user_{uuid.uuid4().hex[:8]}"
@@ -148,8 +150,8 @@ async def test_discard_deal_lifecycle(db_session, async_client):
         user_id=user_id,
         origin_iata="MAD",
         destinations=["FCO"],
-        earliest_date=date.today() + timedelta(days=5),
-        latest_date=date.today() + timedelta(days=20),
+        earliest_date=datetime.now(timezone.utc).date() + timedelta(days=5),
+        latest_date=datetime.now(timezone.utc).date() + timedelta(days=20),
         max_budget_cents=50000,
         is_active=True,
     )
@@ -161,8 +163,8 @@ async def test_discard_deal_lifecycle(db_session, async_client):
         idempotency_key=f"deal:test:{cand_id}",
         origin_iata="MAD",
         destination_code="FCO",
-        depart_date=date.today() + timedelta(days=7),
-        return_date=date.today() + timedelta(days=11),
+        depart_date=datetime.now(timezone.utc).date() + timedelta(days=7),
+        return_date=datetime.now(timezone.utc).date() + timedelta(days=11),
         currency="EUR",
         cached_flight_base_cents=4500,
         lodging_estimate_cents=20000,
@@ -176,8 +178,8 @@ async def test_discard_deal_lifecycle(db_session, async_client):
     await db_session.flush()
 
     deal_id = f"deal_{uuid.uuid4().hex[:8]}"
-    depart_dt = (date.today() + timedelta(days=7)).isoformat()
-    return_dt = (date.today() + timedelta(days=11)).isoformat()
+    depart_dt = (datetime.now(timezone.utc).date() + timedelta(days=7)).isoformat()
+    return_dt = (datetime.now(timezone.utc).date() + timedelta(days=11)).isoformat()
     deal = DealEventModel(
         id=deal_id,
         candidate_id=cand_id,
@@ -263,8 +265,8 @@ async def test_get_or_create_user_id_creates_operator(db_session):
 
 @pytest.mark.asyncio
 async def test_create_route_flexible_dates_and_duration():
-    from httpx import ASGITransport, AsyncClient
     from app.main import app
+    from httpx import ASGITransport, AsyncClient
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:

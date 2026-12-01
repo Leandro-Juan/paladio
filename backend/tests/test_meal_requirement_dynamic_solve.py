@@ -1,7 +1,7 @@
 from datetime import date, time
 from typing import Any
-import pytest
 
+import pytest
 from app.domain.entities.poi import Poi, PoiLocation
 from app.engine.day_assignment import AssignedDay
 from app.engine.solver import _normalize_meal_slot, solve_day_v2

@@ -35,7 +35,7 @@ def test_locale_files_parity_and_integrity():
     assert script_path.exists(), "validate_locales.py not found"
 
     res = subprocess.run(
-        [sys.executable, str(script_path)], capture_output=True, text=True
+        [sys.executable, str(script_path)], capture_output=True, text=True, check=False
     )
     assert res.returncode == 0, f"Validator failed:\n{res.stdout}\n{res.stderr}"
     assert "All locale dictionaries passed validation with 100% parity!" in res.stdout

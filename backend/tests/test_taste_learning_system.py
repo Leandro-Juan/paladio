@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 import pytest
-
 from app.application.taste.taste_service import TasteService
 from app.domain.entities.poi import Poi, PoiLocation
 from app.domain.entities.taste import (

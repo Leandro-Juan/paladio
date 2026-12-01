@@ -1,8 +1,8 @@
 import uuid
-import pytest
-from httpx import AsyncClient
 
+import pytest
 from app.services.trip_reoptimization_service import TripReoptimizationService
+from httpx import AsyncClient
 
 
 @pytest.mark.asyncio

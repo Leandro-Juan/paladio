@@ -5,6 +5,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 import httpx
 from app.db.models import TransitFareModel, TransitFareQuoteModel
@@ -335,6 +336,7 @@ class TransitFareService:
         Persists a resolved city transit fare into PostgreSQL.
         """
         import hashlib
+
         from app.utils.currency import to_minor_units
 
         curr = fare.currency or "EUR"
@@ -530,7 +532,7 @@ class TransitFareService:
         re.IGNORECASE,
     )
 
-    _CURR_MAP: dict[str, str] = {
+    _CURR_MAP: ClassVar[dict[str, str]] = {
         "€": "EUR",
         "£": "GBP",
         "$": "USD",
@@ -545,7 +547,7 @@ class TransitFareService:
         "KR": "SEK",
     }
 
-    _ISO_CURRENCIES: set[str] = {
+    _ISO_CURRENCIES: ClassVar[set[str]] = {
         "EUR",
         "GBP",
         "USD",

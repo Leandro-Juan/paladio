@@ -12,9 +12,6 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import desc, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.db.models import (
     CityModel,
     DealEventModel,
@@ -33,6 +30,8 @@ from app.engine.market.booking_links import (
 )
 from app.engine.market.config import config
 from app.engine.market.lodging.ranking import HotelCandidate, rank_hotels
+from sqlalchemy import desc, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -854,13 +853,12 @@ class DealPackageService:
             for n in range(alert.min_nights or 1, (alert.max_nights or 30) + 1):
                 cand_ret_dt = dep_dt + timedelta(days=n)
                 cand_rt = best_ret_by_date.get(cand_ret_dt)
-                if cand_rt:
-                    if (
-                        best_ret_tick is None
-                        or cand_rt.base_price_cents < best_ret_tick.base_price_cents
-                    ):
-                        best_ret_tick = cand_rt
-                        best_nights = n
+                if cand_rt and (
+                    best_ret_tick is None
+                    or cand_rt.base_price_cents < best_ret_tick.base_price_cents
+                ):
+                    best_ret_tick = cand_rt
+                    best_nights = n
 
             if not best_ret_tick or (dep_dt, best_ret_tick.depart_date) in seen_pairs:
                 continue

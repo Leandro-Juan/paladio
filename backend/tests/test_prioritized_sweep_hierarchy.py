@@ -10,8 +10,8 @@ Verifies:
 
 from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, patch
-import pytest
 
+import pytest
 from app.engine.market.adapters import CompositeFlightFeed
 from app.engine.market.ports import FareObservation, FlightQuote
 from app.engine.market.providers.base import ProviderBlockedError
@@ -122,11 +122,10 @@ async def test_composite_flight_feed_europe_hierarchy_merging():
         )
     ]
 
-    with patch.object(
-        feed.ryanair, "fetch_month", new_callable=AsyncMock
-    ) as mock_ry, patch.object(
-        feed.aviasales, "fetch_month", new_callable=AsyncMock
-    ) as mock_av:
+    with (
+        patch.object(feed.ryanair, "fetch_month", new_callable=AsyncMock) as mock_ry,
+        patch.object(feed.aviasales, "fetch_month", new_callable=AsyncMock) as mock_av,
+    ):
         mock_ry.return_value = ryanair_obs
         mock_av.return_value = aviasales_obs
 
@@ -168,11 +167,14 @@ async def test_composite_flight_feed_fallback_on_ryanair_error():
         )
     ]
 
-    with patch.object(
-        feed.ryanair,
-        "fetch_month",
-        side_effect=ProviderBlockedError("Ryanair 403 Forbidden"),
-    ), patch.object(feed.aviasales, "fetch_month", new_callable=AsyncMock) as mock_av:
+    with (
+        patch.object(
+            feed.ryanair,
+            "fetch_month",
+            side_effect=ProviderBlockedError("Ryanair 403 Forbidden"),
+        ),
+        patch.object(feed.aviasales, "fetch_month", new_callable=AsyncMock) as mock_av,
+    ):
         mock_av.return_value = aviasales_obs
 
         results = await feed.fetch_month("MAD", "FCO", date(2027, 6, 1))
@@ -187,11 +189,10 @@ async def test_composite_flight_feed_non_europe_queries_aviasales_directly():
     """Verify non-European routes bypass Ryanair entirely and call Aviasales."""
     feed = CompositeFlightFeed()
 
-    with patch.object(
-        feed.ryanair, "fetch_month", new_callable=AsyncMock
-    ) as mock_ry, patch.object(
-        feed.aviasales, "fetch_month", new_callable=AsyncMock
-    ) as mock_av:
+    with (
+        patch.object(feed.ryanair, "fetch_month", new_callable=AsyncMock) as mock_ry,
+        patch.object(feed.aviasales, "fetch_month", new_callable=AsyncMock) as mock_av,
+    ):
         mock_av.return_value = []
 
         await feed.fetch_month("MAD", "JFK", date(2027, 7, 1))

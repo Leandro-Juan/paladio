@@ -403,11 +403,11 @@ class TranslationService:
             return None
 
         try:
-            from pydantic_ai import Agent
             from app.services.llm_service import (
-                LLMService,
                 SUPPORTED_PROVIDERS,
+                LLMService,
             )
+            from pydantic_ai import Agent
 
             cfg = await LLMService.get_config_from_db(session)
             meta = SUPPORTED_PROVIDERS.get(cfg.provider, {})

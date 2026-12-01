@@ -10,8 +10,8 @@ Complies with PLAN.md Phase 5 (P5.2):
 
 from __future__ import annotations
 
-from datetime import date, datetime
 import logging
+from datetime import date, datetime
 from typing import Any
 
 from app.engine.market.config import config
@@ -177,7 +177,7 @@ def _build_quote_from_tick(
         except ValueError:
             dep_dt = None
     elif tick is not None and isinstance(getattr(tick, "depart_time", None), datetime):
-        dep_dt = getattr(tick, "depart_time")
+        dep_dt = tick.depart_time
 
     base_cents = (
         int(getattr(tick, "base_price_cents", 0) or 0) if tick is not None else 0

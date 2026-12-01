@@ -1,50 +1,56 @@
 name: Feature Request
-description: Suggest an idea, enhancement, or architectural optimization for Paladio
+description: Propose a new feature, improvement, or architectural change for Paladio
 title: "[FEATURE]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for suggesting a feature! Paladio is dedicated to sovereign, deterministic, and high-performance travel optimization.
+        Thanks for suggesting an improvement. For open-ended ideas or usage questions, start in [GitHub Discussions](https://github.com/Leandro-Juan/paladio/discussions). For larger features or contract changes, agreeing on the approach here before opening a PR saves everyone time.
   - type: textarea
     id: problem
     attributes:
-      label: Problem Statement / Motivation
-      description: Is your feature request related to a problem or limitation? Please describe.
+      label: Problem or use case
+      description: What limitation or workflow problem does this solve?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Proposed Solution & Architecture
-      description: A clear and concise description of what you want to happen and how it fits into Paladio's architecture.
+      label: Proposed solution
+      description: How should it work from a user or architecture standpoint?
     validations:
       required: true
   - type: dropdown
     id: target_subsystem
     attributes:
-      label: Target Subsystem
+      label: Target subsystem
       options:
-        - "C++20 Core Optimization (TSPTW / Interval Trees / Budget Knapsack)"
-        - "Backend Semantic Gateway (FastAPI / LangGraph Swarm / Pydantic)"
-        - "Frontend UI & Visualizations (Next.js / Leaflet / React Virtuoso)"
-        - "Routing & Map Infrastructure (OSM / Valhalla / GTFS Transit)"
-        - "AI Chat Assistant & LLM Providers (13 Providers / Ollama / vLLM)"
-        - "Developer Experience & Tooling"
+        - "C++20 Core Solver (cpp_core / TCOPTW / Knapsack)"
+        - "Deterministic Trip Engine & Swarm (FastAPI / LangGraph / Itinerary v2)"
+        - "Semantic Search, Taste Learning & Embedding Engine (ONNX / Custom Providers)"
+        - "Public Transit, Valhalla, GTFS & Fare Adapters"
+        - "Bookings Wallet, Costs & Trip Archive (.trip / Photo Sync)"
+        - "Route Monitoring & Deal Engine"
+        - "AI Chat Assistant & FastMCP Server (13 LLM Providers / /mcp)"
+        - "Frontend UI, Maps, PWA & i18n (Next.js / Leaflet / 10 Locales)"
+        - "Self-Hosting, Docker, Installers & Security"
+        - "Documentation & Developer Experience"
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives Considered
-      description: Any alternative solutions or features you considered.
+      label: Alternatives considered
+      description: Other approaches or workarounds you considered.
   - type: checkboxes
     id: compliance
     attributes:
-      label: Architectural Compliance
+      label: Project alignment
       options:
-        - label: This proposal keeps trip generation deterministic without requiring an LLM (optional LLM usage stays scoped to the chat assistant / NLP).
+        - label: This proposal keeps trip generation and core workflows working without requiring an LLM or mandatory cloud service.
           required: true
-        - label: NP-hard combinatorial logic is targeted for the deterministic C++ layer, while LLMs remain strictly for optional conversational assistance.
+        - label: Combinatorial routing/budget math stays in deterministic code (cpp_core or Python), with optional LLMs scoped to the chat assistant.
+          required: false
+        - label: I am interested in submitting a PR for this once the approach is agreed.
           required: false

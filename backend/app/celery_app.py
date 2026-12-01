@@ -2,9 +2,12 @@ import logging
 import os
 
 from celery import Celery
+from celery.exceptions import CeleryError
 from celery.schedules import crontab
 from celery.signals import worker_ready
 from kombu import Queue
+from kombu.exceptions import KombuError
+from redis.exceptions import RedisError
 
 # Use the redis service defined in docker-compose.yml
 redis_url = os.environ.get("REDIS_URL", "redis://redis:6379/0")
@@ -82,7 +85,7 @@ def on_worker_ready(sender, **kwargs):
         )
         if cleared:
             logger.info("Cleared stale transit compiler locks on worker startup.")
-    except Exception as exc:
+    except (ImportError, RedisError, OSError, RuntimeError, ValueError) as exc:
         logger.warning(f"Could not reconcile transit locks on worker startup: {exc}")
 
     # Auto-resume interrupted compilation queue
@@ -93,7 +96,14 @@ def on_worker_ready(sender, **kwargs):
         logger.info(
             "Dispatched reconcile_interrupted_transit_builds task on worker ready."
         )
-    except Exception as rec_err:
+    except (
+        ImportError,
+        CeleryError,
+        KombuError,
+        RedisError,
+        OSError,
+        RuntimeError,
+    ) as rec_err:
         logger.warning(
             f"Could not dispatch reconcile_interrupted_transit_builds on startup: {rec_err}"
         )

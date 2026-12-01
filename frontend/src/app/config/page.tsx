@@ -24,13 +24,13 @@ import {
   updatePreferencesApi,
   fetchDomainSettingsApi,
   fetchLlmConfigApi,
+  fetchEmbeddingConfigApi,
   EngineConfigData,
   VaultConfigData,
 } from '@/utils/api';
 import { useThemeStore } from '@/stores/themeStore';
 import { useTypographyStore } from '@/stores/typographyStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { CurrencyInfo } from '@/utils/currencyResolver';
 import { notify } from '@/utils/notify';
 import { PaladioLoader } from '@/components/common/PaladioLoader';
 import { SettingsTabId } from '@/components/config/settingsData';
@@ -83,6 +83,7 @@ const VALID_TABS = new Set<SettingsTabId>([
   'solver',
   'transit',
   'llm',
+  'embeddings',
   'users',
   'updates',
   'vault',
@@ -144,7 +145,6 @@ function ConfigPageInner() {
   const [editPreferredLanguage, setEditPreferredLanguage] = useState('en');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const [savingCurrency, setSavingCurrency] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<User | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -170,6 +170,7 @@ function ConfigPageInner() {
   const [engineSummary, setEngineSummary] = useState<EngineConfigData | null>(null);
   const [vaultSummary, setVaultSummary] = useState<VaultConfigData | null>(null);
   const [llmProviderName, setLlmProviderName] = useState<string | undefined>(undefined);
+  const [embeddingProviderName, setEmbeddingProviderName] = useState<string | undefined>(undefined);
   const [localPrefsTick, setLocalPrefsTick] = useState(0);
 
   // Tab Selection Handler
@@ -236,6 +237,12 @@ function ConfigPageInner() {
       fetchLlmConfigApi()
         .then((res) => {
           if (!ignore && res?.provider) setLlmProviderName(res.provider);
+        })
+        .catch(() => {});
+
+      fetchEmbeddingConfigApi()
+        .then((res) => {
+          if (!ignore && res?.provider) setEmbeddingProviderName(res.provider);
         })
         .catch(() => {});
 
@@ -332,7 +339,7 @@ function ConfigPageInner() {
   // -------------------------------------------------------------------------
   // Fetch GTFS Registry Telemetry
   // -------------------------------------------------------------------------
-  const fetchGtfsData = useCallback(async (_silent?: boolean) => {
+  const fetchGtfsData = useCallback(async () => {
     try {
       const data = await fetchGtfsRegistryApi();
       setGtfsTelemetry(data);
@@ -375,11 +382,11 @@ function ConfigPageInner() {
         type: 'success',
         text: tRef.current('config.gtfs_queued_msg', { city: cName }),
       });
-      fetchGtfsData(false);
+      fetchGtfsData();
     };
 
     const onTransitUpdate = () => {
-      fetchGtfsData(false);
+      fetchGtfsData();
     };
 
     if (typeof window !== 'undefined') {
@@ -416,7 +423,7 @@ function ConfigPageInner() {
         text: res.message || t('config.gtfs_deleted_msg', { city: deleteGtfsCandidate.display_name }),
       });
       setDeleteGtfsCandidate(null);
-      await fetchGtfsData(false);
+      await fetchGtfsData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('config.gtfs_delete_failed');
       setGtfsMessage({ type: 'error', text: msg });
@@ -523,30 +530,6 @@ function ConfigPageInner() {
     setEditPreferredLanguage((target.preferences?.preferred_language as string) || 'en');
     const existingAvatar = (target.preferences?.avatar_url || target.preferences?.pfp) as string | undefined;
     setEditAvatarUrl(existingAvatar || '');
-  };
-
-  const handleUpdateDefaultCurrency = async (currency: CurrencyInfo) => {
-    setSavingCurrency(true);
-    setActionError(null);
-    setActionSuccess(null);
-    try {
-      const currentPrefs = (currentUser?.preferences || {}) as Record<string, unknown>;
-      await updateProfileApi({
-        preferences: {
-          ...currentPrefs,
-          default_currency: currency.code,
-        },
-      });
-      await refreshUser();
-      setActionSuccess(
-        t('config.currency_updated_success', { code: currency.code, symbol: currency.symbol })
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t('config.currency_update_failed');
-      setActionError(msg);
-    } finally {
-      setSavingCurrency(false);
-    }
   };
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -751,6 +734,7 @@ function ConfigPageInner() {
       localeCode: locale,
       currencyCode: (currentUser?.preferences?.default_currency as string) || 'EUR',
       llmProvider: llmProviderName,
+      embeddingProvider: embeddingProviderName,
       gtfsCompiledCount: gtfsTelemetry?.compiled_cities || 0,
       userCount: users.length,
       containerOnlineCount: 5,
@@ -770,6 +754,7 @@ function ConfigPageInner() {
     users,
     updaterStatus,
     llmProviderName,
+    embeddingProviderName,
     engineSummary,
     vaultSummary,
     localPrefsTick,
@@ -934,7 +919,7 @@ function ConfigPageInner() {
           />
         )}
 
-        {isAdmin && activeTab === 'llm' && (
+        {isAdmin && (activeTab === 'llm' || activeTab === 'embeddings') && (
           <IntelligenceSection
             onBackToOverview={() => handleSelectTab('overview')}
             subTab={activeTab}

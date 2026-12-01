@@ -131,11 +131,11 @@ class CppOptimizationAdapter(IOptimizationEngine):
                     )
                     current_time = max(current_time, earliest_open)
 
-                    start_total = int(round(float(current_time)))
+                    start_total = round(float(current_time))
                     start_h = (start_total // 60) % 24
                     start_m = start_total % 60
                     current_time += duration
-                    end_total = int(round(float(current_time)))
+                    end_total = round(float(current_time))
                     end_h = (end_total // 60) % 24
                     end_m = end_total % 60
 

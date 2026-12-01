@@ -9,12 +9,13 @@ to flight providers either returns [] or raises ParseDriftError,
 and NEVER returns a fabricated/default quote.
 """
 
-import pytest
-from unittest.mock import AsyncMock, patch
-import httpx
 from datetime import date
-from app.engine.market.providers.ryanair import RyanairProvider
+from unittest.mock import AsyncMock, patch
+
+import httpx
+import pytest
 from app.engine.market.providers.base import ParseDriftError
+from app.engine.market.providers.ryanair import RyanairProvider
 
 
 @pytest.mark.asyncio

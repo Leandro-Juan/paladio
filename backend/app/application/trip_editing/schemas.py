@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -9,9 +10,9 @@ class Change(BaseModel):
 
     kind: str
     day: int
-    stop_id: Optional[str] = None
-    before: Optional[dict[str, Any]] = None
-    after: Optional[dict[str, Any]] = None
+    stop_id: str | None = None
+    before: dict[str, Any] | None = None
+    after: dict[str, Any] | None = None
 
 
 class ChangeWarning(BaseModel):
@@ -20,17 +21,17 @@ class ChangeWarning(BaseModel):
     code: str
     severity: str = "warning"
     message: str
-    stop_id: Optional[str] = None
-    day: Optional[int] = None
+    stop_id: str | None = None
+    day: int | None = None
 
 
 class QualityDelta(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    score_before: Optional[float] = None
-    score_after: Optional[float] = None
+    score_before: float | None = None
+    score_after: float | None = None
     gates_passed: bool = True
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
 
 class ChangeSet(BaseModel):
@@ -41,9 +42,9 @@ class ChangeSet(BaseModel):
     revision: int = 0
     changes: list[Change] = Field(default_factory=list)
     warnings: list[ChangeWarning] = Field(default_factory=list)
-    quality: Optional[QualityDelta] = None
-    undo_token: Optional[str] = None
-    document: Optional[Any] = None
+    quality: QualityDelta | None = None
+    undo_token: str | None = None
+    document: Any | None = None
 
     def __iter__(self):
         yield self

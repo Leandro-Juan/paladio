@@ -202,11 +202,11 @@ async def assemble_constraints_node(state: SwarmState) -> dict:
         and booking
         and booking.hotel
         and booking.hotel.city
+        and booking.hotel.city.strip().lower() != destination_city.strip().lower()
     ):
-        if booking.hotel.city.strip().lower() != destination_city.strip().lower():
-            logger.warning(
-                f"Booking anchor hotel city '{booking.hotel.city}' mismatches destination '{destination_city}'."
-            )
+        logger.warning(
+            f"Booking anchor hotel city '{booking.hotel.city}' mismatches destination '{destination_city}'."
+        )
 
     prompt = manual.get("prompt") or state.get("prompt")
     if not prompt:

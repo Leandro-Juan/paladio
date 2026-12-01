@@ -1,4 +1,5 @@
 from typing import Any, Literal
+
 from pydantic import BaseModel, Field
 
 TravelDocumentType = Literal["flight", "hotel", "attraction", "transit", "other"]

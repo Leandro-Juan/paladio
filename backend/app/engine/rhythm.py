@@ -13,9 +13,10 @@ import re
 from collections.abc import Sequence
 from statistics import median
 
+from pydantic import BaseModel
+
 from app.domain.entities.poi import Poi
 from app.engine.candidate_pool import CandidatePoi
-from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 

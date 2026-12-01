@@ -1,6 +1,7 @@
-import pytest
 from unittest.mock import AsyncMock, patch
+
 import httpx
+import pytest
 from app.services.transitous_service import TransitousService, format_transitous_time
 
 

@@ -65,10 +65,7 @@ class PoiDocumentBuilder:
             if isinstance(poi, dict)
             else getattr(poi, "embedding_version", 0)
         )
-        if emb_ver < cls.VERSION:
-            return True
-
-        return False
+        return emb_ver < cls.VERSION
 
     @classmethod
     def _duration_bucket(cls, mins: int) -> str:

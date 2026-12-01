@@ -1,10 +1,9 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from app.db.models import AttractionModel, CityModel
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.db.models import AttractionModel, CityModel
 
 
 @pytest.fixture(autouse=True)

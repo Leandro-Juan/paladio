@@ -66,7 +66,14 @@ async def measure_onnx_throughput(
         elapsed = time.perf_counter() - t0
         if len(embeddings) == batch_size:
             return round(batch_size / max(1e-4, elapsed), 2)
-    except Exception as e:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        ImportError,
+        AttributeError,
+    ) as e:
         logger.debug("Throughput measurement failed for model %s: %s", model, e)
     return 0.0
 
@@ -146,9 +153,11 @@ async def run_embedder_benchmark(dry_run: bool = False) -> list[BenchmarkResult]
     """Runs benchmark across all local ONNX candidate models."""
     queries = []
     if BENCH_FIXTURE_PATH.exists():
-        with open(BENCH_FIXTURE_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            queries = data.get("queries", [])
+        raw_text = await asyncio.to_thread(
+            BENCH_FIXTURE_PATH.read_text, encoding="utf-8"
+        )
+        data = json.loads(raw_text)
+        queries = data.get("queries", [])
 
     results = []
     for cfg in CANDIDATE_CONFIGS:

@@ -7,6 +7,7 @@ import json
 import logging
 from datetime import date, datetime, timezone
 from typing import Any
+
 import httpx
 from app.engine.market.booking_links import build_flight_booking_url
 from app.engine.market.config import config
@@ -127,7 +128,7 @@ class RyanairProvider(BaseQuoteProvider):
 
                     dep_dt = datetime.fromisoformat(dep_str)
                     arr_dt = datetime.fromisoformat(arr_str)
-                    price_cents = int(round(float(val) * 100))
+                    price_cents = round(float(val) * 100)
 
                     carrier_name = out.get("carrier") or "Ryanair"
                     fl_num = out.get("flightNumber")
@@ -246,7 +247,7 @@ class RyanairProvider(BaseQuoteProvider):
                 dep_dt = None
                 arr_dt = None
             dep_date_val = date.fromisoformat(day_str)
-            price_cents = int(round(float(val) * 100))
+            price_cents = round(float(val) * 100)
             quotes.append(
                 FlightQuote(
                     origin_iata=origin_iata,

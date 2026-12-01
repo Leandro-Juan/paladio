@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -336,7 +337,7 @@ class UpdaterService:
             return dict(record.value)
 
         except Exception as e:
-            logger.exception(f"Error checking GitHub repository updates: {e}")
+            logger.exception("Error checking GitHub repository updates")
             val["last_error"] = str(e)
             val["download_status"] = "failed"
             set_record_value(record, val)
@@ -421,7 +422,8 @@ class UpdaterService:
                 if isinstance(final_url, (str, httpx.URL)):
                     _validate_download_url(str(final_url))
                 stream_resp.raise_for_status()
-                with open(dest_file, "wb") as f:
+                f = await asyncio.to_thread(open, dest_file, "wb")
+                try:
                     async for chunk in stream_resp.aiter_bytes(chunk_size=65536):
                         if chunk:
                             total_bytes += len(chunk)
@@ -429,8 +431,10 @@ class UpdaterService:
                                 raise ValueError(
                                     f"Update archive exceeds maximum permitted size ({_MAX_UPDATE_BYTES} bytes)."
                                 )
-                            f.write(chunk)
+                            await asyncio.to_thread(f.write, chunk)
                             sha256_hash.update(chunk)
+                finally:
+                    await asyncio.to_thread(f.close)
 
             if total_bytes == 0:
                 raise ValueError("Downloaded file is empty (0 bytes received)")
@@ -451,7 +455,7 @@ class UpdaterService:
             return dict(record.value)
 
         except Exception as e:
-            logger.exception(f"Failed to download update: {e}")
+            logger.exception("Failed to download update")
             if dest_file is not None and dest_file.exists():
                 try:
                     dest_file.unlink()

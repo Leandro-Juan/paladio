@@ -1,8 +1,6 @@
 import uuid
-import pytest
-from fastapi import HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
 
+import pytest
 from app.application.trip_editing.expense_service import ExpenseService
 from app.application.trip_editing.itinerary_editor import ItineraryEditor
 from app.application.trip_editing.participant_service import ParticipantService
@@ -14,6 +12,8 @@ from app.domain.schemas.itinerary_document import (
     ItineraryDocument,
     Stop,
 )
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def test_itinerary_editor_pure_ops():
@@ -61,7 +61,7 @@ def test_itinerary_editor_pure_ops():
     assert len(doc.days[1].itinerary.path) == 2
 
     # 6. Add meal
-    cs_meal, meal_stop = ItineraryEditor.add_meal(doc, day=1, meal_type="lunch")
+    cs_meal, _meal_stop = ItineraryEditor.add_meal(doc, day=1, meal_type="lunch")
     assert cs_meal.ok is True
     assert len(doc.days[0].itinerary.path) == 2
 

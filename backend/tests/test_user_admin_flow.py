@@ -8,8 +8,8 @@ from httpx import AsyncClient
 async def test_user_admin_bootstrap_and_management(
     async_client: AsyncClient, db_session
 ):
-    from sqlalchemy import delete
     from app.db.models import UserModel
+    from sqlalchemy import delete
 
     await db_session.execute(delete(UserModel))
     await db_session.commit()

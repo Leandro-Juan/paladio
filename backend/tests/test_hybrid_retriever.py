@@ -1,13 +1,13 @@
 import pytest
-from app.engine.retrieval.query_rewriter import QueryRewriter
 from app.engine.retrieval.hybrid_retriever import (
     HybridRetriever,
     _effective_facets,
-    compute_facet_match_score,
-    compute_doc_quality_bonus,
-    compute_info_richness_score,
     apply_spatial_semantic_mmr,
+    compute_doc_quality_bonus,
+    compute_facet_match_score,
+    compute_info_richness_score,
 )
+from app.engine.retrieval.query_rewriter import QueryRewriter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 

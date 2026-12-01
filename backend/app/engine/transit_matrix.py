@@ -39,12 +39,16 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
     if not city_name:
         return True
 
-    city_clean = city_name.strip().lower()
+    from app.domain.city_key import city_slug
+
+    city_raw = city_name.strip()
+    city_clean = city_slug(city_raw)
 
     try:
+        from sqlalchemy import select
+
         from app.db.models import TransitCacheModel, TransitCacheStatus
         from app.db.session import async_session
-        from sqlalchemy import select
     except (ImportError, ModuleNotFoundError) as e:
         logger.warning(f"Database session unavailable for transit cache check: {e}")
         return True
@@ -66,6 +70,7 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
                 if not cache_entry:
                     if not triggered:
                         import os
+
                         import redis
 
                         cancelled = False
@@ -89,7 +94,7 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
                         )
                         from app.tasks import build_city_map_task
 
-                        build_city_map_task.delay(city_clean)
+                        build_city_map_task.delay(city_raw)
                         triggered = True
                 elif cache_entry.status == TransitCacheStatus.READY.value:
                     if (
@@ -102,7 +107,7 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
                         )
                         from app.tasks import build_city_map_task
 
-                        build_city_map_task.delay(city_clean)
+                        build_city_map_task.delay(city_raw)
                         triggered = True
                     return True
                 elif not triggered:
@@ -121,7 +126,7 @@ async def ensure_transit_ready(city_name: str, max_wait_secs: int = 5) -> bool:
                         cache_entry.status = TransitCacheStatus.BUILDING.value
                         cache_entry.gtfs_status = "BUILDING"
                         await session.commit()
-                        build_city_map_task.delay(city_clean)
+                        build_city_map_task.delay(city_raw)
                         triggered = True
         except PublicTransitCompilationError:
             raise

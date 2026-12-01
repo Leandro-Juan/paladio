@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
 from app.core.security import decode_access_token
 from app.db.models import UserModel
@@ -10,8 +12,10 @@ security_bearer = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(security_bearer),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(security_bearer)
+    ] = None,
 ) -> UserModel:
     if not credentials:
         raise HTTPException(
@@ -49,7 +53,7 @@ async def get_current_user(
 
 
 async def get_current_admin_user(
-    current_user: UserModel = Depends(get_current_user),
+    current_user: Annotated[UserModel, Depends(get_current_user)],
 ) -> UserModel:
     if getattr(current_user, "role", "user") != "admin":
         raise HTTPException(
@@ -60,8 +64,10 @@ async def get_current_admin_user(
 
 
 async def get_optional_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(security_bearer),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(security_bearer)
+    ] = None,
 ) -> UserModel | None:
     if not credentials:
         return None

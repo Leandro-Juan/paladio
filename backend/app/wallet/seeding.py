@@ -1,12 +1,10 @@
+import contextlib
 import logging
 import re
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
-
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import TripModel, TripTicketModel
 from app.schemas.ticket import AttractionSuggestion
@@ -15,6 +13,8 @@ from app.utils.timezone_utils import (
     get_timezone_for_city,
     parse_flexible_datetime,
 )
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +57,9 @@ def _safe_parse_aware_datetime(
                 tz_str = ap.timezone
                 tz_info = ap.zoneinfo
         else:
-            try:
+            with contextlib.suppress(ValueError, KeyError, TypeError, AttributeError):
                 tz_info = get_timezone_for_city(iata_or_city)
                 tz_str = str(tz_info)
-            except Exception:
-                pass
 
     if not tz_info:
         tz_info = ZoneInfo("UTC")
@@ -70,7 +68,7 @@ def _safe_parse_aware_datetime(
     try:
         dt, _ = parse_flexible_datetime(raw)
         return _make_aware(dt, tz_info), tz_str
-    except Exception as e:
+    except (ValueError, TypeError, IndexError, OverflowError, AttributeError) as e:
         logger.debug(f"Could not parse datetime string '{dt_str}': {e}")
         return None, None
 

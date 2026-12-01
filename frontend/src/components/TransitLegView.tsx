@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Collapsible } from '@/components/common/Collapsible';
 import { TransitLeg, TransitStep, TransitRecommendation } from '../types/domain';
+import { ActiveTransitLineData, TransitStationItem } from '@/utils/transitColors';
 import { apiFetch } from '@/utils/api';
 import { formatTransitDuration } from '@/utils/date';
 import {
@@ -24,8 +25,8 @@ interface TransitLegViewProps {
   defaultExpanded?: boolean;
   city?: string;
   tripId?: string;
-  onInspectPoi?: (id: string, fallbackData?: any) => void;
-  onSelectTransitLine?: (lineData: any) => void;
+  onInspectPoi?: (id: string, fallbackData?: Record<string, unknown>) => void;
+  onSelectTransitLine?: (lineData: ActiveTransitLineData) => void;
 }
 
 export function TransitLegView({
@@ -47,7 +48,7 @@ export function TransitLegView({
   const cost_is_estimated = transitLeg?.cost_is_estimated ?? false;
   const price_source = transitLeg?.price_source;
   const mode = transitLeg?.mode ?? 'multimodal';
-  const steps = transitLeg?.steps ?? [];
+  const steps = useMemo(() => transitLeg?.steps ?? [], [transitLeg?.steps]);
   const airport_surcharge_eur = transitLeg?.airport_surcharge_eur ?? 0;
 
   // Extract unique transit lines from steps (e.g. Line 1, Line 10)
@@ -107,8 +108,9 @@ export function TransitLegView({
               ? primary.geometry.coordinates
               : patternStops.map((s) => [s.lat, s.lon] as [number, number]);
 
-          const activeLineData = {
+          const activeLineData: ActiveTransitLineData = {
             line: detail.short_name || detail.id || cleanLine,
+            city: targetCity,
             color: detail.color || explicitColor || '#007AFF',
             polyline,
             stations: patternStops.map((s) => ({
@@ -116,6 +118,8 @@ export function TransitLegView({
               name: s.name,
               lat: s.lat,
               lng: s.lon,
+              category: 'station',
+              lines: [detail.short_name || detail.id || cleanLine],
             })),
           };
           onSelectTransitLine?.(activeLineData);
@@ -134,7 +138,7 @@ export function TransitLegView({
     const primaryStep = matchingSteps[0] || steps.find((s) => s.transit_line);
     const lineCoords = primaryStep?.geometry || [];
 
-    const lineStations: Array<{ id: string; name: string; lat: number; lng: number }> = [];
+    const lineStations: TransitStationItem[] = [];
     const seenNames = new Set<string>();
 
     for (let i = 0; i < steps.length; i++) {
@@ -151,6 +155,8 @@ export function TransitLegView({
           name: s.station_name,
           lat,
           lng,
+          category: 'station',
+          lines: [cleanLine],
         });
       }
 
@@ -164,6 +170,8 @@ export function TransitLegView({
               name: isd.name,
               lat: typeof isd.lat === 'number' ? isd.lat : 0,
               lng: typeof isd.lon === 'number' ? isd.lon : 0,
+              category: 'station',
+              lines: [cleanLine],
             });
           }
         }
@@ -176,6 +184,8 @@ export function TransitLegView({
               name: isName,
               lat: 0,
               lng: 0,
+              category: 'station',
+              lines: [cleanLine],
             });
           }
         }
@@ -192,12 +202,15 @@ export function TransitLegView({
           name: nextStep.station_name,
           lat,
           lng,
+          category: 'station',
+          lines: [cleanLine],
         });
       }
     }
 
-    const activeLineData = {
+    const activeLineData: ActiveTransitLineData = {
       line: cleanLine,
+      city: targetCity,
       color: explicitColor || primaryStep?.route_color || '#007AFF',
       polyline: lineCoords,
       stations: lineStations,

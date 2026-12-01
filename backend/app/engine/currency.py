@@ -287,8 +287,10 @@ async def sync_fx_rates_to_db(base: str, rates: dict[str, float], session: Any) 
         return
     try:
         from datetime import datetime, timezone
-        from app.db.models import FXRateModel
+
         from sqlalchemy.dialects.postgresql import insert
+
+        from app.db.models import FXRateModel
 
         today = datetime.now(timezone.utc).date()
         base_clean = base.upper().strip()

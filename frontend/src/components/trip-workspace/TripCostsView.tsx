@@ -12,7 +12,6 @@ import { ExpenseModal } from './costs/ExpenseModal';
 import { SettlementModal } from './costs/SettlementModal';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  resolveDestinationCurrency,
   useDestinationCurrency,
   fetchLiveExchangeRate,
   getCurrencyInfo,
@@ -105,7 +104,6 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
   const [isWheelPickerOpen, setIsWheelPickerOpen] = useState(false);
   const [exchangeRate, setExchangeRate] = useState<number>(1.0);
   const [isLiveRate, setIsLiveRate] = useState<boolean>(true);
-  const [eurToActiveRate, setEurToActiveRate] = useState<number>(1.0);
   const [eurRates, setEurRates] = useState<Record<string, number>>(BASELINE_EUR_RATES);
 
   // Fetch live exchange rates dynamically
@@ -117,13 +115,6 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
       if (active) {
         setExchangeRate(res.rate);
         setIsLiveRate(res.isLive);
-      }
-    });
-
-    // Rate between base EUR and active currency
-    fetchLiveExchangeRate('EUR', activeCurrency).then((res) => {
-      if (active) {
-        setEurToActiveRate(res.rate);
       }
     });
 
@@ -416,8 +407,9 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
 
   // Planned trip budget in active currency
   const totalBudget = useMemo(() => {
-    const itinData = trip.itinerary_data as Record<string, any> | undefined;
-    const constraintBudget = itinData?.travel_constraints?.budget_usd ?? (itinerary as any)?.travel_constraints?.budget_usd;
+    const itinData = trip.itinerary_data as { travel_constraints?: { budget_usd?: number } } | undefined;
+    const itinProp = itinerary as (RouteItineraryData & { travel_constraints?: { budget_usd?: number } }) | null | undefined;
+    const constraintBudget = itinData?.travel_constraints?.budget_usd ?? itinProp?.travel_constraints?.budget_usd;
     if (typeof constraintBudget === 'number' && constraintBudget > 0) {
       return convertCurrency(constraintBudget, 'USD', activeCurrency, eurRates);
     }

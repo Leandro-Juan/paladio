@@ -1,20 +1,19 @@
 import logging
-from typing import Any
-
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from pydantic import BaseModel, Field
+from typing import Annotated, Any
 
 from app.adapters.repositories.sql_transit_repository import SQLTransitRepository
 from app.api.deps import get_optional_user
 from app.db.models import TripModel, UserModel
 from app.db.session import get_db
+from app.domain.city_key import city_slug
 from app.services.transit_service import (
     TransitService,
     calculate_point_to_point_directions,
 )
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +34,9 @@ class TransitDirectionsRequest(BaseModel):
     city: str | None = None
 
 
-def get_transit_service(session: AsyncSession = Depends(get_db)) -> TransitService:
+def get_transit_service(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> TransitService:
     repo = SQLTransitRepository(session)
     return TransitService(repo)
 
@@ -56,12 +57,12 @@ async def _get_authorized_trip(
 @router.get("/trips/{trip_id}/transit/availability")
 async def get_trip_transit_availability(
     trip_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
-    transit_svc: TransitService = Depends(get_transit_service),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     if not city:
         raise HTTPException(status_code=400, detail="Trip has no destination city")
     return await transit_svc.get_availability(city)
@@ -70,6 +71,8 @@ async def get_trip_transit_availability(
 @router.get("/trips/{trip_id}/transit/nearby")
 async def get_trip_transit_nearby(
     trip_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
     day: int = Query(0, ge=0, description="0-indexed day of the itinerary"),
     radius: float = Query(
         800.0, ge=100.0, le=10000.0, description="Search radius in meters"
@@ -83,12 +86,10 @@ async def get_trip_transit_nearby(
     modes: str | None = Query(
         None, description="Comma-separated modes e.g. 'metro,rail'"
     ),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
-    transit_svc: TransitService = Depends(get_transit_service),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     if not city:
         raise HTTPException(status_code=400, detail="Trip has no destination city")
 
@@ -182,6 +183,8 @@ async def get_trip_transit_nearby(
 @router.get("/trips/{trip_id}/transit/lines")
 async def get_trip_transit_lines(
     trip_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
     mode: str | None = Query(
         None, description="Optional filter by mode e.g. Metro, Rail"
     ),
@@ -194,12 +197,10 @@ async def get_trip_transit_lines(
     radius: float | None = Query(
         None, description="Optional radius in meters for circle search"
     ),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
-    transit_svc: TransitService = Depends(get_transit_service),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     lines = await transit_svc.get_lines(city, mode=mode)
 
     if center_lat is not None and center_lng is not None:
@@ -244,12 +245,12 @@ async def get_trip_transit_lines(
 async def get_trip_transit_line_detail(
     trip_id: str,
     line_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
-    transit_svc: TransitService = Depends(get_transit_service),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     line_detail = await transit_svc.get_line_detail(city, line_id)
     if not line_detail:
         raise HTTPException(status_code=404, detail="Line not found")
@@ -260,12 +261,12 @@ async def get_trip_transit_line_detail(
 async def get_trip_transit_station_detail(
     trip_id: str,
     station_id: str,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
-    transit_svc: TransitService = Depends(get_transit_service),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     station = await transit_svc.get_station_detail(city, station_id)
     if not station:
         raise HTTPException(status_code=404, detail="Station not found")
@@ -276,15 +277,15 @@ async def get_trip_transit_station_detail(
 async def get_trip_transit_station_departures(
     trip_id: str,
     station_id: str,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
     date: str = Query(..., description="Date YYYY-MM-DD"),
     seconds: int = Query(..., ge=0, description="Seconds from midnight"),
     limit: int = Query(10, ge=1, le=50),
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
-    transit_svc: TransitService = Depends(get_transit_service),
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> list[dict[str, Any]]:
     trip = await _get_authorized_trip(trip_id, current_user, session)
-    city = (trip.destination or "").strip().lower()
+    city = city_slug(trip.destination or "")
     return await transit_svc.get_station_departures(
         city=city,
         station_id=station_id,
@@ -297,9 +298,9 @@ async def get_trip_transit_station_departures(
 @router.get("/transit/{city}/map-stations")
 async def get_city_map_stations(
     city: str,
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
     bbox: str = Query(..., description="min_lat,min_lon,max_lat,max_lon"),
     limit: int = Query(200, ge=1, le=500),
-    transit_svc: TransitService = Depends(get_transit_service),
 ) -> list[dict[str, Any]]:
     try:
         parts = [float(x.strip()) for x in bbox.split(",")]
@@ -312,7 +313,7 @@ async def get_city_map_stations(
             detail="bbox must be min_lat,min_lon,max_lat,max_lon formatted floats",
         )
 
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     return await transit_svc.get_map_stations(
         city=city_clean,
         min_lat=min_lat,
@@ -327,9 +328,9 @@ async def get_city_map_stations(
 async def get_city_station_detail(
     city: str,
     station_id: str,
-    transit_svc: TransitService = Depends(get_transit_service),
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
 ) -> dict[str, Any]:
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     station = await transit_svc.get_station_detail(city_clean, station_id)
     if not station:
         raise HTTPException(status_code=404, detail="Station not found")
@@ -340,12 +341,12 @@ async def get_city_station_detail(
 async def get_city_station_departures(
     city: str,
     station_id: str,
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
     date: str = Query(..., description="Date YYYY-MM-DD"),
     seconds: int = Query(..., ge=0, description="Seconds from midnight"),
     limit: int = Query(10, ge=1, le=50),
-    transit_svc: TransitService = Depends(get_transit_service),
 ) -> list[dict[str, Any]]:
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     return await transit_svc.get_station_departures(
         city=city_clean,
         station_id=station_id,
@@ -359,9 +360,9 @@ async def get_city_station_departures(
 async def get_city_line_detail(
     city: str,
     line_id: str,
-    transit_svc: TransitService = Depends(get_transit_service),
+    transit_svc: Annotated[TransitService, Depends(get_transit_service)],
 ) -> dict[str, Any]:
-    city_clean = city.strip().lower()
+    city_clean = city_slug(city)
     line_detail = await transit_svc.get_line_detail(city_clean, line_id)
     if not line_detail:
         raise HTTPException(status_code=404, detail="Line not found")
@@ -372,8 +373,8 @@ async def get_city_line_detail(
 async def get_trip_transit_directions(
     trip_id: str,
     payload: TransitDirectionsRequest,
-    current_user: UserModel | None = Depends(get_optional_user),
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     """
     Computes multimodal public transit and walking directions between two locations

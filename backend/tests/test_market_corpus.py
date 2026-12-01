@@ -1,12 +1,13 @@
 """Unit & integration tests for Route Market Corpus Ingestion."""
 
-import pytest
 from datetime import date, datetime, timedelta, timezone
-from sqlalchemy import delete
+
+import pytest
 from app.db.models import MarketPriceTickModel
 from app.engine.market.corpus import backfill_route_corpus, get_route_corpus_status
 from app.engine.market.ports import FlightQuote
 from app.engine.market.sweep import FareObservation
+from sqlalchemy import delete
 
 
 class MockTestFlightFeed:
