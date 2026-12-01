@@ -15,6 +15,7 @@ export type SettingsTabId =
   | 'transit'
   // 4. AI & Swarm Intelligence
   | 'llm'
+  | 'embeddings'
   // 5. Sovereign Infrastructure & Admin
   | 'users'
   | 'updates'
@@ -181,6 +182,17 @@ export const SETTINGS_CATEGORIES: SettingCategoryGroup[] = [
         keywords: ['llm', 'ai', 'gemini', 'claude', 'openai', 'groq', 'ollama', 'provider', 'api key', 'model', 'deepseek', 'vllm'],
         requiresAdmin: true,
         statusBadge: 'Multi-Provider',
+      },
+      {
+        id: 'embeddings',
+        title: 'Embedding Engine',
+        description: 'Semantic RAG & taste vector engine (Default Local ONNX, OpenAI, Gemini, Ollama, Custom)',
+        category: 'intelligence',
+        iconName: 'brain',
+        iconTone: 'teal',
+        keywords: ['embedding', 'embeddings', 'rag', 'vector', 'onnx', 'fastembed', 'nomic', 'openai', 'gemini', 'ollama', 'custom', 'vllm', 'semantic', 'taste'],
+        requiresAdmin: true,
+        statusBadge: 'Local ONNX',
       },
     ],
   },

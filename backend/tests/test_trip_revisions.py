@@ -1,11 +1,10 @@
 import uuid
-import pytest
-from httpx import AsyncClient
-from sqlalchemy import select
-
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from app.db.models import TripRevisionModel
+from httpx import AsyncClient
+from sqlalchemy import select
 
 
 @pytest.mark.asyncio

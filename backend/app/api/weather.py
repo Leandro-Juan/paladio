@@ -8,11 +8,11 @@ Zero hardcoded weather fixtures in production code.
 
 import logging
 from typing import Any
+
 import httpx
+from app.services.airport_service import get_airport_service
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
-
-from app.services.airport_service import get_airport_service
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ class WeatherForecastResponse(BaseModel):
     travel_advisory: str
 
 
-def degrees_to_cardinal(deg: float | int) -> str:
+def degrees_to_cardinal(deg: float) -> str:
     """Converts a wind angle in degrees to a 16-point cardinal direction string."""
     dirs = [
         "N",
@@ -99,7 +99,7 @@ def evaluate_uv(uv: float) -> str:
     return "Extreme"
 
 
-def evaluate_humidity(hum: int | float) -> str:
+def evaluate_humidity(hum: float) -> str:
     if hum < 30:
         return "Dry"
     if hum <= 65:
@@ -166,7 +166,14 @@ async def resolve_coordinates(
             m_city = first.get("city") or city
             if m_lat is not None and m_lng is not None:
                 return float(m_lat), float(m_lng), str(m_city)
-    except Exception as e:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        AttributeError,
+        RuntimeError,
+    ) as e:
         logger.debug(f"AirportService lookup failed for '{city}': {e}")
 
     try:
@@ -185,7 +192,14 @@ async def resolve_coordinates(
                         float(r["longitude"]),
                         r.get("name", city),
                     )
-    except Exception as e:
+    except (
+        httpx.HTTPError,
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        AttributeError,
+    ) as e:
         logger.warning(f"Geocoding failed for '{city}': {e}")
 
     raise HTTPException(
@@ -272,7 +286,7 @@ async def get_weather_forecast(
 
                 try:
                     s_date = datetime.date.fromisoformat(clean_start_date)
-                    today = datetime.date.today()
+                    today = datetime.datetime.now(datetime.timezone.utc).date()
                     if s_date < today:
                         archive_params = {
                             "latitude": resolved_lat,
@@ -321,7 +335,14 @@ async def get_weather_forecast(
                             )
                 except HTTPException:
                     raise
-                except Exception as exc:
+                except (
+                    httpx.HTTPError,
+                    OSError,
+                    ValueError,
+                    TypeError,
+                    LookupError,
+                    RuntimeError,
+                ) as exc:
                     logger.error(f"Fallback weather query failed: {exc}")
                     raise HTTPException(
                         status_code=502,
@@ -333,7 +354,7 @@ async def get_weather_forecast(
                     reason = err_body.get(
                         "reason", "Weather query parameters out of range"
                     )
-                except Exception:
+                except (ValueError, TypeError, AttributeError):
                     reason = "Weather query parameters out of range"
                 raise HTTPException(
                     status_code=400,
@@ -358,7 +379,7 @@ async def get_weather_forecast(
             )
             if aq_resp.status_code == 200:
                 air_quality_data = aq_resp.json()
-        except Exception as exc:
+        except (httpx.HTTPError, OSError, ValueError, TypeError, AttributeError) as exc:
             logger.warning(f"Air quality fetch failed: {exc}")
 
     current_block = forecast_data.get("current", {})
@@ -415,7 +436,7 @@ async def get_weather_forecast(
             am_pm = "AM" if hour < 12 else "PM"
             h12 = hour % 12 or 12
             return f"{h12}:{mins} {am_pm}"
-        except Exception:
+        except (ValueError, TypeError, IndexError, AttributeError):
             return iso_t
 
     for i, date_str in enumerate(times):
@@ -505,7 +526,7 @@ async def get_weather_forecast(
 
             d_obj = datetime.date.fromisoformat(date_str)
             day_name = day_names[d_obj.weekday()]
-        except Exception:
+        except (ValueError, TypeError, IndexError):
             day_name = f"Day {i + 1}"
 
         highlight = WeatherHighlight(

@@ -5,11 +5,10 @@ Tests for Unified DealPackageService:
 - Verifies ranking prioritizing complete flight + hotel packages.
 """
 
-from datetime import date, datetime, timedelta, timezone
 import uuid
-import pytest
-from sqlalchemy import select
+from datetime import date, datetime, timedelta, timezone
 
+import pytest
 from app.db.models import (
     CityModel,
     DealWatchAlertModel,
@@ -20,6 +19,7 @@ from app.db.models import (
     UserModel,
 )
 from app.engine.market.deal_package_service import DealPackageService
+from sqlalchemy import select
 
 
 @pytest.mark.asyncio

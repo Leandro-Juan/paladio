@@ -9,6 +9,7 @@ import logging
 import re
 import urllib.parse
 from datetime import date, datetime, timezone
+
 import httpx
 from app.db.models import CityModel, DestinationAirportModel
 from app.engine.market.ports import LodgingQuote
@@ -156,10 +157,10 @@ class GoogleTravelHotelsProvider(BaseQuoteProvider):
                     if price_val is None or price_val <= 0:
                         continue
 
-                    total_cents = int(round(price_val * 100))
+                    total_cents = round(price_val * 100)
                     # In Google Travel with dates, displayed price is total stay
                     nightly_cents = (
-                        int(round(total_cents / nights)) if nights > 1 else total_cents
+                        round(total_cents / nights) if nights > 1 else total_cents
                     )
 
                     card_chunk = match.group(3)
@@ -254,8 +255,8 @@ class GoogleTravelHotelsProvider(BaseQuoteProvider):
                                             str(price_raw), default_currency=curr
                                         )
                                         if p_val and p_val > 0:
-                                            tot = int(round(p_val * 100))
-                                            q_nightly = int(round(tot / nights))
+                                            tot = round(p_val * 100)
+                                            q_nightly = round(tot / nights)
                                             quotes.append(
                                                 LodgingQuote(
                                                     destination_code=destination_code,

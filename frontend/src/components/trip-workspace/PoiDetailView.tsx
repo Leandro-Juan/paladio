@@ -36,7 +36,6 @@ import {
   EditIcon,
   TrashIcon,
   Spinner,
-  GripVerticalIcon,
   ExpandIcon,
   HotelIcon,
   PlaneIcon,
@@ -62,7 +61,6 @@ import {
   LanguagesIcon,
 } from '@/components/icons';
 import { isDescriptionInLocale } from '@/utils/languageDetect';
-import { startCustomDragPreview } from '@/utils/dragPreview';
 import { notify } from '@/utils/notify';
 import { useTripCollections } from '@/hooks/useTripCollections';
 import { useTripTickets } from '@/hooks/useTripTickets';
@@ -245,7 +243,7 @@ export function getTransitStationLabel(
 }
 
 export interface InspectPoiFallback extends Partial<PoiDetail> {
-  photo_url?: string;
+  photo_url?: string | null;
   thumbnail_url?: string;
   serving_lines?: ServingLineDetail[];
   line?: string;
@@ -380,22 +378,14 @@ function formatWindow(parsed: ParsedWindow): string {
   return `${sH}:${sM} – ${eH}:${eM}${suffix}`;
 }
 
-function formatWindowTime(w: unknown): string | null {
-  const parsed = parseWindowMinutes(w);
-  if (!parsed) return null;
-  return formatWindow(parsed);
-}
-
 export function PoiDetailView({
   poiId,
   fallbackPoi,
   city,
   onClose,
-  onAddToDay,
   onFocusOnMap,
   availableDays = [1, 2, 3],
   initialDay = 1,
-  onDragStartPoi,
   tripStartDate,
   selectedDay,
   scheduledDay,
@@ -483,7 +473,7 @@ export function PoiDetailView({
     setEditDescription(poi.description || '');
     setEditWebsite(poi.website || '');
     setEditPhone(poi.phone || '');
-    const currentPhotoUrl = poi.photos?.[0]?.url || (poi as any).photo_url || '';
+    const currentPhotoUrl = poi.photos?.[0]?.url || poi.photo_url || '';
     setEditPhotoUrl(currentPhotoUrl);
     setIsEditing(true);
   }, [poi]);
@@ -613,8 +603,8 @@ export function PoiDetailView({
   const isCustomPoi = Boolean(
     poi?.id?.startsWith('custom-') ||
     poi?.cost_source === 'user' ||
-    (poi as any)?.source === 'user_created' ||
-    (poi as any)?.match_type === 'custom'
+    poi?.source === 'user_created' ||
+    poi?.match_type === 'custom'
   );
 
   const [isDeletingCustom, setIsDeletingCustom] = useState(false);
@@ -1322,6 +1312,17 @@ export function PoiDetailView({
     }
   }, [overviewDescription, overviewDescriptionLang, isTranslating, activeTranslation, translationKey, effectivePoiId, locale, t]);
 
+  const onPoiLoadedRef = useRef(onPoiLoaded);
+  const departureTimeSecondsRef = useRef(departureTimeSeconds);
+  const tRef = useRef(t);
+  const stationDetailRef = useRef(stationDetail);
+  useEffect(() => {
+    onPoiLoadedRef.current = onPoiLoaded;
+    departureTimeSecondsRef.current = departureTimeSeconds;
+    tRef.current = t;
+    stationDetailRef.current = stationDetail;
+  });
+
   // Load POI details and real photos whenever poiId or fallbackPoi changes
   useEffect(() => {
     let isMounted = true;
@@ -1339,7 +1340,7 @@ export function PoiDetailView({
       if (fallbackPoi && (fallbackPoi.name || fallbackPoi.id)) {
         setPoi({
           id: fallbackPoi.id || poiId || '',
-          name: fallbackPoi.name || t('poi_detail.waypoint_fallback'),
+          name: fallbackPoi.name || tRef.current('poi_detail.waypoint_fallback'),
           category: fallbackPoi.category || 'attraction',
           city: fallbackPoi.city || city || '',
           lat: fallbackPoi.lat ?? 0,
@@ -1380,7 +1381,7 @@ export function PoiDetailView({
               `/transit/${encodeURIComponent(stationCity.toLowerCase())}/stations/${encodeURIComponent(stationRawId)}`
             ),
             apiFetch<StationDepartureItem[]>(
-              `/transit/${encodeURIComponent(stationCity.toLowerCase())}/stations/${encodeURIComponent(stationRawId)}/departures?date=${targetDateStr}&seconds=${departureTimeSeconds}&limit=8`
+              `/transit/${encodeURIComponent(stationCity.toLowerCase())}/stations/${encodeURIComponent(stationRawId)}/departures?date=${targetDateStr}&seconds=${departureTimeSecondsRef.current}&limit=8`
             ).catch((err) => {
               console.warn('Could not load departures:', err);
               return [] as StationDepartureItem[];
@@ -1464,9 +1465,9 @@ export function PoiDetailView({
               cost_eur: 0,
               cost_is_estimated: false,
               description:
-                (fallbackPoi as any)?.instruction ||
+                fallbackPoi?.instruction ||
                 (fallbackServingLines.length > 0
-                  ? t('poi_detail.serving_lines_desc', { lines: fallbackServingLines.map((l) => l.short_name).join(', ') })
+                  ? tRef.current('poi_detail.serving_lines_desc', { lines: fallbackServingLines.map((l) => l.short_name).join(', ') })
                   : ''),
               photos: fallbackPoi?.photos || initialPhotos,
               scoring: {},
@@ -1476,16 +1477,16 @@ export function PoiDetailView({
               },
             } as unknown as PoiDetail);
 
-            if ((fallbackPoi as any)?.departure_time || (fallbackPoi as any)?.arrival_time) {
+            if (fallbackPoi?.departure_time || fallbackPoi?.arrival_time) {
               setStationDepartures([
                 {
                   line_id: fallbackServingLines[0]?.line_id || 'Transit',
-                  line_short_name: fallbackServingLines[0]?.short_name || t('poi_detail.transit_fallback'),
+                  line_short_name: fallbackServingLines[0]?.short_name || tRef.current('poi_detail.transit_fallback'),
                   mode: 'transit',
                   color: fallbackServingLines[0]?.color || '#007AFF',
                   text_color: '#FFFFFF',
-                  headsign: fallbackServingLines[0]?.headsign || (fallbackPoi as any)?.headsign || '',
-                  departure_time: (fallbackPoi as any)?.departure_time || (fallbackPoi as any)?.arrival_time || '',
+                  headsign: fallbackServingLines[0]?.headsign || fallbackPoi?.headsign || '',
+                  departure_time: fallbackPoi?.departure_time || fallbackPoi?.arrival_time || '',
                   departure_seconds: 0,
                 },
               ]);
@@ -1552,7 +1553,7 @@ export function PoiDetailView({
           };
           setPoi(resolvedPoiData);
           setLoading(false);
-          onPoiLoaded?.(resolvedPoiData);
+          onPoiLoadedRef.current?.(resolvedPoiData);
         }
       } catch (err: unknown) {
         if (isMounted) {
@@ -1578,7 +1579,7 @@ export function PoiDetailView({
       isInitialStationLoadRef.current = false;
       return;
     }
-    if (!stationDetail || !isGtfsStation) return;
+    if (!stationDetailRef.current || !isGtfsStation) return;
     let isMounted = true;
     const parts = (poiId || fallbackPoi?.id || '').split(':');
     const stationCity = parts[1] || fallbackPoi?.city || city || '';
@@ -1650,13 +1651,10 @@ export function PoiDetailView({
     return (effectiveDayNumber - 1) % 7;
   }, [tripStartDate, effectiveDayNumber]);
 
-  const targetDayName = t(DAY_NAME_KEYS[targetDayOfWeekIdx]);
-
   // User taste vector affinity percentage (strictly dynamic; omitted for hotels, airports, or unrated)
   const tasteMatchPct = useMemo(() => {
     if (isHotel || isAirport) return null;
-    const scoringAny = poi?.scoring as Record<string, unknown> | undefined;
-    const raw = (poi as any)?.similarity ?? (poi as any)?.taste_match ?? scoringAny?.taste_match ?? scoringAny?.similarity;
+    const raw = poi?.similarity ?? poi?.taste_match ?? poi?.scoring?.taste_match ?? poi?.scoring?.similarity;
     if (typeof raw === 'number' && !isNaN(raw) && raw > 0) {
       const pct = raw <= 1.0 ? Math.round(raw * 100) : Math.round(raw);
       return Math.min(99, Math.max(68, pct));
@@ -2804,10 +2802,10 @@ export function PoiDetailView({
                       {(() => {
                         const ratingNum = (poi.scoring?.rating && poi.scoring.rating > 0)
                           ? poi.scoring.rating
-                          : ((poi as any)?.rating && (poi as any).rating > 0)
-                            ? (poi as any).rating
-                            : ((fallbackPoi as any)?.rating && (fallbackPoi as any).rating > 0)
-                              ? (fallbackPoi as any).rating
+                          : (poi.rating && poi.rating > 0)
+                            ? poi.rating
+                            : (fallbackPoi?.rating && fallbackPoi.rating > 0)
+                              ? fallbackPoi.rating
                               : null;
                         const reviewCount = (poi.scoring?.reviews && poi.scoring.reviews > 0)
                           ? poi.scoring.reviews

@@ -6,6 +6,8 @@ import os
 import time
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import ClassVar
 
 import httpx
 from app.domain.city_key import (
@@ -62,6 +64,7 @@ class GTFSFeedInfo:
     modes: list[str] = field(default_factory=list)
     has_fares: bool = False
     features: list[str] = field(default_factory=list)
+    status: str = "active"
 
     @property
     def bbox_area(self) -> float:
@@ -86,7 +89,8 @@ class GTFSResolverService:
     - Zero mocked fallback guarantee: returns None if no feed is available.
     """
 
-    _catalog_cache: list[GTFSFeedInfo] = []
+    _catalog_cache: ClassVar[list[GTFSFeedInfo]] = []
+    _inactive_catalog_cache: ClassVar[list[GTFSFeedInfo]] = []
     _last_loaded_timestamp: float = 0.0
     _load_lock: asyncio.Lock = asyncio.Lock()
 
@@ -146,8 +150,9 @@ class GTFSResolverService:
                         resp = await client.get(CATALOG_REMOTE_URL, headers=headers)
                         resp.raise_for_status()
                         tmp_path = f"{catalog_path}.tmp"
-                        with open(tmp_path, "wb") as f:
-                            f.write(resp.content)
+                        await asyncio.to_thread(
+                            Path(tmp_path).write_bytes, resp.content
+                        )
                         os.replace(tmp_path, catalog_path)
                         logger.info(
                             f"Global GTFS catalog successfully saved ({len(resp.content)} bytes)."
@@ -172,10 +177,13 @@ class GTFSResolverService:
         try:
             with open(filepath, "r", encoding="utf-8", errors="replace") as f:
                 reader = csv.DictReader(f)
-                loaded: list[GTFSFeedInfo] = []
+                loaded_active: list[GTFSFeedInfo] = []
+                loaded_inactive: list[GTFSFeedInfo] = []
                 for row in reader:
-                    # Filter for active GTFS schedule feeds only
-                    if row.get("data_type") != "gtfs" or row.get("status") != "active":
+                    if row.get("data_type") != "gtfs":
+                        continue
+                    row_status = (row.get("status") or "").strip().lower()
+                    if row_status not in ("active", "inactive"):
                         continue
 
                     # Filter for open / unauthenticated feeds (auth type 0 or blank)
@@ -183,9 +191,14 @@ class GTFSResolverService:
                     if auth_type not in ("0", "", None):
                         continue
 
-                    download_url = row.get("urls.latest") or row.get(
-                        "urls.direct_download"
-                    )
+                    latest_url = (row.get("urls.latest") or "").strip()
+                    direct_url = (row.get("urls.direct_download") or "").strip()
+                    if row_status == "active":
+                        download_url = latest_url or direct_url
+                    else:
+                        # For inactive feeds, only consider Mobility Database's urls.latest mirror
+                        download_url = latest_url
+
                     if not download_url or not download_url.startswith("http"):
                         continue
 
@@ -215,36 +228,37 @@ class GTFSResolverService:
                     features = [f.strip() for f in feats_str.split("|") if f.strip()]
                     has_fares = any("fare" in f.lower() for f in features)
 
-                    loaded.append(
-                        GTFSFeedInfo(
-                            feed_id=row.get("id", "").strip(),
-                            provider=(row.get("provider") or "").strip(),
-                            name=(row.get("name") or "").strip(),
-                            municipality=(
-                                row.get("location.municipality") or ""
-                            ).strip(),
-                            subdivision=(
-                                row.get("location.subdivision_name") or ""
-                            ).strip(),
-                            country=(row.get("location.country_code") or "")
-                            .strip()
-                            .upper(),
-                            download_url=download_url.strip(),
-                            is_official=str(row.get("is_official", "")).lower()
-                            == "true",
-                            min_lat=min_lat,
-                            max_lat=max_lat,
-                            min_lon=min_lon,
-                            max_lon=max_lon,
-                            has_fares=has_fares,
-                            features=features,
-                        )
+                    info = GTFSFeedInfo(
+                        feed_id=row.get("id", "").strip(),
+                        provider=(row.get("provider") or "").strip(),
+                        name=(row.get("name") or "").strip(),
+                        municipality=(row.get("location.municipality") or "").strip(),
+                        subdivision=(
+                            row.get("location.subdivision_name") or ""
+                        ).strip(),
+                        country=(row.get("location.country_code") or "")
+                        .strip()
+                        .upper(),
+                        download_url=download_url,
+                        is_official=str(row.get("is_official", "")).lower() == "true",
+                        min_lat=min_lat,
+                        max_lat=max_lat,
+                        min_lon=min_lon,
+                        max_lon=max_lon,
+                        has_fares=has_fares,
+                        features=features,
+                        status=row_status,
                     )
+                    if row_status == "active":
+                        loaded_active.append(info)
+                    else:
+                        loaded_inactive.append(info)
 
-                cls._catalog_cache = loaded
+                cls._catalog_cache = loaded_active
+                cls._inactive_catalog_cache = loaded_inactive
                 cls._last_loaded_timestamp = time.time()
                 logger.info(
-                    f"Loaded {len(loaded)} active GTFS feeds into in-memory catalog."
+                    f"Loaded {len(loaded_active)} active and {len(loaded_inactive)} inactive-mirror GTFS feeds into in-memory catalog."
                 )
         except Exception as exc:
             logger.error(f"Failed to parse GTFS catalog from {filepath}: {exc}")
@@ -307,33 +321,61 @@ class GTFSResolverService:
         area = feed.bbox_area
         score += max(0.0, 60.0 - (math.log(area + 1.0) * 12.0))
 
-        # 5. Unicode-aware text relevance
+        # 5. Unicode-aware + ASCII-transliterated text relevance
         city_tokens: set[str] = set()
+        ascii_tokens: set[str] = set()
         if aliases:
             for a in aliases:
                 if a:
                     city_tokens.add(unicodedata.normalize("NFKC", a.strip()).casefold())
+                    s = clean_ascii_slug(a)
+                    if s:
+                        ascii_tokens.add(s)
         if city_lower:
             city_tokens.add(
                 unicodedata.normalize("NFKC", city_lower.strip()).casefold()
             )
+            s = clean_ascii_slug(city_lower)
+            if s:
+                ascii_tokens.add(s)
 
         muni_folded = unicodedata.normalize("NFKC", feed.municipality).casefold()
         subdiv_folded = unicodedata.normalize("NFKC", feed.subdivision).casefold()
         desc_folded = unicodedata.normalize("NFKC", desc_text).casefold()
 
+        matched_text = False
         for tok in city_tokens:
             if not tok or len(tok) < 2:
                 continue
             if tok in muni_folded:
                 score += 90.0
+                matched_text = True
                 break
             elif tok in subdiv_folded:
                 score += 50.0
+                matched_text = True
                 break
             elif tok in desc_folded:
                 score += 35.0
+                matched_text = True
                 break
+
+        if not matched_text and ascii_tokens:
+            muni_ascii = clean_ascii_slug(feed.municipality)
+            subdiv_ascii = clean_ascii_slug(feed.subdivision)
+            desc_ascii = clean_ascii_slug(desc_text)
+            for tok in ascii_tokens:
+                if len(tok) < 2:
+                    continue
+                if tok in muni_ascii:
+                    score += 90.0
+                    break
+                elif tok in subdiv_ascii:
+                    score += 50.0
+                    break
+                elif tok in desc_ascii:
+                    score += 35.0
+                    break
 
         # 6. Official Transit Authority boost
         if feed.is_official:
@@ -342,29 +384,12 @@ class GTFSResolverService:
         return score
 
     @classmethod
-    async def resolve_gtfs_feeds(
+    async def _resolve_city_coords(
         cls,
-        city_identifier: str,
+        clean_input: str,
         country_code: str | None = None,
-        max_feeds: int = 5,
-    ) -> list[GTFSFeedInfo]:
-        """
-        Dynamically resolves one or more official GTFS transit feeds for any city worldwide.
-        Applies multi-feed greedy set cover for multi-operator cities (Metro + Bus + Rail).
-        Guarantees zero mocked or synthetic data.
-        """
-        if not city_identifier or not city_identifier.strip():
-            return []
-
-        await cls.ensure_catalog_loaded()
-        if not cls._catalog_cache:
-            logger.warning(
-                f"GTFS catalog is empty; cannot resolve GTFS feeds for {city_identifier}."
-            )
-            return []
-
-        # 1. Resolve city identity, country, and aliases
-        clean_input = city_identifier.strip()
+    ) -> tuple[float | None, float | None, str | None, set[str]]:
+        """Resolves city coordinates, country code, and aliases from GeoNames, DB, or OSM."""
         resolved_name, resolved_cc, geonames_id = resolve_city_identity(
             clean_input, country_code=country_code
         )
@@ -382,7 +407,6 @@ class GTFSResolverService:
             clean_ascii_slug(resolved_name),
         }
 
-        # Check GeoNames for alternate names and coordinates
         gc = _get_geonamescache()
         if gc and geonames_id:
             city_entry = gc.get_cities().get(str(geonames_id)) or gc.get_cities().get(
@@ -397,7 +421,6 @@ class GTFSResolverService:
                     if alt:
                         aliases.add(alt.strip().lower())
 
-        # Check DB city repository if coordinates not found yet
         if center_lat is None or center_lon is None:
             try:
                 from app.adapters.repositories.sql_city_repository import (
@@ -408,6 +431,8 @@ class GTFSResolverService:
                 async with async_session() as s:
                     c_repo = SqlCityRepository(s)
                     c_ent = await c_repo.find_by_name_or_alias(clean_input)
+                    if not c_ent and resolved_name and resolved_name != clean_input:
+                        c_ent = await c_repo.find_by_name_or_alias(resolved_name)
                     if c_ent:
                         city_country = c_ent.country_code or city_country
                         center_lat, center_lon = c_ent.center_lat, c_ent.center_lon
@@ -417,7 +442,6 @@ class GTFSResolverService:
             except Exception as exc:
                 logger.debug(f"City repo lookup skipped: {exc}")
 
-        # OSM geocoder fallback
         if center_lat is None or center_lon is None:
             try:
                 from app.infrastructure.providers.osm_city_ingest import geocode_city
@@ -435,40 +459,45 @@ class GTFSResolverService:
                     center_lat = (bounds["min_lat"] + bounds["max_lat"]) / 2.0
                     center_lon = (bounds["min_lon"] + bounds["max_lon"]) / 2.0
 
-        if center_lat is None or center_lon is None:
-            logger.info(
-                f"Could not determine geographic center for {city_identifier}; no GTFS matched."
-            )
-            return []
+        return center_lat, center_lon, city_country, aliases
 
-        # 2. Score candidates
-        scored_candidates: list[tuple[float, GTFSFeedInfo]] = []
-        for feed in cls._catalog_cache:
+    @classmethod
+    def _score_pool(
+        cls,
+        pool: list[GTFSFeedInfo],
+        city_lower: str,
+        center_lat: float,
+        center_lon: float,
+        city_country: str | None,
+        aliases: set[str],
+    ) -> list[tuple[float, GTFSFeedInfo]]:
+        scored: list[tuple[float, GTFSFeedInfo]] = []
+        for feed in pool:
             score = cls._score_candidate(
                 feed=feed,
-                city_lower=clean_input.lower(),
+                city_lower=city_lower,
                 center_lat=center_lat,
                 center_lon=center_lon,
                 city_country=city_country,
                 aliases=aliases,
             )
             if score > 0.0:
-                scored_candidates.append((score, feed))
+                scored.append((score, feed))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return scored
 
-        scored_candidates.sort(key=lambda x: x[0], reverse=True)
-        if not scored_candidates:
-            logger.info(
-                f"No valid open GTFS schedule feed found in global catalog for {city_identifier}."
-            )
-            return []
-
-        # 3. Greedy Set Cover: collect up to max_feeds distinct operators/providers
+    @classmethod
+    def _select_distinct_feeds(
+        cls,
+        scored_candidates: list[tuple[float, GTFSFeedInfo]],
+        max_feeds: int,
+    ) -> list[GTFSFeedInfo]:
         selected_feeds: list[GTFSFeedInfo] = []
         seen_providers: set[str] = set()
+        if not scored_candidates:
+            return selected_feeds
         best_score = scored_candidates[0][0]
-
         for score, feed in scored_candidates:
-            # Cut off feeds whose score is drastically lower than the best candidate (< 40% of best score)
             if score < max(35.0, best_score * 0.4):
                 break
             norm_prov = clean_ascii_slug(feed.provider or feed.name)
@@ -477,18 +506,165 @@ class GTFSResolverService:
                 selected_feeds.append(feed)
                 if len(selected_feeds) >= max_feeds:
                     break
+        return selected_feeds
+
+    @classmethod
+    async def _verify_feed_url_reachable(cls, url: str) -> bool:
+        """Checks whether a Mobility Database mirror URL resolves cleanly."""
+        try:
+            headers = {"User-Agent": BROWSER_USER_AGENT}
+            async with httpx.AsyncClient(follow_redirects=True, timeout=8.0) as client:
+                resp = await client.head(url, headers=headers)
+                if resp.status_code == 405:
+                    resp = await client.get(
+                        url, headers={**headers, "Range": "bytes=0-0"}
+                    )
+                return 200 <= resp.status_code < 400
+        except httpx.HTTPError:
+            return False
+
+    @classmethod
+    async def resolve_gtfs_feeds_with_status(
+        cls,
+        city_identifier: str,
+        country_code: str | None = None,
+        max_feeds: int = 5,
+    ) -> tuple[list[GTFSFeedInfo], str]:
+        """Resolves GTFS feeds along with a diagnostic status/reason code.
+
+        Returns (feeds, reason_code) where reason_code is one of:
+        - 'OK'
+        - 'OK_INACTIVE_MIRROR'
+        - 'CATALOG_UNAVAILABLE'
+        - 'CITY_NOT_RESOLVED'
+        - 'NO_ACTIVE_FEED'
+        - 'NO_FEED_IN_CATALOG'
+        """
+        if not city_identifier or not city_identifier.strip():
+            return [], "CITY_NOT_RESOLVED"
+
+        await cls.ensure_catalog_loaded()
+        if not cls._catalog_cache and not cls._inactive_catalog_cache:
+            logger.warning(
+                f"GTFS catalog is empty; cannot resolve GTFS feeds for {city_identifier}."
+            )
+            return [], "CATALOG_UNAVAILABLE"
+
+        clean_input = city_identifier.strip()
+        center_lat, center_lon, city_country, aliases = await cls._resolve_city_coords(
+            clean_input, country_code=country_code
+        )
+        if center_lat is None or center_lon is None:
+            logger.info(
+                f"Could not determine geographic center for {city_identifier}; no GTFS matched."
+            )
+            return [], "CITY_NOT_RESOLVED"
+
+        scored_active = cls._score_pool(
+            cls._catalog_cache,
+            city_lower=clean_input.lower(),
+            center_lat=center_lat,
+            center_lon=center_lon,
+            city_country=city_country,
+            aliases=aliases,
+        )
+        if scored_active:
+            selected_feeds = cls._select_distinct_feeds(scored_active, max_feeds)
+            logger.info(
+                f"Resolved {len(selected_feeds)} GTFS feed(s) for {city_identifier}: "
+                f"{[f.name or f.provider for f in selected_feeds]}"
+            )
+            return selected_feeds, "OK"
+
+        # Fallback: check inactive feeds whose Mobility Database urls.latest mirror still resolves
+        if cls._inactive_catalog_cache:
+            scored_inactive = cls._score_pool(
+                cls._inactive_catalog_cache,
+                city_lower=clean_input.lower(),
+                center_lat=center_lat,
+                center_lon=center_lon,
+                city_country=city_country,
+                aliases=aliases,
+            )
+            if scored_inactive:
+                candidates = cls._select_distinct_feeds(
+                    scored_inactive, max_feeds=max(max_feeds, 3)
+                )
+                reachable: list[GTFSFeedInfo] = []
+                for feed in candidates:
+                    if await cls._verify_feed_url_reachable(feed.download_url):
+                        reachable.append(feed)
+                        if len(reachable) >= max_feeds:
+                            break
+                if reachable:
+                    logger.info(
+                        f"Resolved {len(reachable)} inactive-mirror GTFS feed(s) for {city_identifier}: "
+                        f"{[f.name or f.provider for f in reachable]}"
+                    )
+                    return reachable, "OK_INACTIVE_MIRROR"
+                logger.info(
+                    f"Only inactive GTFS feeds exist in catalog for {city_identifier}, and mirror URLs failed."
+                )
+                return [], "NO_ACTIVE_FEED"
 
         logger.info(
-            f"Resolved {len(selected_feeds)} GTFS feed(s) for {city_identifier}: "
-            f"{[f.name for f in selected_feeds]}"
+            f"No valid open GTFS schedule feed found in global catalog for {city_identifier}."
         )
-        return selected_feeds
+        return [], "NO_FEED_IN_CATALOG"
+
+    @classmethod
+    async def diagnose_unavailable_reason(cls, city_identifier: str) -> str:
+        """Determines why no feed was found without re-downloading catalogs or probing mirrors."""
+        if not city_identifier or not city_identifier.strip():
+            return "CITY_NOT_RESOLVED"
+        if not cls._catalog_cache and not cls._inactive_catalog_cache:
+            return "CATALOG_UNAVAILABLE"
+
+        clean_input = city_identifier.strip()
+        center_lat, center_lon, city_country, aliases = await cls._resolve_city_coords(
+            clean_input
+        )
+        if center_lat is None or center_lon is None:
+            return "CITY_NOT_RESOLVED"
+
+        if cls._inactive_catalog_cache:
+            scored_inactive = cls._score_pool(
+                cls._inactive_catalog_cache,
+                city_lower=clean_input.lower(),
+                center_lat=center_lat,
+                center_lon=center_lon,
+                city_country=city_country,
+                aliases=aliases,
+            )
+            if scored_inactive:
+                return "NO_ACTIVE_FEED"
+        return "NO_FEED_IN_CATALOG"
+
+    @classmethod
+    async def resolve_gtfs_feeds(
+        cls,
+        city_identifier: str,
+        country_code: str | None = None,
+        max_feeds: int = 5,
+    ) -> list[GTFSFeedInfo]:
+        """
+        Dynamically resolves one or more official GTFS transit feeds for any city worldwide.
+        Applies multi-feed greedy set cover for multi-operator cities (Metro + Bus + Rail).
+        Falls back to inactive Mobility Database urls.latest mirrors when no active feed exists.
+        Guarantees zero mocked or synthetic data.
+        """
+        feeds, _ = await cls.resolve_gtfs_feeds_with_status(
+            city_identifier,
+            country_code=country_code,
+            max_feeds=max_feeds,
+        )
+        return feeds
 
     @classmethod
     async def resolve_gtfs_feed(cls, city_name: str) -> GTFSFeedInfo | None:
         """
         Dynamically finds the best official GTFS transit feed for any city worldwide.
-        Returns GTFSFeedInfo if an active open feed is found, or None.
+        Returns GTFSFeedInfo if an open feed is found, or None.
         STRICT ZERO MOCKED FALLBACK: Does not fabricate or return mocked schedule data.
         """
         feeds = await cls.resolve_gtfs_feeds(city_name, max_feeds=1)

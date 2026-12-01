@@ -3,7 +3,7 @@ site_description: "Self-hosted travel intelligence: deterministic C++20 routing,
 site_author: "Leandro Juan"
 site_url: "https://leandro-juan.github.io/paladio/"
 repo_name: "Leandro-Juan/paladio"
-repo_url: "https://github.com/Leandro-Juan/Paladio"
+repo_url: "https://github.com/Leandro-Juan/paladio"
 edit_uri: "edit/main/docs/"
 
 copyright: "Copyright &copy; 2026 Leandro Juan. Released under the GNU AGPLv3."

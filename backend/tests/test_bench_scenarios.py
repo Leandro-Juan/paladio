@@ -1,7 +1,7 @@
 from app.bench.scenarios import (
+    build_scenario_constraints,
     get_scenario_matrix,
     load_bench_fixtures,
-    build_scenario_constraints,
 )
 
 

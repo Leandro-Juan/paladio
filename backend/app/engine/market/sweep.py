@@ -15,11 +15,9 @@ import json
 import logging
 import random
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Sequence
-
-from sqlalchemy import select, text, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
 
 from app.db.models import (
     DealWatchAlertModel,
@@ -31,6 +29,8 @@ from app.db.models import (
 from app.db.session import async_session
 from app.engine.market.config import config
 from app.engine.market.ports import FareObservation, FareProvider
+from sqlalchemy import select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ async def resolve_fx_conversion(
         )
 
     # 1 EUR = rate_float CURR -> CURR / rate_float = EUR
-    base_price_cents = int(round(original_price_cents / rate_float))
+    base_price_cents = round(original_price_cents / rate_float)
     return base_price_cents, rate_float, rate_date
 
 
@@ -464,7 +464,7 @@ async def sweep_route(
     Sweeps up to months_ahead forward calendar months for directed corridor origin->dest.
     Idempotent and isolated per route: failures on individual months or routes do not crash run.
     """
-    today = run_date or date.today()
+    today = run_date or datetime.now(timezone.utc).date()
     total_ticks = 0
     total_days_with_price = 0
     months_processed = 0

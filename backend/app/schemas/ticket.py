@@ -1,10 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
-from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.travel_document import TravelDocumentDraft
-
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 TicketType = Literal["flight", "hotel", "attraction", "transit", "other"]
 TicketStatus = Literal["planned", "confirmed", "used", "cancelled"]

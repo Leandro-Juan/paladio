@@ -1,7 +1,8 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
-from app.services.notification_relay_service import NotificationRelayService
 from app.db.models import SystemConfigModel
+from app.services.notification_relay_service import NotificationRelayService
 from sqlalchemy import delete
 
 

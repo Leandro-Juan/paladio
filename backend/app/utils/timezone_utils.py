@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.services.airport_service import get_airport_service
@@ -60,8 +60,8 @@ def parse_flexible_datetime(dt_str: str) -> tuple[datetime, str]:
         h = int(parts[0])
         m = int(parts[1])
         s = int(parts[2]) if len(parts) > 2 else 0
-        # Use a dummy reference date for time-only
-        dt = datetime(2026, 1, 1, h, m, s)
+        # Use a dummy reference date for naive local wall-clock time-only parsing
+        dt = datetime.combine(date(2026, 1, 1), time(h, m, s))
         return dt, "time_only"
 
     if "T" in clean_str:
@@ -74,13 +74,24 @@ def parse_flexible_datetime(dt_str: str) -> tuple[datetime, str]:
             pass
 
     if " " in clean_str:
-        try:
-            dt = datetime.strptime(clean_str, "%Y-%m-%d %H:%M")
-            return dt, "space"
-        except ValueError:
+        date_str, _, time_str = clean_str.partition(" ")
+        date_parts = date_str.split("-")
+        time_parts = time_str.split(":")
+        if (
+            len(date_parts) == 3
+            and len(time_parts) in (2, 3)
+            and all(part.isdigit() for part in (*date_parts, *time_parts))
+        ):
             try:
-                dt = datetime.strptime(clean_str, "%Y-%m-%d %H:%M:%S")
-                return dt, "space_sec"
+                d = date(int(date_parts[0]), int(date_parts[1]), int(date_parts[2]))
+                t = time(
+                    int(time_parts[0]),
+                    int(time_parts[1]),
+                    int(time_parts[2]) if len(time_parts) == 3 else 0,
+                )
+                return datetime.combine(d, t), (
+                    "space_sec" if len(time_parts) == 3 else "space"
+                )
             except ValueError:
                 pass
 

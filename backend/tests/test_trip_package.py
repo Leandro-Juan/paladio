@@ -2,9 +2,8 @@ import os
 import tempfile
 import uuid
 import zipfile
-import pytest
-from httpx import AsyncClient
 
+import pytest
 from app.db.models import (
     TripCollectionItemModel,
     TripCollectionModel,
@@ -19,6 +18,7 @@ from app.trip_package import (
     TripPackageValidationError,
     TripUnpacker,
 )
+from httpx import AsyncClient
 
 
 @pytest.fixture

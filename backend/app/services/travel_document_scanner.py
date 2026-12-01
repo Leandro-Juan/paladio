@@ -6,7 +6,7 @@ import re
 import subprocess
 import tempfile
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -52,7 +52,7 @@ def parse_iata_bcbp(raw: str, trip_start_year: int = 2026) -> dict[str, Any] | N
     """
     Parses an IATA Bar Coded Boarding Pass string (starts with M1 or M2).
     """
-    if not (raw.startswith("M1") or raw.startswith("M2")) or len(raw) < 50:
+    if not (raw.startswith(("M1", "M2"))) or len(raw) < 50:
         return None
 
     try:
@@ -78,7 +78,7 @@ def parse_iata_bcbp(raw: str, trip_start_year: int = 2026) -> dict[str, Any] | N
                 base_date = date(trip_start_year, 1, 1) + timedelta(
                     days=day_of_year - 1
                 )
-                if (date.today() - base_date).days > 180:
+                if (datetime.now(timezone.utc).date() - base_date).days > 180:
                     base_date = date(trip_start_year + 1, 1, 1) + timedelta(
                         days=day_of_year - 1
                     )
@@ -181,9 +181,7 @@ def parse_pkpass(
             if "boardingPass" in pass_data:
                 bp_info = pass_data["boardingPass"]
                 # Try parsing BCBP barcode if available
-                if barcode_val and (
-                    barcode_val.startswith("M1") or barcode_val.startswith("M2")
-                ):
+                if barcode_val and (barcode_val.startswith(("M1", "M2"))):
                     bcbp = parse_iata_bcbp(barcode_val, trip_start_year)
                     if bcbp:
                         airport_svc = get_airport_service()
@@ -403,9 +401,9 @@ def render_pdf_to_images(content: bytes, max_pages: int = 3) -> list[bytes]:
                     os.path.join(tmpdir, "page"),
                 ],
                 input=content,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 timeout=15,
+                check=False,
             )
             if proc.returncode == 0:
                 for img_path in sorted(Path(tmpdir).glob("page-*.png")):
@@ -530,7 +528,10 @@ def extract_dates_from_text(text: str, trip_start_year: int = 2026) -> list[str]
         if mon_str in month_map:
             try:
                 parsed_d = date(yr, month_map[mon_str], day)
-                if not m.group(3) and (date.today() - parsed_d).days > 180:
+                if (
+                    not m.group(3)
+                    and (datetime.now(timezone.utc).date() - parsed_d).days > 180
+                ):
                     parsed_d = date(yr + 1, month_map[mon_str], day)
                 iso = parsed_d.isoformat()
                 if iso not in found_dates:
@@ -548,7 +549,10 @@ def extract_dates_from_text(text: str, trip_start_year: int = 2026) -> list[str]
         if mon_str in month_map:
             try:
                 parsed_d = date(yr, month_map[mon_str], day)
-                if not m.group(3) and (date.today() - parsed_d).days > 180:
+                if (
+                    not m.group(3)
+                    and (datetime.now(timezone.utc).date() - parsed_d).days > 180
+                ):
                     parsed_d = date(yr + 1, month_map[mon_str], day)
                 iso = parsed_d.isoformat()
                 if iso not in found_dates:
@@ -563,9 +567,9 @@ def run_tesseract_ocr(img_bytes: bytes) -> str:
         proc = subprocess.run(
             ["tesseract", "stdin", "stdout", "-l", "eng+spa"],
             input=img_bytes,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=15,
+            check=False,
         )
         if proc.returncode == 0:
             return proc.stdout.decode("utf-8", errors="replace")
@@ -576,9 +580,9 @@ def run_tesseract_ocr(img_bytes: bytes) -> str:
         proc = subprocess.run(
             ["tesseract", "stdin", "stdout"],
             input=img_bytes,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=15,
+            check=False,
         )
         if proc.returncode == 0:
             return proc.stdout.decode("utf-8", errors="replace")
@@ -1412,7 +1416,7 @@ async def scan_travel_document(
             draft.barcode_format = barcode_fmt
             draft.field_confidence["barcode_value"] = 0.99
             # Check if barcode text is BCBP
-            if barcode_val.startswith("M1") or barcode_val.startswith("M2"):
+            if barcode_val.startswith(("M1", "M2")):
                 bcbp = parse_iata_bcbp(barcode_val, trip_start_year)
                 if bcbp:
                     orig_city = get_airport_service().get_city_from_iata(
@@ -1444,9 +1448,7 @@ async def scan_travel_document(
 
     if magic.startswith("image/"):
         barcode_val, barcode_fmt = decode_barcode_from_image(content)
-        if barcode_val and (
-            barcode_val.startswith("M1") or barcode_val.startswith("M2")
-        ):
+        if barcode_val and (barcode_val.startswith(("M1", "M2"))):
             bcbp = parse_iata_bcbp(barcode_val, trip_start_year)
             if bcbp:
                 orig_city = get_airport_service().get_city_from_iata(
@@ -1799,7 +1801,7 @@ def scan_expense_receipt(
         }
 
     currency = _detect_receipt_currency(raw_text, fallback_currency)
-    dates = extract_dates_from_text(raw_text, date.today().year)
+    dates = extract_dates_from_text(raw_text, datetime.now(timezone.utc).date().year)
     expense_date = dates[0] if dates else None
 
     amount: float | None = None

@@ -1,61 +1,94 @@
 # Developer guide and contributing conventions
 
-Follow Paladio's strict dynamic-data, zero-legacy, and 10-locale internationalization rules, extend backend capabilities cleanly through Clean Architecture ports or FastMCP tools, verify changes with scoped test commands, and synchronize documentation to the GitHub Wiki.
+This guide covers Paladio's codebase layout, non-negotiable engineering and security invariants, scoped test commands, extension recipes, and docs build workflow. For licensing, DCO 1.1 sign-off, and pull request rules, see [CONTRIBUTING.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/CONTRIBUTING.md), [SECURITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/SECURITY.md), and the [Code of Conduct](https://github.com/Leandro-Juan/paladio/blob/main/.github/CODE_OF_CONDUCT.md). For local toolchain setup, see [Local development](../getting-started/local-development.md).
 
-## Non-negotiable engineering invariants
+## Repository map
 
-Contributions across `backend/`, `cpp_core/`, and `frontend/` must adhere to the repository rules enforced by code review and pre-commit tooling:
+| Path | Role & key notes |
+| :--- | :--- |
+| `cpp_core/` | C++20 TCOPTW/TSPTW & knapsack solver + `pybind11` bindings (**Apache-2.0**, mirrored to [`Leandro-Juan/paladio-core`](https://github.com/Leandro-Juan/paladio-core) by `.github/workflows/sync_core.yml`; keep free of AGPL-only code and `backend/app/` coupling) |
+| `backend/app/domain/`, `adapters/`, `infrastructure/`, `application/` | Clean Architecture ports, SQL/in-memory repositories, fare/POI/embedding providers, and taste services |
+| `backend/app/swarm/`, `engine/` | 9-node LLM-free LangGraph swarm, 8-stage Itinerary v2 pipeline, deterministic NLP, and Deal Engine |
+| `backend/app/mcp/`, `agent/` | FastMCP server (82 tools, `/mcp` HTTP & `stdio`), Tier C confirmation proposals, and optional `TripAgentRunner` (`LLMService`, 13 providers) |
+| `backend/app/api/`, `core/`, `db/`, `services/`, `wallet/`, `trip_package/` | FastAPI routes, auth/RBAC/Fernet crypto, Alembic + TimescaleDB/`pgvector` models, `EmbeddingService`, Bookings Wallet, `.trip` packages |
+| `frontend/src/`, `tests/`, `public/locales/` | Next.js 16 + React 19 UI, Leaflet map, PWA, Playwright CT & E2E suites, and 10 locale dictionaries |
+| `scripts/`, `docs/` | 10-locale i18n validators, installers, demo branch guard, MkDocs portal, and GitHub Wiki sync |
 
-- **Dynamic data everywhere**: Never introduce mock fallbacks, hardcoded POI fixtures, or static business tables into production paths (`backend/app/`, `frontend/src/`, `cpp_core/src/`). Fail fast when external APIs or database catalogs are missing; isolate test fixtures strictly inside `backend/tests/`, `frontend/tests/`, and `cpp_core/tests/`.
-- **Zero-legacy architecture**: Do not add `/api/v1` route aliases, schema synonym fields, or backward-compatibility wrappers. Refactor callers across frontend, backend, MCP tools, and tests directly into the unified modern contract.
-- **Mandatory 10-locale i18n**: Wrap every new or modified user-facing string in `useTranslation()` (`t(...)`) and add matching translations across all 10 files in `frontend/public/locales/` (`ar.json`, `de.json`, `en.json`, `es.json`, `fr.json`, `it.json`, `ja.json`, `ko.json`, `pt.json`, `zh-CN.json`).
-- **DCO 1.1 sign-off and branch protection**: Sign every commit (`git commit -s`). The pre-commit hook runs `ruff`, `ruff-format`, `eslint`, `clang-format`, and `scripts/guard_demo_branch.sh` (which blocks accidental direct commits onto `demo`).
+## Non-negotiable engineering and security invariants
 
-## Verifying changes with scoped checks
+Every PR across `backend/`, `cpp_core/`, and `frontend/` is reviewed against these rules:
 
-Run pinpoint tests matching the files you modified rather than slow whole-repo verbose runs, and validate all 10 translation files whenever editing UI text.
+- **Dynamic data everywhere**: Never add mock fallbacks, hardcoded POI fixtures, or static business tables in production code (`backend/app/`, `frontend/src/`, `cpp_core/src/`). Fail fast when data sources are unavailable; keep fixtures strictly inside `backend/tests/`, `frontend/tests/`, and `cpp_core/tests/`.
+- **Zero-legacy architecture**: Do not keep `/api/v1` route aliases, schema synonyms, or compatibility wrappers. Refactor callers across frontend, backend, MCP tools, and tests directly into one contract.
+- **Deterministic core vs. optional AI**: Routing, budgeting, arithmetic, and booking OCR/barcode parsing never require an LLM. Semantic search defaults to local CPU ONNX (`fastembed`) via `EmbeddingService` (with 7 optional embedding providers), while only the optional chat assistant uses `LLMService` (13 providers).
+- **Mandatory 10-locale i18n**: Wrap every new or edited user-facing string in `useTranslation()` (`t(...)`) and update all 10 files in `frontend/public/locales/` (`ar.json`, `de.json`, `en.json`, `es.json`, `fr.json`, `it.json`, `ja.json`, `ko.json`, `pt.json`, `zh-CN.json`).
+- **Security at every boundary**:
+  - Validate payloads with Pydantic before passing data into `paladio_core`.
+  - Enforce per-trip RBAC with `assert_trip_access` (`backend/app/core/access.py`) on every trip-scoped API, WebSocket, and MCP endpoint.
+  - Validate outbound user/relay URLs against SSRF (blocking loopback, link-local, metadata, and private IPs), guard archive extraction (GTFS, `.pkpass`, `.trip`) against Zip-Slip/path traversal, encrypt sensitive wallet fields via `backend/app/core/wallet_encryption.py`, and render user/external images in the UI through `SanitizedImage` (`frontend/src/components/common/SanitizedImage.tsx`) with `sanitizeHttpImageUrl` / `dataImageToObjectUrl`.
+  - Keep `/mcp` HTTP protected by `verify_origin_and_host` (see [Agent & MCP safety](../architecture/agent-and-mcp-safety.md) and [Reverse proxy and security](../self-hosting/reverse-proxy-and-security.md)), and never commit `.env` files, tokens, or real booking data.
+- **DCO 1.1, Conventional Commits & branch protection**: Sign every commit (`git commit -s`) and follow Conventional Commits (`release-please` tracks version bumps across 8 extra files via `.github/release-please-config.json`). Pre-commit hooks run `ruff`, `ruff-format`, `eslint`, `clang-format`, and `scripts/guard_demo_branch.sh`, which blocks accidental direct commits to `demo` (`.github/workflows/sync-demo.yml` syncs `main` into `demo` automatically).
+
+## Verification, pre-commit, and scoped checks
+
+CI (`.github/workflows/ci.yml`) runs C++ CTest, backend pytest (against TimescaleDB + `pgvector` and Redis), and frontend Playwright (`test:ct` and `test:e2e`), while `ruff`, `eslint`, and `clang-format` run locally through `pre-commit` (`ruff` is not installed by `backend[dev]`). Run scoped checks matching the areas you changed:
 
 ```bash
-# 1. C++20 unit & stress tests
+# 1. Pre-commit formatting, lint, and branch guard
+pre-commit run --all-files
+
+# 2. C++20 unit tests
 cmake -S cpp_core -B cpp_core/build -DPALADIO_BUILD_TESTS=ON
-cmake --build cpp_core/build -j4 && ctest --test-dir cpp_core/build --output-on-failure
+cmake --build cpp_core/build -j"$(nproc)" && ctest --test-dir cpp_core/build --output-on-failure
 
-# 2. Scoped backend pytest run
-pytest backend/tests/test_bridge.py -k test_bridge_64_pois -q
+# 3. C++20 ASan + UBSan check (disable Python bindings so CPython pools don't clash with ASan)
+cmake -S cpp_core -B cpp_core/build-asan -DCMAKE_BUILD_TYPE=Debug \
+  -DPALADIO_BUILD_TESTS=ON -DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF
+cmake --build cpp_core/build-asan --target paladio_tests -j"$(nproc)"
+ctest --test-dir cpp_core/build-asan --output-on-failure
 
-# 3. Frontend lint, component tests, and scoped Playwright E2E
-cd frontend && npm run lint && npm run test:ct && npx playwright test tests/e2e/engine.spec.ts
+# 4. Scoped backend pytest (conftest.py sets MOCK_PALADIO_CORE=1 by default)
+(cd backend && pytest tests/test_bridge.py -k test_bridge_64_pois -q)
+(cd backend && MOCK_PALADIO_CORE=0 pytest tests/test_bridge.py -k test_bridge_64_pois -q)
 
-# 4. 10-locale translation parity & untranslated string check
-python3 scripts/i18n/validate_locales.py
-python3 scripts/i18n/find_untranslated.py
+# 5. Frontend lint, Playwright component tests, and scoped E2E
+(cd frontend && npm run lint && npm run test:ct && npx playwright test tests/e2e/engine.spec.ts)
+
+# 6. 10-locale translation parity & untranslated UI string scan
+python3 scripts/i18n/validate_locales.py && python3 scripts/i18n/find_untranslated.py
 ```
 
 ## Common extension recipes
 
-Each subsystem isolates extension points so new capabilities inherit authentication, revision snapshots, and strict validation automatically.
+Each subsystem isolates extension points so new capabilities inherit authentication, revision snapshots, and strict validation.
 
 ### Adding a new MCP tool and agent toolset entry
 
-1. Implement the async tool function inside the matching module under `backend/app/mcp/tools/`, validating trip access via `get_user_context` and `assert_trip_access`, and returning `create_proposal(...)` if the operation requires Tier C confirmation.
+1. Implement the async tool inside the matching module under `backend/app/mcp/tools/`, validating trip access with `get_user_context` and `assert_trip_access`, and returning `create_proposal(...)` when Tier C confirmation is required.
 2. Export the function in `backend/app/mcp/tools/__init__.py`.
 3. Register it in `backend/app/mcp/server.py` with `mcp.tool(name=…, description=…, annotations=make_annotations(read_only=…, idempotent=…, destructive=…))`.
-4. Add the tool name either to `CORE_TOOLS` or a domain bucket in `DOMAIN_TOOLSETS` inside `backend/app/agent/toolsets.py` so `TripAgentRunner` discovers it dynamically.
+4. Add the tool name to `CORE_TOOLS` or a bucket in `DOMAIN_TOOLSETS` inside `backend/app/agent/toolsets.py` so `TripAgentRunner` loads it dynamically.
 
 ### Adding a city transit fare adapter
 
 1. Subclass `BaseFareAdapter` (`backend/app/adapters/fares/base_fare_adapter.py`) following `odpt.py` or `tfl.py`.
-2. Return normalized fare quotes with provenance URLs and `evidence_hash` digests for `FareResolver` (`backend/app/services/fare_resolver.py`) to persist in `transit_fare_quotes`.
+2. Return normalized fare quotes with `source_url` provenance and `evidence_hash` digests for `FareResolver` (`backend/app/services/fare_resolver.py`) to persist in `transit_fare_quotes`.
+
+### Adding an embedding or chat LLM provider
+
+1. For semantic search providers, extend `EmbeddingService` (`backend/app/services/embedding_service.py`) and `backend/app/infrastructure/providers/remote_embedding_provider.py`, ensuring outputs stay L2-normalized at 768 dimensions for `pgvector`.
+2. For chat assistant providers, extend `LLMService` (`backend/app/services/llm_service.py`).
+3. Expose the provider in Settings (`/config` under `frontend/src/components/config/`) and add translated labels across all 10 files in `frontend/public/locales/`.
 
 ### Extending `paladio_core` C++20 constraints
 
-1. Add fields to `POI` or `OptimizationConfig` in `cpp_core/include/paladio/engine.hpp` with clean default values.
-2. Enforce the constraint inside `cpp_core/src/engine.cpp` without adding heap allocations to `SearchState`.
-3. Expose matching read/write properties and constructor arguments in `cpp_core/src/bindings.cpp`, update `cpp_core/src/paladio_core.pyi` and `backend/paladio_core.pyi`, and add GoogleTest coverage in `cpp_core/tests/cpp/engine_test.cpp`.
+1. Add fields to `POI` or `OptimizationConfig` in `cpp_core/include/paladio/engine.hpp` with explicit default values.
+2. Enforce the constraint in `cpp_core/src/engine.cpp` without introducing dynamic heap allocations in `SearchState`.
+3. Expose matching read/write properties and constructor arguments in `cpp_core/src/bindings.cpp`, update both `cpp_core/src/paladio_core.pyi` and `backend/paladio_core.pyi`, add GoogleTest coverage in `cpp_core/tests/cpp/engine_test.cpp`, and verify with ASan/UBSan plus `MOCK_PALADIO_CORE=0`.
 
 ## Building docs locally and syncing the GitHub Wiki
 
-`mkdocs.yml` is the single source of truth for both the GitHub Pages portal (`.github/workflows/docs.yml`) and the GitHub Wiki (`scripts/sync_wiki.py`).
+`mkdocs.yml` is the single source of truth for both the GitHub Pages portal and the GitHub Wiki. Pushes to `main` touching `docs/` or `mkdocs.yml` deploy GitHub Pages and run `scripts/sync_wiki.py` automatically via `.github/workflows/docs.yml`.
 
 1. Validate the MkDocs site with `--strict` before committing documentation changes (building into `/tmp` avoids cluttering the workspace):
 
@@ -63,7 +96,7 @@ Each subsystem isolates extension points so new capabilities inherit authenticat
 .venv/bin/mkdocs build --strict -d /tmp/paladio_mkdocs_verify && rm -rf /tmp/paladio_mkdocs_verify
 ```
 
-2. Regenerate and push the synchronized GitHub Wiki (converting admonitions, tabs, relative links, and screenshot URLs while pruning retired wiki pages):
+2. To regenerate and push the GitHub Wiki out of band:
 
 ```bash
 git clone git@github.com:Leandro-Juan/paladio.wiki.git /tmp/paladio_wiki_sync

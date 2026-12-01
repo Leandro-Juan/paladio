@@ -13,8 +13,9 @@ class MarketConfig:
     # Travelpayouts / Aviasales data API configuration (Phase 0 / Phase 2)
     # Token is never printed in repr or logged
     TRAVELPAYOUTS_TOKEN: str = field(
-        default_factory=lambda: os.getenv("TRAVELPAYOUTS_TOKEN")
-        or os.getenv("AVIASALES_TOKEN", ""),
+        default_factory=lambda: (
+            os.getenv("TRAVELPAYOUTS_TOKEN") or os.getenv("AVIASALES_TOKEN", "")
+        ),
         repr=False,
     )
     AVIASALES_MARKET: str = os.getenv("AVIASALES_MARKET", "es")
@@ -193,7 +194,6 @@ _runtime_aviasales_token: str | None = None
 
 def get_travelpayouts_token() -> str:
     """Returns runtime configured Aviasales/Travelpayouts token if set, otherwise falls back to config."""
-    global _runtime_aviasales_token
     if _runtime_aviasales_token is not None:
         return _runtime_aviasales_token
     return config.TRAVELPAYOUTS_TOKEN

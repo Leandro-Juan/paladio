@@ -6,11 +6,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import redis
-from httpx import AsyncClient
-from sqlalchemy import delete, select
-
 from app.db.models import TransitCacheModel, TransitCacheStatus
 from app.tasks import build_city_gtfs_task
+from httpx import AsyncClient
+from sqlalchemy import delete, select
 
 pytestmark = [pytest.mark.slow]
 
@@ -106,8 +105,9 @@ async def test_trigger_compile_when_another_city_is_building(
     db_session.add(city1)
     await db_session.commit()
 
-    with patch("app.tasks.build_city_gtfs_task.delay"), patch(
-        "app.tasks.is_transit_task_alive", return_value=True
+    with (
+        patch("app.tasks.build_city_gtfs_task.delay"),
+        patch("app.tasks.is_transit_task_alive", return_value=True),
     ):
         res = await async_client.post(
             "/api/trips/transit/compile",
@@ -137,6 +137,7 @@ async def test_trigger_compile_when_another_city_is_building(
 async def test_async_trigger_when_city_gtfs_already_ready(db_session):
     """Verify async_trigger_city_gtfs_download_if_needed returns False without unpacking error when READY."""
     from datetime import datetime, timedelta, timezone
+
     from app.tasks import async_trigger_city_gtfs_download_if_needed
 
     city_name = "sevilla_ready_test"
@@ -162,6 +163,7 @@ async def test_async_trigger_when_city_gtfs_already_ready(db_session):
 
         # 2. Without provided session (spawns own session via _get_task_session_maker)
         from unittest.mock import AsyncMock
+
         from sqlalchemy.ext.asyncio import async_sessionmaker
 
         mock_engine = MagicMock()
@@ -223,19 +225,23 @@ def test_build_city_gtfs_task_execution_and_sanitization():
         mock_http_client.stream.return_value.__enter__.return_value = mock_resp
         mock_http_client.stream.return_value.__exit__.return_value = None
 
-        with patch("docker.from_env", return_value=mock_docker_client), patch(
-            "app.tasks._async_update_transit_cache"
-        ), patch("app.tasks._city_exists_in_transit_cache", return_value=True), patch(
-            "app.tasks._publish_transit_event"
-        ) as mock_publish, patch(
-            "app.tasks.CITY_GTFS_MAP", {"mockcity": "http://example.com/gtfs.zip"}
-        ), patch("httpx.Client", return_value=mock_http_client), patch(
-            "urllib.request.urlretrieve"
-        ), patch(
-            "app.services.osm_map_service.OSMMapService.resolve_osm_pbf_url",
-            return_value=("http://example.com/osm.pbf", "mockcity-latest.osm.pbf"),
-        ), patch.dict(
-            os.environ, {"GTFS_BASE_DIR": temp_gtfs_dir, "REDIS_URL": redis_url}
+        with (
+            patch("docker.from_env", return_value=mock_docker_client),
+            patch("app.tasks._async_update_transit_cache"),
+            patch("app.tasks._city_exists_in_transit_cache", return_value=True),
+            patch("app.tasks._publish_transit_event") as mock_publish,
+            patch(
+                "app.tasks.CITY_GTFS_MAP", {"mockcity": "http://example.com/gtfs.zip"}
+            ),
+            patch("httpx.Client", return_value=mock_http_client),
+            patch("urllib.request.urlretrieve"),
+            patch(
+                "app.services.osm_map_service.OSMMapService.resolve_osm_pbf_url",
+                return_value=("http://example.com/osm.pbf", "mockcity-latest.osm.pbf"),
+            ),
+            patch.dict(
+                os.environ, {"GTFS_BASE_DIR": temp_gtfs_dir, "REDIS_URL": redis_url}
+            ),
         ):
             res = build_city_gtfs_task(city_name="mockcity")
 
@@ -329,10 +335,10 @@ async def test_stale_failed_task_healed_on_trip_trigger(db_session):
     mock_async_res.ready.return_value = True
     mock_async_res.state = "FAILURE"
 
-    with patch("celery.result.AsyncResult", return_value=mock_async_res), patch(
-        "app.tasks.build_city_gtfs_task.delay"
-    ) as mock_delay, patch(
-        "app.tasks.CITY_GTFS_MAP", {city_name: "http://example.com/gtfs.zip"}
+    with (
+        patch("celery.result.AsyncResult", return_value=mock_async_res),
+        patch("app.tasks.build_city_gtfs_task.delay") as mock_delay,
+        patch("app.tasks.CITY_GTFS_MAP", {city_name: "http://example.com/gtfs.zip"}),
     ):
         result = await async_trigger_city_gtfs_download_if_needed(
             city_name=city_name, session=db_session
@@ -427,19 +433,24 @@ def test_build_city_gtfs_task_breaks_orphaned_lock():
     mock_http_client.stream.return_value.__exit__.return_value = None
 
     try:
-        with patch("app.tasks.is_transit_task_alive", return_value=False), patch(
-            "docker.from_env", return_value=mock_docker
-        ), patch("app.tasks._async_update_transit_cache"), patch(
-            "app.tasks._city_exists_in_transit_cache", return_value=True
-        ), patch("app.tasks._publish_transit_event"), patch(
-            "app.tasks.CITY_GTFS_MAP", {"newcity": "http://example.com/gtfs.zip"}
-        ), patch("httpx.Client", return_value=mock_http_client), patch(
-            "urllib.request.urlretrieve"
-        ), patch(
-            "app.services.osm_map_service.OSMMapService.resolve_osm_pbf_url",
-            return_value=("http://example.com/osm.pbf", "osm.pbf"),
-        ), patch.dict(
-            os.environ, {"GTFS_BASE_DIR": temp_gtfs_dir, "REDIS_URL": redis_url}
+        with (
+            patch("app.tasks.is_transit_task_alive", return_value=False),
+            patch("docker.from_env", return_value=mock_docker),
+            patch("app.tasks._async_update_transit_cache"),
+            patch("app.tasks._city_exists_in_transit_cache", return_value=True),
+            patch("app.tasks._publish_transit_event"),
+            patch(
+                "app.tasks.CITY_GTFS_MAP", {"newcity": "http://example.com/gtfs.zip"}
+            ),
+            patch("httpx.Client", return_value=mock_http_client),
+            patch("urllib.request.urlretrieve"),
+            patch(
+                "app.services.osm_map_service.OSMMapService.resolve_osm_pbf_url",
+                return_value=("http://example.com/osm.pbf", "osm.pbf"),
+            ),
+            patch.dict(
+                os.environ, {"GTFS_BASE_DIR": temp_gtfs_dir, "REDIS_URL": redis_url}
+            ),
         ):
             res = build_city_gtfs_task(city_name="newcity")
             assert res["status"] == "success"
@@ -462,9 +473,11 @@ def test_reconcile_interrupted_transit_builds():
             pass
         return ["interrupted_city"]
 
-    with patch("app.tasks.is_transit_task_alive", return_value=False), patch(
-        "app.tasks.build_city_gtfs_task.delay"
-    ) as mock_delay, patch("app.tasks._run_async", side_effect=mock_run_async):
+    with (
+        patch("app.tasks.is_transit_task_alive", return_value=False),
+        patch("app.tasks.build_city_gtfs_task.delay") as mock_delay,
+        patch("app.tasks._run_async", side_effect=mock_run_async),
+    ):
         res = reconcile_interrupted_transit_builds()
         assert res["status"] == "reconciled"
         assert "interrupted_city" in res["resumed_cities"]

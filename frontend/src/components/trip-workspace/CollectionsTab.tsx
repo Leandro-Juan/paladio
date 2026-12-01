@@ -19,7 +19,6 @@ import {
   cleanupCustomDragPreview,
   markPaladioDropHandled,
   resetPaladioDropHandled,
-  isPaladioDropHandled,
 } from '@/utils/dragPreview';
 import { notify } from '@/utils/notify';
 import { getApiBaseUrl, getAuthToken } from '@/utils/api';
@@ -180,8 +179,6 @@ export function CollectionsTab({
   destinationCity,
   onPlaceClick,
   onInspectPoi,
-  onAddToDay,
-  tripDaysCount = 7,
   currencySymbol = '€',
 }: CollectionsTabProps) {
   const { t, locale } = useTranslation();
@@ -441,8 +438,9 @@ export function CollectionsTab({
         setShowCreateForm(false);
         setToggledColIds((prev) => ({ ...prev, [created.id]: true }));
       }
-    } catch (err: any) {
-      const msg = err?.data?.detail || err?.message || t('collections.create_failed_desc');
+    } catch (err: unknown) {
+      const e = err as { data?: { detail?: string }; message?: string } | null;
+      const msg = e?.data?.detail || e?.message || t('collections.create_failed_desc');
       notify.warning(t('collections.warning_title'), msg);
     } finally {
       setIsSubmitting(false);
@@ -480,8 +478,9 @@ export function CollectionsTab({
       await updateCollection(colId, { name: trimmed, color: editColor });
       notify.success(t('collections.updated_toast_title'), t('collections.updated_toast_desc'));
       setEditingColId(null);
-    } catch (err: any) {
-      const msg = err?.data?.detail || err?.message || t('collections.update_failed_desc');
+    } catch (err: unknown) {
+      const e = err as { data?: { detail?: string }; message?: string } | null;
+      const msg = e?.data?.detail || e?.message || t('collections.update_failed_desc');
       notify.warning(t('collections.warning_title'), msg);
     }
   };

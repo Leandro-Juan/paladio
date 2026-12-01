@@ -166,6 +166,7 @@ export function TripTransitTab({
     new Set(ALL_TRANSIT_MODES)
   );
   const [transitStatus, setTransitStatus] = useState<string>('CHECKING');
+  const [unavailableReasonCode, setUnavailableReasonCode] = useState<string | null>(null);
   const [coveredRange, setCoveredRange] = useState<{ start: string; end: string } | null>(null);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
@@ -198,6 +199,7 @@ export function TripTransitTab({
         gtfs_status?: string;
         derived_status?: string;
         status?: string;
+        reason_code?: string | null;
         capabilities?: Record<string, unknown>;
         feed_valid_to?: string | null;
         valid_until?: string | null;
@@ -218,16 +220,22 @@ export function TripTransitTab({
       let resolved = 'NOT_REQUESTED';
       if (ds === 'UNAVAILABLE' || gs === 'UNAVAILABLE' || st === 'UNAVAILABLE') {
         resolved = 'UNAVAILABLE';
+        setUnavailableReasonCode(data.reason_code || null);
       } else if (ds === 'FAILED' || gs === 'FAILED' || st === 'FAILED') {
         resolved = 'FAILED';
+        setUnavailableReasonCode(null);
       } else if (ds === 'READY') {
         resolved = expired ? 'EXPIRED' : 'READY';
+        setUnavailableReasonCode(null);
       } else if (ds === 'BUILDING' || gs === 'BUILDING' || st === 'BUILDING') {
         resolved = 'BUILDING';
+        setUnavailableReasonCode(null);
       } else if (ds === 'QUEUED' || gs === 'QUEUED' || st === 'QUEUED') {
         resolved = 'QUEUED';
+        setUnavailableReasonCode(null);
       } else {
         resolved = ds || gs || st || 'NOT_REQUESTED';
+        setUnavailableReasonCode(null);
       }
 
       setTransitStatus(resolved);
@@ -261,9 +269,14 @@ export function TripTransitTab({
   // Listen to background transit events for instant real-time updates
   useEffect(() => {
     const onTransitUpdate = (e: Event) => {
-      const customEvt = e as CustomEvent<{ city?: string; city_name?: string }>;
-      const eventCity = customEvt.detail?.city || customEvt.detail?.city_name;
-      if (!eventCity || !destinationCity || eventCity.toLowerCase() === destinationCity.toLowerCase()) {
+      const customEvt = e as CustomEvent<{ city?: string; city_name?: string; reason_code?: string }>;
+      const destLower = destinationCity?.toLowerCase();
+      const c1 = customEvt.detail?.city?.toLowerCase();
+      const c2 = customEvt.detail?.city_name?.toLowerCase();
+      if (!destLower || (!c1 && !c2) || c1 === destLower || c2 === destLower) {
+        if (customEvt.detail?.reason_code) {
+          setUnavailableReasonCode(customEvt.detail.reason_code);
+        }
         void fetchAvailability();
       }
     };
@@ -911,7 +924,6 @@ export function TripTransitTab({
           onCancelMapPick={onCancelMapPick}
           onRouteCalculated={onRouteCalculated}
           onInspectPoi={onInspectPoi}
-          onSelectTransitLine={handleLineClick}
         />
       ) : transitStatus === 'CHECKING' ? (
         <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
@@ -963,7 +975,13 @@ export function TripTransitTab({
               {t('transit.feed_unavailable_title')}
             </div>
             <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px', lineHeight: 1.4 }}>
-              {t('transit.feed_unavailable_desc', { city: destinationCity })}
+              {unavailableReasonCode === 'CITY_NOT_RESOLVED'
+                ? t('transit.feed_unavailable_city_unresolved_desc', { city: destinationCity })
+                : unavailableReasonCode === 'NO_ACTIVE_FEED'
+                ? t('transit.feed_unavailable_inactive_desc', { city: destinationCity })
+                : unavailableReasonCode === 'NO_FEED_IN_CATALOG'
+                ? t('transit.feed_unavailable_no_catalog_desc', { city: destinationCity })
+                : t('transit.feed_unavailable_desc', { city: destinationCity })}
             </div>
           </div>
           <button

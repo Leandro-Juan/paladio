@@ -1,15 +1,16 @@
 """Tickets, bookings, and wallet MCP tools."""
 
 from typing import Any
+
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
 from app.application.trip_editing.ticket_service import TicketService
-from app.schemas.ticket import TripTicketCreate, TripTicketUpdate
-from app.mcp.context import get_user_context
+from app.core.access import TripAccessLevel
 from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
+from app.mcp.context import get_user_context
 from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult
+from app.schemas.ticket import TripTicketCreate, TripTicketUpdate
 
 
 async def list_tickets(
@@ -22,7 +23,7 @@ async def list_tickets(
     Sensitive barcodes and access codes are masked by default.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     tickets = await TicketService.list_tickets(
         trip_id=trip_id,
@@ -57,7 +58,7 @@ async def get_ticket(
     Retrieves a single ticket's details with secrets masked.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     ticket = await TicketService.get_ticket(
         trip_id=trip_id,
@@ -100,7 +101,7 @@ async def create_ticket(
     Creates a new ticket/reservation entry for the trip.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     ticket_in = TripTicketCreate(
         title=title,
@@ -154,7 +155,7 @@ async def update_ticket(
 ) -> ToolResult:
     """Updates an existing ticket entry."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     ticket_up = TripTicketUpdate(
         title=title,
@@ -199,7 +200,7 @@ async def delete_ticket(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     if not confirmed:
         existing = await TicketService.get_ticket(
@@ -252,7 +253,7 @@ async def parse_booking_text(
     Returns draft items without persisting them.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     drafts = await TicketService.parse_booking_text(text_content)
 
@@ -283,7 +284,7 @@ async def confirm_ticket_drafts(
     anchors into the itinerary.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     created_tickets = []
     for d in drafts:
@@ -331,7 +332,7 @@ async def sync_anchors_from_tickets(
     wallet tickets into the itinerary.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     res = await TicketService.sync_anchors_from_tickets(
         trip_id, u_ctx.user, u_ctx.session

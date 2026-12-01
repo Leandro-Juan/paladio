@@ -15,7 +15,7 @@ interface TripTimelineProps {
   tripId?: string;
   onItineraryUpdate?: (updated: OptimizationResult) => void;
   selectedDay?: number | 'all';
-  onInspectPoi?: (id: string, fallbackData?: any) => void;
+  onInspectPoi?: (id: string, fallbackData?: Record<string, unknown>) => void;
 }
 
 export function TripTimeline({
@@ -87,7 +87,7 @@ export function TripTimeline({
             clearInterval(intervalId);
           }
         }
-      } catch (err) {
+      } catch {
         // Silently capture status fetch error
       }
     };
@@ -420,7 +420,7 @@ export function TripTimeline({
             {/* Inbound / Arrival Flight (Trip Start / Day Arrival) */}
             {(() => {
               const arrivalFlight =
-                (dayObj as any).inbound_flight ||
+                dayObj.inbound_flight ||
                 (dayObj.flight_info?.direction === 'arrival'
                   ? dayObj.flight_info
                   : dayIdx === 0 && dayObj.flight_info?.direction !== 'departure'
@@ -605,7 +605,7 @@ export function TripTimeline({
             {/* Outbound / Departure Flight (Trip End / Final Day Departure) */}
             {(() => {
               const departureFlight =
-                (dayObj as any).outbound_flight ||
+                dayObj.outbound_flight ||
                 (dayObj.flight_info?.direction === 'departure'
                   ? dayObj.flight_info
                   : dayIdx === days.length - 1 && dayObj.flight_info?.direction !== 'arrival' && dayIdx !== 0

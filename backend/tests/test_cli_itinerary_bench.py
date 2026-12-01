@@ -1,6 +1,7 @@
+from unittest.mock import patch
+
 import pytest
 from app.cli.itinerary_bench import main_async
-from unittest.mock import patch
 
 
 @pytest.mark.asyncio

@@ -8,6 +8,7 @@ import json
 import logging
 import re
 from datetime import date, datetime, timezone
+
 import httpx
 from app.db.models import CityModel, DestinationAirportModel
 from app.engine.market.booking_links import build_hotel_booking_url
@@ -141,8 +142,8 @@ class BookingScraperProvider(BaseQuoteProvider):
                             curr = offers.get("priceCurrency", "EUR")
 
                             if p_name and price is not None:
-                                total_price_cents = int(round(float(price) * 100))
-                                nightly_cents = int(round(total_price_cents / nights))
+                                total_price_cents = round(float(price) * 100)
+                                nightly_cents = round(total_price_cents / nights)
                                 quotes.append(
                                     LodgingQuote(
                                         destination_code=destination_code,
@@ -191,8 +192,8 @@ class BookingScraperProvider(BaseQuoteProvider):
                 raw_price = re.sub(r"[^\d,\.]", "", m.group(2)).replace(",", ".")
                 try:
                     price_val = float(raw_price)
-                    total_cents = int(round(price_val * 100))
-                    nightly = int(round(total_cents / nights))
+                    total_cents = round(price_val * 100)
+                    nightly = round(total_cents / nights)
                     quotes.append(
                         LodgingQuote(
                             destination_code=destination_code,
@@ -307,8 +308,8 @@ class BookingScraperProvider(BaseQuoteProvider):
             if price_num is None or price_num <= 0:
                 continue
 
-            total_cents = int(round(price_num * 100))
-            nightly_cents = int(round(total_cents / nights))
+            total_cents = round(price_num * 100)
+            nightly_cents = round(total_cents / nights)
             p_id = prop_id if prop_id else re.sub(r"[^a-z0-9]", "_", title.lower())[:64]
             quotes.append(
                 LodgingQuote(

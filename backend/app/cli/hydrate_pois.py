@@ -1,8 +1,8 @@
 import argparse
 import asyncio
+import logging
 from contextlib import nullcontext
 from datetime import datetime, timezone
-import logging
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,9 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import AttractionModel
 from app.db.session import async_session
 from app.engine.hydration.document_builder import DOCUMENT_VERSION, PoiDocumentBuilder
-from app.infrastructure.providers.onnx_embedding_provider import (
-    OnnxEmbeddingProvider,
-)
+from app.services.embedding_service import EmbeddingService
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
@@ -27,11 +25,12 @@ async def hydrate_attractions(
     tier_max: int | None = None,
     session: AsyncSession | None = None,
 ) -> int:
-    """Computes PoiDocumentBuilder texts, SHA-256 hashes, and 768D CPU ONNX embeddings."""
-    provider = OnnxEmbeddingProvider()
+    """Computes PoiDocumentBuilder texts, SHA-256 hashes, and 768D semantic embeddings."""
     ctx = nullcontext(session) if session is not None else async_session()
     own_session = session is None
     async with ctx as active_session:
+        provider = await EmbeddingService.get_provider_async(session=active_session)
+        provider_model_name = str(getattr(provider, "model", ""))[:64]
         stmt = select(AttractionModel)
         if city:
             stmt = stmt.where(AttractionModel.city.ilike(city.strip()))
@@ -42,7 +41,7 @@ async def hydrate_attractions(
                 or_(
                     AttractionModel.embedding.is_(None),
                     AttractionModel.embedding_model.is_(None),
-                    AttractionModel.embedding_model != provider.model,
+                    AttractionModel.embedding_model != provider_model_name,
                     AttractionModel.embedding_version < DOCUMENT_VERSION,
                 )
             )
@@ -76,7 +75,7 @@ async def hydrate_attractions(
                 m.embedding_text = doc
                 m.embedding_text_hash = doc_hash
                 m.embedding = vec
-                m.embedding_model = provider.model
+                m.embedding_model = provider_model_name
                 m.embedding_version = PoiDocumentBuilder.VERSION
                 m.embedded_at = now_utc
                 m.hydration_status = "EMBEDDED"

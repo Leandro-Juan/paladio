@@ -2,23 +2,24 @@
 
 import difflib
 from typing import Any
-from mcp.server.fastmcp import Context
-from sqlalchemy import select, func
 
-from app.core.access import TripAccessLevel
-from app.db.models import (
-    TripParticipantModel,
-    TripTicketModel,
-    TripExpenseModel,
-    TripCollectionModel,
-    TripRevisionModel,
-)
+from mcp.server.fastmcp import Context
+from sqlalchemy import func, select
+
 from app.application.trip_editing.trip_service import TripService
 from app.application.trip_editing.validation import ItineraryValidator
-from app.mcp.context import get_user_context
+from app.core.access import TripAccessLevel
+from app.db.models import (
+    TripCollectionModel,
+    TripExpenseModel,
+    TripParticipantModel,
+    TripRevisionModel,
+    TripTicketModel,
+)
 from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult, TripOverviewData, TripIssuesData
+from app.mcp.context import get_user_context
 from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult, TripIssuesData, TripOverviewData
 from app.trip_package.packager import TripPackager
 
 
@@ -28,7 +29,7 @@ async def get_trip_overview(trip_id: str, ctx: Context | None = None) -> ToolRes
     day count, participant count, ticket count, budget summary, and quality gates.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -133,7 +134,7 @@ async def get_itinerary(
     detail='full' returns the complete itinerary document.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     data = await TripService.get_itinerary(
@@ -168,7 +169,7 @@ async def get_stop(
     and transit leg from the previous stop.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -234,7 +235,7 @@ async def resolve_stop(
     Returns candidate stop_ids to prevent models guessing incorrect identifiers.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -284,7 +285,7 @@ async def get_trip_issues(trip_id: str, ctx: Context | None = None) -> ToolResul
     tight transfers, flight anchor collisions, or day span issues.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
@@ -338,7 +339,7 @@ async def update_trip_details(
     user confirmation (Tier C).
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -474,7 +475,7 @@ async def export_trip_package(
     profile='community_shareable' (Tier C) scrubs sensitive data and requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
@@ -567,7 +568,7 @@ async def record_taste_preference(
             summary="Authenticated user required to record taste preferences.",
         )
     if trip_id:
-        await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+        await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     profile = await TasteService.on_chat_preference(
         session=u_ctx.session,
@@ -665,7 +666,7 @@ async def describe_taste_profile(
         "budget_tier": profile.economic_profile.budget_tier,
     }
     if trip_id:
-        await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+        await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
         merged = await TasteService.get_merged_trip_profile(
             session=u_ctx.session,
             organizer_user_id=u_ctx.user.id,
@@ -693,7 +694,7 @@ async def shift_trip_dates(
 ) -> ToolResult:
     """Shifts trip dates to a new start date and optionally re-anchors tickets and expenses."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip, delta_days = await TripService.shift_trip_dates(
         trip_id=trip_id,
@@ -735,7 +736,7 @@ async def duplicate_trip(
 ) -> ToolResult:
     """Duplicates an existing trip into a new standalone expedition."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     new_trip = await TripService.duplicate_trip(
         trip_id=trip_id,

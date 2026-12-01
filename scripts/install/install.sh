@@ -85,15 +85,15 @@ set_env_var() {
 	if [ -f "$file" ]; then
 		while IFS= read -r line || [ -n "$line" ]; do
 			case "$line" in
-				"${key}="*)
-					if [ "$found" -eq 0 ]; then
-						printf "%s=%s\n" "$key" "$value" >>"$tmp_file"
-						found=1
-					fi
-					;;
-				*)
-					printf "%s\n" "$line" >>"$tmp_file"
-					;;
+			"${key}="*)
+				if [ "$found" -eq 0 ]; then
+					printf "%s=%s\n" "$key" "$value" >>"$tmp_file"
+					found=1
+				fi
+				;;
+			*)
+				printf "%s\n" "$line" >>"$tmp_file"
+				;;
 			esac
 		done <"$file"
 	fi

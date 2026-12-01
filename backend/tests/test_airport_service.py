@@ -9,6 +9,7 @@ from app.services.airport_service import (
     get_city_from_iata,
     get_iata_code,
 )
+
 from tests.fixtures.mock_tickets import generate_mock_tickets
 
 

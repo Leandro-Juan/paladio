@@ -1,8 +1,8 @@
 """Unit tests for osm_city_ingest 6-stream queries and OsmCityPoiProvider."""
 
-import pytest
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from app.infrastructure.providers.osm_city_ingest import (
     CityGeo,
     OsmCityPoiProvider,
@@ -69,13 +69,16 @@ async def test_osm_city_poi_provider():
         },
     ]
 
-    with patch(
-        "app.infrastructure.providers.osm_city_ingest.geocode_city",
-        new_callable=AsyncMock,
-    ) as mock_geo, patch(
-        "app.infrastructure.providers.osm_city_ingest.fetch_city_records",
-        new_callable=AsyncMock,
-    ) as mock_fetch:
+    with (
+        patch(
+            "app.infrastructure.providers.osm_city_ingest.geocode_city",
+            new_callable=AsyncMock,
+        ) as mock_geo,
+        patch(
+            "app.infrastructure.providers.osm_city_ingest.fetch_city_records",
+            new_callable=AsyncMock,
+        ) as mock_fetch,
+    ):
         mock_geo.return_value = CityGeo(
             "Madrid", "Madrid, Spain", 40.4168, -3.7038, 5.0, "ES"
         )

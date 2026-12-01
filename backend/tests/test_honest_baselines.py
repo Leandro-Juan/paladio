@@ -7,11 +7,9 @@ Tests P4.1-P4.6 from PLAN.md:
 - Baselines reproducible from stored data with no invented quantiles
 """
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import delete
-
 from app.db.models import (
     DealWatchAlertModel,
     PriceDailyModel,
@@ -24,6 +22,7 @@ from app.engine.market.baselines import (
     resolve_route_baseline_quantiles,
 )
 from app.engine.market.detector import run_deal_detection_scan
+from sqlalchemy import delete
 
 
 @pytest.mark.asyncio
@@ -45,7 +44,7 @@ async def test_sparse_data_yields_building_confidence():
         await session.commit()
 
         # Insert only 2 observations on 1 bucket day (very sparse)
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         p1 = PriceDailyModel(
             bucket=today,
             asset_type="flight",
@@ -80,7 +79,7 @@ async def test_sparse_data_yields_building_confidence():
         assert count > 0
 
         # Check resolved confidence is strictly 'building'
-        q_dict, level, conf = await resolve_route_baseline_quantiles(
+        _q_dict, _level, conf = await resolve_route_baseline_quantiles(
             session=session,
             origin_iata="MAD",
             destination_code="LIS",
@@ -90,7 +89,7 @@ async def test_sparse_data_yields_building_confidence():
         assert conf == "building"
 
         # Check resolve_baseline_median returns 'building'
-        median, _, med_conf = await resolve_baseline_median(
+        _median, _, med_conf = await resolve_baseline_median(
             session=session,
             asset_type="flight",
             origin_iata="MAD",
@@ -104,7 +103,7 @@ async def test_sparse_data_yields_building_confidence():
 @pytest.mark.asyncio
 async def test_detector_never_alerts_from_building_state():
     async with async_session() as session:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
 
         from app.db.models import UserModel
 

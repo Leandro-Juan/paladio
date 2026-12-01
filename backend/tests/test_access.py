@@ -1,10 +1,10 @@
 import uuid
-import pytest
-from fastapi import HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
 
+import pytest
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import TripModel, TripParticipantModel, UserModel
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.mark.asyncio

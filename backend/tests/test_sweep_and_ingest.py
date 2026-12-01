@@ -8,8 +8,6 @@ from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import func, select
-
 from app.db.models import (
     MarketPriceTickModel,
     MarketSweepRunModel,
@@ -24,6 +22,7 @@ from app.engine.market.sweep import (
     run_daily_flight_sweep,
     sweep_route_month,
 )
+from sqlalchemy import func, select
 
 
 @pytest.mark.asyncio
@@ -204,7 +203,7 @@ async def test_route_month_coverage_audit():
             ),
         ]
 
-        inserted, days_cnt = await sweep_route_month(
+        _inserted, days_cnt = await sweep_route_month(
             session=session,
             provider=mock_provider,
             origin="MAD",
@@ -298,6 +297,7 @@ async def test_daily_sweep_orchestrator():
 
 def test_sparse_jitter_delays_respect_budget_and_spread():
     import random
+
     from app.engine.market.sweep import compute_sparse_jitter_delays
 
     rng = random.Random(42)
@@ -319,6 +319,7 @@ def test_sparse_jitter_delays_respect_budget_and_spread():
 
 def test_next_sweep_budget_accounts_for_next_day():
     from datetime import datetime, timezone
+
     from app.engine.market.sweep import compute_next_sweep_budget_seconds
 
     # Started right on schedule at 03:00 UTC -> next day's 03:00 UTC is 24h away, minus 2h buffer = 22h

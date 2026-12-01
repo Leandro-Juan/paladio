@@ -20,7 +20,7 @@ except ImportError:
 
 
 def _format_time_hh_mm(mins: float) -> str:
-    mins_total = int(round(float(mins)))
+    mins_total = round(float(mins))
     h = (mins_total // 60) % 24
     m = mins_total % 60
     return f"{h:02d}:{m:02d}"
@@ -51,7 +51,7 @@ class TripReoptimizationService:
         target_day: int | None = None,
     ) -> dict[str, Any]:
         if not isinstance(itinerary_data, dict):
-            raise ValueError("itinerary_data must be a dictionary")
+            raise TypeError("itinerary_data must be a dictionary")
 
         if not destination_city:
             raise ValueError("destination_city must be specified for re-optimization")
@@ -251,8 +251,13 @@ class TripReoptimizationService:
             if n_pois <= 1:
                 continue
 
-            def is_anchor(idx: int) -> bool:
-                raw_item = poi_indices_map[idx]
+            def is_anchor(
+                idx: int,
+                indices_map: list[dict[str, Any]] = poi_indices_map,
+                total_pois: int = n_pois,
+                entities: list[Poi] = poi_entities,
+            ) -> bool:
+                raw_item = indices_map[idx]
                 raw_p = raw_item.get("poi") or {}
                 # Explicit user lock overrides category defaults
                 if raw_item.get("locked") is True or raw_p.get("locked") is True:
@@ -261,10 +266,10 @@ class TripReoptimizationService:
                     return False
 
                 # Start and end depot of the day are anchors by default
-                if idx == 0 or idx == n_pois - 1:
+                if idx == 0 or idx == total_pois - 1:
                     return True
 
-                p = poi_entities[idx]
+                p = entities[idx]
                 cat = (p.category or "").upper()
                 name = (p.name or "").lower()
                 # Intermediate airports / flights are anchors by default
@@ -416,7 +421,7 @@ class TripReoptimizationService:
                 if step > 0:
                     prev_node_idx = real_indices[step - 1]
                     cell = transit_matrix[prev_node_idx][node_idx]
-                    t_mins = int(round(float(cell.get("duration_mins", 15))))
+                    t_mins = round(float(cell.get("duration_mins", 15)))
                     t_cost = float(cell.get("cost_eur", 0.0))
                     t_dist = float(cell.get("distance_meters", 1000))
 

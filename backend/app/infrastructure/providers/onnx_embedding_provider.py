@@ -6,7 +6,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 from app.domain.interfaces.embedding_provider import IEmbeddingProvider
@@ -21,6 +21,66 @@ class EmbeddingProviderError(RuntimeError):
     """Raised when an embedding provider fails to generate a valid embedding vector."""
 
 
+def validate_and_normalize_vector(
+    raw_vec: list[float] | np.ndarray,
+    dim: int,
+    provider_label: str = "embedding provider",
+) -> list[float]:
+    """Validates vector health, enforces dimensionality, and normalizes to unit L2 norm."""
+    arr = np.asarray(raw_vec, dtype=np.float32)
+    if arr.ndim != 1 or arr.shape[0] != dim:
+        actual = arr.shape[0] if arr.ndim == 1 else arr.shape
+        raise EmbeddingProviderError(
+            f"Embedding dimension mismatch for {provider_label}: expected {dim}D for Paladio pgvector storage, got {actual}"
+        )
+    if not np.all(np.isfinite(arr)):
+        raise EmbeddingProviderError("Embedding contains NaN or Inf values")
+
+    norm = float(np.linalg.norm(arr))
+    if norm < 1e-6:
+        raise EmbeddingProviderError("Embedding has near-zero L2 norm (< 1e-6)")
+
+    target_uniform = 1.0 / np.sqrt(dim)
+    if np.max(np.abs(arr - target_uniform)) < 1e-4:
+        raise EmbeddingProviderError("Detected poisoned uniform vector")
+
+    arr = arr / norm
+    return [float(x) for x in arr.tolist()]
+
+
+def validate_and_normalize_batch(
+    raw_vecs: list[list[float]] | list[np.ndarray] | np.ndarray,
+    expected_count: int,
+    dim: int,
+    provider_label: str = "embedding provider",
+) -> list[list[float]]:
+    """Validates a batch of vectors, enforces dimensionality, and normalizes to unit L2 norm."""
+    if len(raw_vecs) != expected_count:
+        raise EmbeddingProviderError(
+            f"Mismatch in returned embeddings count for {provider_label}: {len(raw_vecs)} vs {expected_count}"
+        )
+
+    arr = np.asarray(raw_vecs, dtype=np.float32)
+    if arr.ndim != 2 or arr.shape != (expected_count, dim):
+        actual = arr.shape[1] if arr.ndim == 2 else arr.shape
+        raise EmbeddingProviderError(
+            f"Embedding dimension mismatch for {provider_label}: expected {dim}D (shape {(expected_count, dim)}), got {actual}"
+        )
+    if not np.all(np.isfinite(arr)):
+        raise EmbeddingProviderError("Batch contains NaN or Inf vectors")
+
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    if np.any(norms < 1e-6):
+        raise EmbeddingProviderError("Batch contains near-zero norm vectors")
+
+    target_uniform = 1.0 / np.sqrt(dim)
+    if np.any(np.max(np.abs(arr - target_uniform), axis=1) < 1e-4):
+        raise EmbeddingProviderError("Batch contains poisoned uniform vector")
+
+    arr = arr / norms
+    return [[float(x) for x in row] for row in arr]
+
+
 class OnnxEmbeddingProvider(IEmbeddingProvider):
     """
     In-process CPU embedding adapter backed by fastembed (ONNX Runtime).
@@ -29,8 +89,8 @@ class OnnxEmbeddingProvider(IEmbeddingProvider):
     """
 
     _model_lock = threading.Lock()
-    _shared_models: dict[tuple[str, str | None, int], Any] = {}
-    _last_used: dict[tuple[str, str | None, int], float] = {}
+    _shared_models: ClassVar[dict[tuple[str, str | None, int], Any]] = {}
+    _last_used: ClassVar[dict[tuple[str, str | None, int], float]] = {}
 
     def __init__(
         self,
@@ -152,24 +212,7 @@ class OnnxEmbeddingProvider(IEmbeddingProvider):
         raw_vec: list[float] | np.ndarray, dim: int
     ) -> list[float]:
         """Validates vector health and normalizes to unit L2 norm."""
-        arr = np.asarray(raw_vec, dtype=np.float32)
-        if arr.shape != (dim,):
-            raise EmbeddingProviderError(
-                f"Embedding dimension mismatch: expected {dim}, got {arr.shape}"
-            )
-        if not np.all(np.isfinite(arr)):
-            raise EmbeddingProviderError("Embedding contains NaN or Inf values")
-
-        norm = float(np.linalg.norm(arr))
-        if norm < 1e-6:
-            raise EmbeddingProviderError("Embedding has near-zero L2 norm (< 1e-6)")
-
-        target_uniform = 1.0 / np.sqrt(dim)
-        if np.max(np.abs(arr - target_uniform)) < 1e-4:
-            raise EmbeddingProviderError("Detected poisoned uniform vector")
-
-        arr = arr / norm
-        return [float(x) for x in arr.tolist()]
+        return validate_and_normalize_vector(raw_vec, dim, provider_label="ONNX")
 
     def _embed_sync(self, texts: list[str], batch_size: int = 128) -> list[np.ndarray]:
         try:
@@ -222,21 +265,9 @@ class OnnxEmbeddingProvider(IEmbeddingProvider):
         prefixed_texts = [self._prefix_text(t, input_type=input_type) for t in texts]
         raw_vecs = await asyncio.to_thread(self._embed_sync, prefixed_texts, batch_size)
 
-        arr = np.asarray(raw_vecs, dtype=np.float32)
-        if arr.shape != (len(prefixed_texts), self._dim):
-            raise EmbeddingProviderError(
-                f"Batch shape mismatch: {arr.shape} vs {(len(prefixed_texts), self._dim)}"
-            )
-        if not np.all(np.isfinite(arr)):
-            raise EmbeddingProviderError("Batch contains NaN or Inf vectors")
-
-        norms = np.linalg.norm(arr, axis=1, keepdims=True)
-        if np.any(norms < 1e-6):
-            raise EmbeddingProviderError("Batch contains near-zero norm vectors")
-
-        target_uniform = 1.0 / np.sqrt(self._dim)
-        if np.any(np.max(np.abs(arr - target_uniform), axis=1) < 1e-4):
-            raise EmbeddingProviderError("Batch contains poisoned uniform vector")
-
-        arr = arr / norms
-        return [[float(x) for x in row] for row in arr]
+        return validate_and_normalize_batch(
+            raw_vecs,
+            len(prefixed_texts),
+            self._dim,
+            provider_label=f"onnx/{self.model}",
+        )

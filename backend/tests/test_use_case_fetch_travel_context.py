@@ -1,10 +1,10 @@
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from app.infrastructure.providers.travel_data import DefaultTravelDataProvider
 from app.schemas.itinerary import TravelConstraints
 from app.use_cases.fetch_travel_context import FetchTravelContextUseCase
-from app.infrastructure.providers.travel_data import DefaultTravelDataProvider
 
 
 @pytest.fixture
@@ -23,8 +23,8 @@ def constraints():
     return TravelConstraints(
         destination_city="Madrid",
         origin_city="Unknown",
-        start_date=date.today(),
-        end_date=date.today() + timedelta(days=2),
+        start_date=datetime.now(timezone.utc).date(),
+        end_date=datetime.now(timezone.utc).date() + timedelta(days=2),
         adults=1,
     )
 

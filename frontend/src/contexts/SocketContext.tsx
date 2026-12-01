@@ -161,10 +161,10 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       }
       case 'TRANSIT_UNAVAILABLE': {
         const cityName = payload.city_name || payload.city || 'City';
-        notify.info(
-          'Transit Feed Unavailable',
-          `No public transit GTFS schedule exists for ${cityName}. Point-to-point transit directions remain active via Transitous.`
-        );
+        const detailMsg =
+          (typeof payload.message === 'string' && payload.message.trim()) ||
+          `No public transit GTFS schedule exists for ${cityName}. Point-to-point transit directions remain active via Transitous.`;
+        notify.info('Transit Feed Unavailable', detailMsg);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('paladio:transit_unavailable', { detail: payload }));
           window.dispatchEvent(new CustomEvent('paladio:transit_event', { detail: payload }));

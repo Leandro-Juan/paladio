@@ -1,18 +1,21 @@
 """Trip expenses, budget, and settlement MCP tools."""
 
 from typing import Any
+
 from mcp.server.fastmcp import Context
 
-from app.core.access import TripAccessLevel
 from app.application.trip_editing.expense_service import ExpenseService
-from app.mcp.context import get_user_context
-from app.mcp.audit import log_agent_action
-from app.mcp.schemas import ToolResult
-from app.mcp.proposals import create_proposal
+from app.core.access import TripAccessLevel
 from app.engine.currency import (
-    fetch_live_rates,
     convert_currency as engine_convert_currency,
 )
+from app.engine.currency import (
+    fetch_live_rates,
+)
+from app.mcp.audit import log_agent_action
+from app.mcp.context import get_user_context
+from app.mcp.proposals import create_proposal
+from app.mcp.schemas import ToolResult
 
 
 def _serialize_expense(e: Any) -> dict[str, Any]:
@@ -48,7 +51,7 @@ async def list_expenses(
 ) -> ToolResult:
     """Lists all recorded expenses and their participant split allocations for this trip."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     expenses = await ExpenseService.list_expenses(trip_id, u_ctx.user, u_ctx.session)
 
@@ -88,7 +91,7 @@ async def add_expense(
 ) -> ToolResult:
     """Records a new trip expense and calculates individual participant cost shares."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     expense = await ExpenseService.add_expense(
         trip_id=trip_id,
@@ -132,7 +135,7 @@ async def update_expense(
 ) -> ToolResult:
     """Updates properties of an existing trip expense."""
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     updated = await ExpenseService.update_expense(
         trip_id=trip_id,
@@ -172,7 +175,7 @@ async def delete_expense(
     Tier C: requires user confirmation.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.EDIT)
+    await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     if not confirmed:
         summary = f"Delete expense '{expense_id}'. Please confirm."
@@ -220,7 +223,7 @@ async def get_budget_breakdown(
     Computes overall budget breakdown combining itinerary stop costs and recorded expenses.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     breakdown = await ExpenseService.get_budget_breakdown(
         trip_id=trip_id,
@@ -255,7 +258,7 @@ async def get_settlement(
     Computes net traveler balances and simplified debt settlement transfers.
     """
     u_ctx = await get_user_context(ctx)
-    await u_ctx.check_access(trip_id, TripAccessLevel.READ)
+    await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     settlement = await ExpenseService.get_settlement(
         trip_id=trip_id,

@@ -1,11 +1,12 @@
 """Unit & integration tests for Bi-directional Route Monitoring & Round-Trip Calendar Matrix."""
 
-import pytest
 from datetime import date, datetime, timedelta, timezone
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+
+import pytest
 from app.engine.market.corpus import backfill_route_corpus
 from app.engine.market.ports import FlightQuote
+from app.main import app
+from httpx import ASGITransport, AsyncClient
 
 
 class MockTestFlightFeed:
@@ -15,7 +16,7 @@ class MockTestFlightFeed:
         self, origin_iata: str, dest_iata: str, months_ahead: int = 11, session=None
     ) -> list[FlightQuote]:
         quotes = []
-        base_d = date.today()
+        base_d = datetime.now(timezone.utc).date()
         for i in range(90):
             dep_d = base_d + timedelta(days=i)
             price_cents = 2500 + (i % 12) * 350
@@ -93,7 +94,7 @@ async def test_bidirectional_calendar_and_history_endpoints(db_session):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         payload = {
             "origin_iata": "MAD",
             "destination_code": "FCO",

@@ -5,12 +5,9 @@ dynamic currency & source persistence, TimescaleDB ingestion, and corpus backfil
 Zero hardcoded data: all assertions verify dynamic behavior.
 """
 
-import pytest
 from datetime import date, datetime, timedelta, timezone
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+import pytest
 from app.db.models import (
     DealWatchAlertModel,
     FXRateModel,
@@ -26,6 +23,9 @@ from app.engine.market.ports import FlightQuote
 from app.engine.market.providers.ryanair import RyanairProvider
 from app.engine.market.sweep import FareObservation
 from app.main import app
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 
 def test_route_classifier_americas():
@@ -199,7 +199,7 @@ async def _seed_eur_usd_fx_rate(session) -> None:
             base_currency="EUR",
             quote_currency="USD",
             rate=1.08,
-            as_of=date.today(),
+            as_of=datetime.now(timezone.utc).date(),
         )
         .on_conflict_do_nothing()
     )
@@ -327,7 +327,7 @@ async def test_market_api_americas_route_lifecycle(monkeypatch):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
         payload = {
             "origin_iata": "JFK",
             "destination_code": "LAX",
