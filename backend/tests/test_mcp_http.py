@@ -38,8 +38,14 @@ def test_verify_origin_and_host_defaults(monkeypatch):
 def test_verify_origin_and_host_with_mcp_allowed_hosts(monkeypatch):
     monkeypatch.setenv("MCP_ALLOWED_HOSTS", "paladio.example.com, travel.lan:8443")
     hosts = get_mcp_allowed_hosts()
-    assert "paladio.example.com" in hosts
-    assert "travel.lan" in hosts
+    assert set(hosts) == {
+        "localhost",
+        "127.0.0.1",
+        "0.0.0.0",
+        "::1",
+        "paladio.example.com",
+        "travel.lan",
+    }
 
     assert (
         verify_origin_and_host(
