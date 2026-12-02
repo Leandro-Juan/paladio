@@ -680,6 +680,7 @@ export interface SwarmConfigData {
   critic_strictness: number;
   thinking_token_budget: number;
   auto_ticket_ingestion: boolean;
+  wallet_import_mode: 'rules' | 'llm';
   require_human_approval_on_repair: boolean;
 }
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from app.application.taste.taste_service import TasteService
 from app.core.wallet_encryption import decrypt_wallet_secret, encrypt_wallet_secret
 from app.db.models import (
+    TripExpenseModel,
     TripModel,
     TripParticipantModel,
     TripTicketAttachmentModel,
@@ -78,25 +79,23 @@ async def check_trip_access(
     return trip, user_role
 
 
+def serialize_attachment(
+    attachment: TripTicketAttachmentModel,
+) -> TripTicketAttachmentResponse:
+    return TripTicketAttachmentResponse(
+        id=attachment.id,
+        ticket_id=attachment.ticket_id,
+        filename=attachment.filename,
+        mime_type=attachment.mime_type,
+        size_bytes=attachment.size_bytes,
+        sha256=attachment.sha256,
+        created_at=(attachment.created_at or datetime.now(timezone.utc)).isoformat(),
+    )
+
+
 def serialize_ticket_model(ticket: TripTicketModel) -> TripTicketResponse:
     decrypted_access_code = decrypt_wallet_secret(ticket.access_code)
     decrypted_barcode = decrypt_wallet_secret(ticket.barcode_value)
-
-    attachments_resp = [
-        TripTicketAttachmentResponse(
-            id=a.id,
-            ticket_id=a.ticket_id,
-            filename=a.filename,
-            mime_type=a.mime_type,
-            size_bytes=a.size_bytes,
-            sha256=a.sha256,
-            created_at=a.created_at.isoformat()
-            if a.created_at
-            else datetime.now(timezone.utc).isoformat(),
-        )
-        for a in (ticket.attachments or [])
-    ]
-
     return TripTicketResponse(
         id=ticket.id,
         trip_id=ticket.trip_id,
@@ -113,6 +112,7 @@ def serialize_ticket_model(ticket: TripTicketModel) -> TripTicketResponse:
         location_or_venue=ticket.location_or_venue,
         price=float(ticket.price) if ticket.price is not None else None,
         currency=ticket.currency or "EUR",
+        expense_id=ticket.expense_id,
         status=ticket.status,
         access_code=decrypted_access_code,
         barcode_value=decrypted_barcode,
@@ -133,7 +133,7 @@ def serialize_ticket_model(ticket: TripTicketModel) -> TripTicketResponse:
         updated_at=ticket.updated_at.isoformat()
         if ticket.updated_at
         else datetime.now(timezone.utc).isoformat(),
-        attachments=attachments_resp,
+        attachments=[serialize_attachment(a) for a in (ticket.attachments or [])],
     )
 
 
@@ -178,13 +178,31 @@ async def get_ticket(
     ticket_id: str,
     user: UserModel | None,
     session: AsyncSession,
+    *,
+    require_write: bool = False,
 ) -> TripTicketResponse:
-    await check_trip_access(trip_id, user, session, require_write=False)
+    await check_trip_access(trip_id, user, session, require_write=require_write)
+    return serialize_ticket_model(
+        await get_ticket_model(
+            trip_id, ticket_id, user, session, for_update=require_write
+        )
+    )
 
+
+async def get_ticket_model(
+    trip_id: str,
+    ticket_id: str,
+    user: UserModel | None,
+    session: AsyncSession,
+    *,
+    for_update: bool = False,
+) -> TripTicketModel:
     stmt = select(TripTicketModel).where(
         TripTicketModel.id == ticket_id,
         TripTicketModel.trip_id == trip_id,
     )
+    if for_update:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     res = await session.execute(stmt)
     ticket = res.scalar_one_or_none()
     if not ticket:
@@ -202,7 +220,24 @@ async def get_ticket(
             status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found"
         )
 
-    return serialize_ticket_model(ticket)
+    return ticket
+
+
+async def _validate_expense_link(
+    trip_id: str, expense_id: str | None, session: AsyncSession
+) -> None:
+    if expense_id is None:
+        return
+    expense = await session.scalar(
+        select(TripExpenseModel.id)
+        .where(TripExpenseModel.id == expense_id, TripExpenseModel.trip_id == trip_id)
+        .with_for_update(read=True, key_share=True)
+    )
+    if expense is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Linked expense not found in this trip",
+        )
 
 
 async def create_ticket(
@@ -212,6 +247,7 @@ async def create_ticket(
     session: AsyncSession,
 ) -> TripTicketResponse:
     await check_trip_access(trip_id, user, session, require_write=True)
+    await _validate_expense_link(trip_id, data.expense_id, session)
 
     ticket_id = str(uuid.uuid4())
     enc_access = encrypt_wallet_secret(data.access_code)
@@ -233,6 +269,7 @@ async def create_ticket(
         location_or_venue=data.location_or_venue,
         price=data.price,
         currency=data.currency or "EUR",
+        expense_id=data.expense_id,
         status=data.status,
         access_code=enc_access,
         barcode_value=enc_barcode,
@@ -248,13 +285,20 @@ async def create_ticket(
         pinned=data.pinned,
     )
     session.add(new_ticket)
-    await session.commit()
-    await session.refresh(new_ticket)
-
-    # If upload_id was passed, promote temporary upload
     if data.upload_id:
-        await promote_temp_upload(data.upload_id, new_ticket.id, session)
-        await session.refresh(new_ticket)
+        attachment = await promote_temp_upload(
+            data.upload_id, trip_id, user.id if user else None, new_ticket.id, session
+        )
+        if attachment is None:
+            await session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Scan upload unavailable. Scan the original file again before saving.",
+            )
+    else:
+        await session.commit()
+    await session.refresh(new_ticket)
+    response = serialize_ticket_model(new_ticket)
 
     await TasteService.on_ticket_created(
         session=session,
@@ -264,7 +308,7 @@ async def create_ticket(
         attribute_to_all_participants=not bool(data.holder_user_id),
     )
 
-    return serialize_ticket_model(new_ticket)
+    return response
 
 
 async def update_ticket(
@@ -276,28 +320,12 @@ async def update_ticket(
 ) -> TripTicketResponse:
     await check_trip_access(trip_id, user, session, require_write=True)
 
-    stmt = select(TripTicketModel).where(
-        TripTicketModel.id == ticket_id,
-        TripTicketModel.trip_id == trip_id,
-    )
-    res = await session.execute(stmt)
-    ticket = res.scalar_one_or_none()
-    if not ticket:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found"
-        )
-
-    current_uid = user.id if user else None
-    if (
-        ticket.visibility == "private"
-        and ticket.created_by
-        and ticket.created_by != current_uid
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found"
-        )
+    ticket = await get_ticket_model(trip_id, ticket_id, user, session)
 
     update_dict = data.model_dump(exclude_unset=True)
+    if "expense_id" in update_dict:
+        await _validate_expense_link(trip_id, data.expense_id, session)
+        ticket.expense_id = data.expense_id
 
     if "ticket_type" in update_dict and update_dict["ticket_type"] is not None:
         ticket.ticket_type = update_dict["ticket_type"]
@@ -371,26 +399,7 @@ async def delete_ticket(
 ) -> bool:
     await check_trip_access(trip_id, user, session, require_write=True)
 
-    stmt = select(TripTicketModel).where(
-        TripTicketModel.id == ticket_id,
-        TripTicketModel.trip_id == trip_id,
-    )
-    res = await session.execute(stmt)
-    ticket = res.scalar_one_or_none()
-    if not ticket:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found"
-        )
-
-    current_uid = user.id if user else None
-    if (
-        ticket.visibility == "private"
-        and ticket.created_by
-        and ticket.created_by != current_uid
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found"
-        )
+    ticket = await get_ticket_model(trip_id, ticket_id, user, session, for_update=True)
 
     await delete_ticket_attachments_files(ticket_id, session)
     await session.delete(ticket)

@@ -41,6 +41,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
     createTicket,
     updateTicket,
     deleteTicket,
+    attachFile,
     syncItinerary,
     scanFiles,
   } = useTripTickets(tripId);
@@ -121,44 +122,41 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
     setDetailTicket(ticket);
   };
 
-  const handleAttachFile = (ticket: TripTicket) => {
-    setEditingTicket(ticket);
-    setFormDefaultType(ticket.ticket_type);
-    setIsFormModalOpen(true);
-  };
-
   const handleSaveForm = async (data: TripTicketUpdateInput) => {
     const saved = editingTicket ? await updateTicket(editingTicket.id, data) : await createTicket(data);
     if (!saved) throw new Error(t('wallet.err_save_ticket'));
   };
 
-  const handleConfirmScanDrafts = async (drafts: TravelDocumentDraft[], uploadId?: string) => {
-    for (const d of drafts) {
-      const draftUploadId = d.upload_id ?? uploadId;
-      const createPayload: TripTicketCreateInput = {
-        ticket_type: d.ticket_type,
-        title: d.title,
-        status: 'confirmed',
-        provider: d.provider || undefined,
-        reference_code: d.reference_code || undefined,
-        holder_name: d.holder_name || undefined,
-        seat_or_room: d.seat_or_room || undefined,
-        location_or_venue: d.location_or_venue || undefined,
-        start_time: d.start_time || undefined,
-        end_time: d.end_time || undefined,
-        start_tz: d.start_tz || undefined,
-        end_tz: d.end_tz || undefined,
-        barcode_value: d.barcode_value || undefined,
-        barcode_format: (d.barcode_format as 'qr' | 'aztec' | 'pdf417' | 'code128' | 'datamatrix') || undefined,
-        access_code: d.access_code || undefined,
-        upload_id: draftUploadId,
-        metadata: {
-          ...d.metadata,
-          source_upload_id: draftUploadId,
-        },
-      };
-      await createTicket(createPayload);
-    }
+  const handleConfirmScanDraft = async (d: TravelDocumentDraft, uploadId?: string) => {
+    const draftUploadId = d.upload_id ?? uploadId;
+    const createPayload: TripTicketCreateInput = {
+      ticket_type: d.ticket_type,
+      title: d.title,
+      status: 'confirmed',
+      provider: d.provider || undefined,
+      reference_code: d.reference_code || undefined,
+      holder_name: d.holder_name || undefined,
+      seat_or_room: d.seat_or_room || undefined,
+      location_or_venue: d.location_or_venue || undefined,
+      start_time: d.start_time || undefined,
+      end_time: d.end_time || undefined,
+      start_tz: d.start_tz || undefined,
+      end_tz: d.end_tz || undefined,
+      barcode_value: d.barcode_value || undefined,
+      barcode_format: (d.barcode_format as 'qr' | 'aztec' | 'pdf417' | 'code128' | 'datamatrix') || undefined,
+      access_code: d.access_code || undefined,
+      source: 'scan',
+      upload_id: draftUploadId,
+      price: d.price ?? undefined,
+      currency: d.currency || undefined,
+      notes: d.notes || undefined,
+      metadata: {
+        ...d.metadata,
+        source_upload_id: draftUploadId,
+      },
+    };
+    const ticket = await createTicket(createPayload);
+    if (!ticket) throw new Error(t('wallet.err_import_drafts'));
   };
 
   // Filter & Search Tickets
@@ -172,7 +170,9 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = tk.title.toLowerCase().includes(query);
-        const matchesRef = (tk.reference_code || '').toLowerCase().includes(query);
+        const matchesRef = (tk.reference_code || tk.booking_reference || '')
+          .toLowerCase()
+          .includes(query);
         const matchesProvider = (tk.provider || '').toLowerCase().includes(query);
         const matchesVenue = (tk.location_or_venue || '').toLowerCase().includes(query);
         const matchesCode = (tk.barcode_value || '').toLowerCase().includes(query);
@@ -344,7 +344,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -406,7 +406,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -468,7 +468,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -530,7 +530,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                   onEdit={handleEditTicket}
                   onDelete={deleteTicket}
                   onViewDetail={handleViewDetail}
-                  onAttachFile={handleAttachFile}
+                  onAttachFile={attachFile}
                 />
               ))}
             </div>
@@ -576,7 +576,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
                 onEdit={handleEditTicket}
                 onDelete={deleteTicket}
                 onViewDetail={handleViewDetail}
-                onAttachFile={handleAttachFile}
+                onAttachFile={attachFile}
               />
             ))}
           </div>
@@ -630,6 +630,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
 
       {/* Modals */}
       <TicketFormModal
+        tripId={tripId}
         isOpen={isFormModalOpen}
         onClose={() => setIsFormModalOpen(false)}
         onSubmit={handleSaveForm}
@@ -640,9 +641,10 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
       <TicketDetailModal
         isOpen={Boolean(detailTicket)}
         onClose={() => setDetailTicket(null)}
-        ticket={detailTicket}
+        ticket={tickets.find((ticket) => ticket.id === detailTicket?.id) ?? detailTicket}
         tickets={filteredTickets}
         onSelectTicket={setDetailTicket}
+        onAttachFile={attachFile}
       />
 
       <ScanReviewModal
@@ -652,7 +654,7 @@ export function TripWalletView({ tripId, itinerary }: TripWalletViewProps) {
         uploadId={scanUploadId}
         rawTextExcerpt={scanExcerpt}
         failures={scanFailures}
-        onConfirmDrafts={handleConfirmScanDrafts}
+        onConfirmDraft={handleConfirmScanDraft}
       />
     </div>
   );

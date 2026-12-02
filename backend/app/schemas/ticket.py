@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -87,6 +87,11 @@ class TripTicketAttachmentResponse(BaseModel):
     created_at: str
 
 
+def _comparable(dt: datetime) -> datetime:
+    # Wallet imports can mix offset-aware and naive times; compare naive ones as UTC.
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 class TripTicketBase(BaseModel):
     ticket_type: TicketType = "other"
     title: str = Field(..., max_length=200)
@@ -101,6 +106,7 @@ class TripTicketBase(BaseModel):
     location_or_venue: str | None = Field(None, max_length=300)
     price: Decimal | None = None
     currency: str | None = Field("EUR", max_length=3)
+    expense_id: str | None = None
     status: TicketStatus = "planned"
     access_code: str | None = None
     barcode_value: str | None = None
@@ -125,7 +131,11 @@ class TripTicketBase(BaseModel):
 
     @model_validator(mode="after")
     def validate_times_and_metadata(self) -> "TripTicketBase":
-        if self.start_time and self.end_time and self.end_time < self.start_time:
+        if (
+            self.start_time
+            and self.end_time
+            and _comparable(self.end_time) < _comparable(self.start_time)
+        ):
             raise ValueError("end_time must be greater than or equal to start_time")
         try:
             self.metadata = validate_type_metadata(self.ticket_type, self.metadata)
@@ -152,6 +162,7 @@ class TripTicketUpdate(BaseModel):
     location_or_venue: str | None = Field(None, max_length=300)
     price: Decimal | None = None
     currency: str | None = Field(None, max_length=3)
+    expense_id: str | None = None
     status: TicketStatus | None = None
     access_code: str | None = None
     barcode_value: str | None = None
@@ -174,7 +185,11 @@ class TripTicketUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_times(self) -> "TripTicketUpdate":
-        if self.start_time and self.end_time and self.end_time < self.start_time:
+        if (
+            self.start_time
+            and self.end_time
+            and _comparable(self.end_time) < _comparable(self.start_time)
+        ):
             raise ValueError("end_time must be greater than or equal to start_time")
         return self
 
@@ -195,6 +210,7 @@ class TripTicketResponse(BaseModel):
     location_or_venue: str | None = None
     price: float | None = None
     currency: str | None = "EUR"
+    expense_id: str | None = None
     status: TicketStatus
     access_code: str | None = None
     barcode_value: str | None = None
