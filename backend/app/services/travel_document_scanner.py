@@ -46,6 +46,7 @@ WIFI_SSID_LABEL = re.compile(
 WIFI_PASSWORD_LABEL = re.compile(
     r"(?im)^[ \t]*(?:(?:hotel[ \t-]+)?(?:wi[ \t-]?fi|wlan)(?:[ \t-]+(?:network|netzwerk))?[ \t-]*(?:password|passwort|pwd|passcode|key|schlüssel|schluessel)|(?:password|passwort|pwd|passcode|key|schlüssel|schluessel)(?:-[ \t-]*|[ \t]+(?:(?:for|of)(?:[ \t]+the)?[ \t-]+|-[ \t-]*)?)?(?:wi[ \t-]?fi|wlan))[ \t]*[:=][ \t]*([^\r\n]+)"
 )
+DEFAULT_OCR_LANGUAGES = "eng+spa"
 
 
 def detect_magic_type(content: bytes) -> str | None:
@@ -623,10 +624,15 @@ def extract_dates_from_text(text: str, trip_start_year: int = 2026) -> list[str]
     return found_dates
 
 
+def _configured_ocr_languages() -> str:
+    return (os.getenv("OCR_LANGUAGES") or "").strip() or DEFAULT_OCR_LANGUAGES
+
+
 def run_tesseract_ocr(img_bytes: bytes) -> str:
+    languages = _configured_ocr_languages()
     try:
         proc = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", "eng+spa"],
+            ["tesseract", "stdin", "stdout", "-l", languages],
             input=img_bytes,
             capture_output=True,
             timeout=15,
@@ -634,8 +640,11 @@ def run_tesseract_ocr(img_bytes: bytes) -> str:
         )
         if proc.returncode == 0:
             return proc.stdout.decode("utf-8", errors="replace")
-    except Exception:
-        pass
+        stderr = proc.stderr.decode("utf-8", errors="replace").strip()
+        if stderr:
+            logger.warning(f"Tesseract OCR with languages {languages} failed: {stderr}")
+    except Exception as e:
+        logger.debug(f"Tesseract OCR with languages {languages} failed: {e}")
 
     try:
         proc = subprocess.run(
