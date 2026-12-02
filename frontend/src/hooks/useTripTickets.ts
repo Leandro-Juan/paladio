@@ -4,7 +4,26 @@ import { translate } from '@/stores/localeStore';
 import { useNotificationStore } from '@/stores/notificationStore';
 import { TicketType, TicketStatus } from '@/lib/wallet/ticketTypeConfig';
 import { getOfflineTickets, saveOfflineTickets } from '@/utils/offlineStore';
+import { useTranslation } from '@/hooks/useTranslation';
+import type { ScanTicketUpdate } from '@/lib/wallet/scanTicketUpdate';
 export type { TicketType, TicketStatus };
+
+const DUPLICATE_DOCUMENT = 'wallet_duplicate_document';
+
+function isDuplicateDocument(error: unknown) {
+  return error instanceof Error && error.message === DUPLICATE_DOCUMENT;
+}
+
+async function batchFileDigest(file: File) {
+  // shortcut: skip this optimization without Web Crypto; the server still checks saved attachments.
+  if (!globalThis.crypto?.subtle || file.size > 10 * 1024 * 1024) return;
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return new Uint8Array(digest).join(',');
+  } catch {
+    return;
+  }
+}
 
 export interface TicketAttachment {
   id: string;
@@ -19,6 +38,7 @@ export interface TicketAttachment {
 
 export type TripTicketCreateInput = TripTicketUpdateInput & {
   upload_id?: string | null;
+  upload_ids?: string[];
 };
 
 export type TripTicketUpdateInput = Partial<Omit<TripTicket, 'booking_reference' | 'departure_tz' | 'arrival_tz'>>;
@@ -76,7 +96,9 @@ export interface TravelDocumentDraft {
   ticket_type: TicketType;
   title: string;
   source_filename?: string;
+  source_filenames?: string[];
   upload_id?: string | null;
+  upload_ids?: string[];
   provider?: string | null;
   reference_code?: string | null;
   holder_name?: string | null;
@@ -96,6 +118,7 @@ export interface TravelDocumentDraft {
   notes?: string | null;
   field_confidence: Record<string, number>;
   warnings: string[];
+  scan_update_eligible?: boolean;
 }
 
 export interface ScanFileFailure {
@@ -108,9 +131,14 @@ export interface ScanResponse {
   upload_id?: string | null;
   raw_text_excerpt?: string | null;
   failures?: ScanFileFailure[];
+  ticket_suggestions?: { draft_index: number; ticket_id: string }[];
 }
 
 export function useTripTickets(tripId: string) {
+  const { t } = useTranslation();
+  const duplicateMessage = t('wallet.duplicate_document');
+  const localizeDuplicate = useCallback((error: unknown) =>
+    isDuplicateDocument(error) ? new Error(duplicateMessage) : error, [duplicateMessage]);
   const [tickets, setTickets] = useState<TripTicket[]>([]);
   const [suggestions, setSuggestions] = useState<AttractionSuggestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -269,11 +297,22 @@ export function useTripTickets(tripId: string) {
     const attachment = await apiFetch<TicketAttachment>(`/trips/${tripId}/tickets/${ticketId}/attachments`, {
       method: 'POST',
       body: formData,
-    });
+    }).catch((error: unknown) => { throw localizeDuplicate(error); });
     setTickets((prev) => prev.map((ticket) => ticket.id === ticketId
       ? { ...ticket, attachments: [...(ticket.attachments ?? []), attachment] }
       : ticket));
-  }, [tripId]);
+  }, [tripId, localizeDuplicate]);
+
+  const applyScanUpdate = useCallback(async (
+    { ticket, fields }: ScanTicketUpdate, uploadId: string, expectedUpdatedAt: string,
+  ) => {
+    const updated = await apiFetch<TripTicket>(`/trips/${tripId}/tickets/${ticket.id}/scan-update`, {
+      method: 'POST',
+      body: JSON.stringify({ ...fields, upload_id: uploadId, expected_updated_at: expectedUpdatedAt }),
+    }).catch((error: unknown) => { throw localizeDuplicate(error); });
+    setTickets((prev) => prev.map((current) => current.id === ticket.id ? updated : current));
+    return updated;
+  }, [tripId, localizeDuplicate]);
 
   const syncFromItinerary = useCallback(async () => {
     try {
@@ -307,7 +346,7 @@ export function useTripTickets(tripId: string) {
   }, [tripId]);
 
   const scanDocumentRequest = useCallback(
-    async (file?: File, rawText?: string): Promise<ScanResponse | null> => {
+    async (file?: File, rawText?: string, ticketId?: string): Promise<ScanResponse | null> => {
       const formData = new FormData();
       if (file) {
         formData.append('file', file);
@@ -316,6 +355,7 @@ export function useTripTickets(tripId: string) {
       } else {
         return null;
       }
+      if (ticketId) formData.append('ticket_id', ticketId);
 
       const baseUrl = getApiBaseUrl();
       const token = getAuthToken();
@@ -341,7 +381,8 @@ export function useTripTickets(tripId: string) {
     async (file?: File, rawText?: string): Promise<ScanResponse | null> => {
       try {
         return await scanDocumentRequest(file, rawText);
-      } catch (err: unknown) {
+      } catch (error: unknown) {
+        const err = localizeDuplicate(error);
         useNotificationStore.getState().addNotification({
           type: 'error',
           title: translate('wallet.err_scan_title'),
@@ -350,8 +391,17 @@ export function useTripTickets(tripId: string) {
         return null;
       }
     },
-    [scanDocumentRequest]
+    [scanDocumentRequest, localizeDuplicate]
   );
+
+  const scanForAttachment = useCallback(async (ticketId: string, file: File) => {
+    try {
+      return await scanDocumentRequest(file, undefined, ticketId);
+    } catch (error: unknown) {
+      if (isDuplicateDocument(error)) throw localizeDuplicate(error);
+      return null;
+    }
+  }, [scanDocumentRequest, localizeDuplicate]);
 
   const scanFiles = useCallback(
     async (input: File[] | File | string): Promise<ScanResponse | null> => {
@@ -365,25 +415,40 @@ export function useTripTickets(tripId: string) {
       const drafts: TravelDocumentDraft[] = [];
       const failures: ScanFileFailure[] = [];
       const excerpts: string[] = [];
+      const ticketSuggestions: NonNullable<ScanResponse['ticket_suggestions']> = [];
+      const seen = new Set<string>();
       let singleFileResponse: ScanResponse | null = null;
 
       for (const file of files) {
         try {
+          if (files.length > 1) {
+            const digest = await batchFileDigest(file);
+            if (digest) {
+              if (seen.has(digest)) throw new Error(DUPLICATE_DOCUMENT);
+              seen.add(digest);
+            }
+          }
           const response = await scanDocumentRequest(file);
           if (!response) {
             failures.push({ filename: file.name, message: translate('wallet.err_scan_no_response') });
             continue;
           }
           if (files.length === 1) singleFileResponse = response;
+          const draftOffset = drafts.length;
           drafts.push(...response.drafts.map((draft) => ({
             ...draft,
             source_filename: file.name,
-            upload_id: response.upload_id ?? undefined,
+            upload_id: draft.upload_id ?? response.upload_id ?? undefined,
+          })));
+          ticketSuggestions.push(...(response.ticket_suggestions ?? []).map((suggestion) => ({
+            ...suggestion,
+            draft_index: draftOffset + suggestion.draft_index,
           })));
           if (response.raw_text_excerpt) {
             excerpts.push(`${file.name}\n${response.raw_text_excerpt}`);
           }
-        } catch (err: unknown) {
+        } catch (error: unknown) {
+          const err = localizeDuplicate(error);
           failures.push({
             filename: file.name,
             message: err instanceof Error ? err.message : translate('wallet.err_scan_failed'),
@@ -403,16 +468,18 @@ export function useTripTickets(tripId: string) {
         return {
           ...singleFileResponse,
           drafts,
+          ticket_suggestions: ticketSuggestions,
           ...(failures.length > 0 ? { failures } : {}),
         };
       }
       return {
         drafts,
+        ticket_suggestions: ticketSuggestions,
         raw_text_excerpt: excerpts.length > 0 ? excerpts.join('\n\n') : undefined,
         failures,
       };
     },
-    [scanDocument, scanDocumentRequest]
+    [scanDocument, scanDocumentRequest, localizeDuplicate]
   );
 
   const setTicketExpenseLink = (ticketId: string, expenseId: string) => {
@@ -431,9 +498,11 @@ export function useTripTickets(tripId: string) {
     setTicketExpenseLink,
     deleteTicket,
     attachFile,
+    applyScanUpdate,
     syncFromItinerary,
     syncItinerary: syncFromItinerary,
     scanDocument,
+    scanForAttachment,
     scanFiles,
   };
 }
