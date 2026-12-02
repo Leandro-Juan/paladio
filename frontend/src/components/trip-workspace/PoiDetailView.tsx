@@ -429,6 +429,7 @@ export function PoiDetailView({
     return null;
   });
   const [loading, setLoading] = useState<boolean>(Boolean(poiId || fallbackPoi));
+  const hasLocalFallback = Boolean(fallbackPoi && (fallbackPoi.name || fallbackPoi.id));
   const [error, setError] = useState<string | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
   const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
@@ -465,7 +466,7 @@ export function PoiDetailView({
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
 
   const startEditing = useCallback(() => {
-    if (!poi) return;
+    if (!poi || loading) return;
     setEditName(poi.name || '');
     setEditCategory(poi.category || 'attraction');
     setEditDuration(poi.duration_mins || 60);
@@ -476,7 +477,7 @@ export function PoiDetailView({
     const currentPhotoUrl = poi.photos?.[0]?.url || poi.photo_url || '';
     setEditPhotoUrl(currentPhotoUrl);
     setIsEditing(true);
-  }, [poi]);
+  }, [poi, loading]);
 
   const handlePhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -1363,6 +1364,8 @@ export function PoiDetailView({
       setError(null);
       setActivePhotoIdx(0);
       setLightboxOpen(false);
+      setStationDetail(null);
+      setStationDepartures([]);
 
       const effectiveId = poiId || fallbackPoi?.id || fallbackPoi?.name || '';
       const effectiveCity = fallbackPoi?.city || city || '';
@@ -1491,6 +1494,7 @@ export function PoiDetailView({
                 },
               ]);
             }
+            setLoadingDepartures(false);
             setLoading(false);
             return;
           }
@@ -1738,7 +1742,7 @@ export function PoiDetailView({
           flexDirection: 'column',
         }}
       >
-        {loading && (
+        {loading && !hasLocalFallback && (
           <div
             style={{
               padding: '64px 24px',
@@ -1798,8 +1802,33 @@ export function PoiDetailView({
           </div>
         )}
 
-        {poi && !loading && (
+        {poi && (!loading || hasLocalFallback) && (
           <>
+            {loading && hasLocalFallback && (
+              <div
+                data-testid="poi-detail-loading-extras"
+                role="status"
+                aria-live="polite"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  margin: '10px 14px 0 14px',
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  background: 'var(--color-surface-raised)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text-muted)',
+                  fontFamily: 'var(--font-code, monospace)',
+                  fontSize: '10.5px',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                <Spinner size={12} color="var(--color-accent-primary)" />
+                <span>{t('poi_detail.loading_comment')}</span>
+              </div>
+            )}
+
             {/* Photo Hero Card (Luxury Reference Inset Design) */}
             <div
               style={{
@@ -2527,6 +2556,7 @@ export function PoiDetailView({
                   <button
                     type="button"
                     onClick={isEditing ? () => setIsEditing(false) : startEditing}
+                    disabled={loading}
                     title={isEditing ? t('poi_detail.close_editor') : t('poi_detail.edit_poi_info')}
                     aria-label={t('workspace.edit_poi')}
                     data-testid="edit-poi-btn"
@@ -2540,7 +2570,8 @@ export function PoiDetailView({
                       border: '1px solid var(--color-border)',
                       background: isEditing ? 'rgba(15, 76, 92, 0.1)' : 'var(--color-surface-raised, #F8FAFC)',
                       color: isEditing ? 'var(--color-accent-primary)' : 'var(--color-text-secondary)',
-                      cursor: 'pointer',
+                      cursor: loading ? 'wait' : 'pointer',
+                      opacity: loading ? 0.55 : 1,
                       padding: 0,
                       transition: 'all 0.15s ease',
                       flexShrink: 0,
@@ -3412,6 +3443,7 @@ export function PoiDetailView({
                             <button
                               key={slot.secs}
                               type="button"
+                              disabled={loading}
                               onClick={() => {
                                 setDepartureTimeSeconds(slot.secs);
                                 setLoadingDepartures(true);
@@ -3425,7 +3457,8 @@ export function PoiDetailView({
                                 fontSize: '9.5px',
                                 fontFamily: 'var(--font-code, monospace)',
                                 fontWeight: isSlotActive ? 700 : 500,
-                                cursor: 'pointer',
+                                cursor: loading ? 'wait' : 'pointer',
+                                opacity: loading ? 0.55 : 1,
                               }}
                             >
                               {slot.label}
