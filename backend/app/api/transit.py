@@ -305,7 +305,7 @@ async def get_city_map_stations(
     try:
         parts = [float(x.strip()) for x in bbox.split(",")]
         if len(parts) != 4:
-            raise ValueError()
+            raise ValueError
         min_lat, min_lon, max_lat, max_lon = parts
     except ValueError:
         raise HTTPException(

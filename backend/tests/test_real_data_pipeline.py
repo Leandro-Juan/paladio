@@ -65,9 +65,9 @@ async def test_ryanair_feed_live_without_api_keys():
     date_to = today + timedelta(days=28)
 
     quotes = await feed.fetch_cached_flights("MAD", "FCO", date_from, date_to)
-    assert (
-        len(quotes) > 0
-    ), "Expected at least 1 live flight quote from Ryanair open API"
+    assert len(quotes) > 0, (
+        "Expected at least 1 live flight quote from Ryanair open API"
+    )
 
     quote = quotes[0]
     assert quote.origin_iata == "MAD"
@@ -276,9 +276,9 @@ async def test_end_to_end_deal_detection_and_proposal_creation(
 
     # 5. Run Deal Detection Scan
     verified_deals = await run_deal_detection_scan(db_session)
-    assert (
-        len(verified_deals) > 0
-    ), "Expected at least 1 verified deal detected from live data"
+    assert len(verified_deals) > 0, (
+        "Expected at least 1 verified deal detected from live data"
+    )
 
     deal = verified_deals[0]
     assert deal["origin_iata"] == "MAD"

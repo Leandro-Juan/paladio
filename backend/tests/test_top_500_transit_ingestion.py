@@ -170,17 +170,17 @@ def test_dynamic_top_500_cities_invariant():
     keys = [
         generate_city_key(c["name"], c["country_code"], c["geoname_id"]) for c in cohort
     ]
-    assert (
-        len(set(keys)) == 500
-    ), "All 500 cities must have distinct canonical city keys"
+    assert len(set(keys)) == 500, (
+        "All 500 cities must have distinct canonical city keys"
+    )
 
     for c in cohort:
         assert c["name"], "City name must not be empty"
         assert len(c["country_code"]) == 2, f"Invalid ISO country code for {c['name']}"
         assert -90.0 <= c["latitude"] <= 90.0, f"Latitude out of bounds for {c['name']}"
-        assert (
-            -180.0 <= c["longitude"] <= 180.0
-        ), f"Longitude out of bounds for {c['name']}"
+        assert -180.0 <= c["longitude"] <= 180.0, (
+            f"Longitude out of bounds for {c['name']}"
+        )
 
 
 # ============================================================================
@@ -235,9 +235,9 @@ async def test_gtfs_derivation_fare_parser_optional_fields_default_to_none():
             assert f.price == 2.50
             assert f.currency == "EUR"
             assert f.transfers is None, "Missing transfers must default to None"
-            assert (
-                f.transfer_duration is None
-            ), "Missing transfer_duration must default to None"
+            assert f.transfer_duration is None, (
+                "Missing transfer_duration must default to None"
+            )
             assert f.agency_id is None, "Missing agency_id must default to None"
             assert f.fare_name is None, "Missing fare_name must default to None"
 
@@ -250,8 +250,7 @@ async def test_gtfs_derivation_fare_parser_missing_currency_skips_unverified():
         with tempfile.TemporaryDirectory() as gtfs_dir:
             fare_csv = anyio.Path(gtfs_dir) / "fare_attributes.txt"
             await fare_csv.write_text(
-                "fare_id,price,currency_type,payment_method\n"
-                "unverified_fare,5.00,,0\n",
+                "fare_id,price,currency_type,payment_method\nunverified_fare,5.00,,0\n",
                 encoding="utf-8",
             )
 
@@ -305,9 +304,9 @@ async def test_pipeline_feed_and_fare_resolution_sample_invariants():
             else:
                 for f in feeds:
                     assert f.feed_id, f"feed_id must not be empty for {name}"
-                    assert f.download_url.startswith(
-                        "http"
-                    ), f"download_url must be valid for {name}"
+                    assert f.download_url.startswith("http"), (
+                        f"download_url must be valid for {name}"
+                    )
                     assert isinstance(f.has_fares, bool)
                     assert isinstance(f.is_official, bool)
 
@@ -316,28 +315,28 @@ async def test_pipeline_feed_and_fare_resolution_sample_invariants():
             if fare_obj is None:
                 fare_obj = TransitFareService.get_city_transit_fare(name)
 
-            assert (
-                fare_obj is not None
-            ), f"TransitFareService must return a CityTransitFare for {name}"
+            assert fare_obj is not None, (
+                f"TransitFareService must return a CityTransitFare for {name}"
+            )
 
             if fare_obj.fare_unknown:
                 # Defaulting Invariant: missing fare must default to None / unknown
-                assert (
-                    fare_obj.pass_24h_price is None
-                ), f"Pass price must default to None for unindexed {name}"
-                assert (
-                    fare_obj.pass_24h_name is None
-                ), f"Pass name must default to None for unindexed {name}"
+                assert fare_obj.pass_24h_price is None, (
+                    f"Pass price must default to None for unindexed {name}"
+                )
+                assert fare_obj.pass_24h_name is None, (
+                    f"Pass name must default to None for unindexed {name}"
+                )
                 assert fare_obj.fare_unknown is True
             else:
                 # Resolved fare must be positive and valid
-                assert (
-                    fare_obj.single_fare > 0.0
-                ), f"Resolved fare must be positive for {name}"
-                assert (
-                    len(fare_obj.currency) == 3
-                ), f"Currency must be 3-letter code for {name}"
+                assert fare_obj.single_fare > 0.0, (
+                    f"Resolved fare must be positive for {name}"
+                )
+                assert len(fare_obj.currency) == 3, (
+                    f"Currency must be 3-letter code for {name}"
+                )
                 if fare_obj.pass_24h_price is not None:
-                    assert (
-                        fare_obj.pass_24h_price > 0.0
-                    ), f"Pass price must be positive for {name}"
+                    assert fare_obj.pass_24h_price > 0.0, (
+                        f"Pass price must be positive for {name}"
+                    )

@@ -20,15 +20,15 @@ def test_zero_cloud_providers():
                 with open(path, "r", encoding="utf-8") as fh:
                     content = fh.read()
                     assert "openai" not in content.lower(), f"Cloud API detected in {f}"
-                    assert (
-                        "anthropic" not in content.lower()
-                    ), f"Cloud API detected in {f}"
-                    assert (
-                        "scrapegraph" not in content.lower()
-                    ), f"Cloud API detected in {f}"
-                    assert (
-                        "pricewin" not in content.lower()
-                    ), f"Cloud API detected in {f}"
+                    assert "anthropic" not in content.lower(), (
+                        f"Cloud API detected in {f}"
+                    )
+                    assert "scrapegraph" not in content.lower(), (
+                        f"Cloud API detected in {f}"
+                    )
+                    assert "pricewin" not in content.lower(), (
+                        f"Cloud API detected in {f}"
+                    )
 
 
 def test_no_synthetic_hotel_names():
@@ -36,15 +36,15 @@ def test_no_synthetic_hotel_names():
     adapters_path = os.path.join(MARKET_DIR, "adapters.py")
     with open(adapters_path, "r", encoding="utf-8") as fh:
         content = fh.read()
-        assert (
-            "Boutique Hotel" not in content
-        ), "Hardcoded hotel name found in adapters.py"
-        assert (
-            "7500" not in content
-        ), "Hardcoded fallback rate 7500 found in adapters.py"
-        assert (
-            "78.0" not in content
-        ), "Hardcoded quality score 78.0 found in adapters.py"
+        assert "Boutique Hotel" not in content, (
+            "Hardcoded hotel name found in adapters.py"
+        )
+        assert "7500" not in content, (
+            "Hardcoded fallback rate 7500 found in adapters.py"
+        )
+        assert "78.0" not in content, (
+            "Hardcoded quality score 78.0 found in adapters.py"
+        )
 
 
 def test_no_cold_start_fake_offsets():

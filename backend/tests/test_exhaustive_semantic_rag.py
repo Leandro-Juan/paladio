@@ -204,9 +204,9 @@ class TestSemanticDiscriminationAndContrastiveSeparation:
 
         # Verify sorted order
         sims = [sim for _, sim in candidates]
-        assert sims == sorted(
-            sims, reverse=True
-        ), "Candidates must be sorted descending by similarity"
+        assert sims == sorted(sims, reverse=True), (
+            "Candidates must be sorted descending by similarity"
+        )
 
         # Verify top candidate is an authentic viewpoint
         _top_poi, top_sim = candidates[0]
@@ -217,9 +217,9 @@ class TestSemanticDiscriminationAndContrastiveSeparation:
             for name in poi_names
             if "miradouro" in name or "viewpoint" in name or "panorâmico" in name
         ]
-        assert (
-            len(viewpoint_matches) >= 3
-        ), f"Expected at least 3 viewpoints in top 5, found: {poi_names}"
+        assert len(viewpoint_matches) >= 3, (
+            f"Expected at least 3 viewpoints in top 5, found: {poi_names}"
+        )
 
     @pytest.mark.asyncio
     async def test_paris_art_museum_invented_vector_discrimination(
@@ -251,9 +251,9 @@ class TestSemanticDiscriminationAndContrastiveSeparation:
 
         # 1. Art candidates are all museums
         for poi, sim in art_candidates:
-            assert (
-                poi.category == "museum"
-            ), f"Expected museum for art query, got {poi.category} ({poi.name})"
+            assert poi.category == "museum", (
+                f"Expected museum for art query, got {poi.category} ({poi.name})"
+            )
             assert sim > 0.60
 
         # 2. Contrastive discrimination: Top art museum under art query vs nightlife query
@@ -296,9 +296,9 @@ class TestSemanticDiscriminationAndContrastiveSeparation:
             or "moneda" in name
             or "armería" in name
         ]
-        assert (
-            len(archaeological_hits) >= 1
-        ), f"Expected archaeological museum in top results, found: {candidate_names}"
+        assert len(archaeological_hits) >= 1, (
+            f"Expected archaeological museum in top results, found: {candidate_names}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -389,9 +389,9 @@ class TestEndToEndScorerAndTasteEvolution:
         steered_scores = {sp.poi.id: sp.score for sp in viewpoint_results}
 
         # Assert: Viewpoint score must increase significantly with viewpoint prompt
-        assert (
-            steered_scores["viewpoint-1"] > neutral_scores["viewpoint-1"]
-        ), f"Viewpoint score did not increase: {steered_scores['viewpoint-1']} vs {neutral_scores['viewpoint-1']}"
+        assert steered_scores["viewpoint-1"] > neutral_scores["viewpoint-1"], (
+            f"Viewpoint score did not increase: {steered_scores['viewpoint-1']} vs {neutral_scores['viewpoint-1']}"
+        )
         assert steered_scores["viewpoint-1"] > steered_scores["museum-1"]
 
     @pytest.mark.asyncio
@@ -426,9 +426,9 @@ class TestEndToEndScorerAndTasteEvolution:
 
         # Assert monotonic increase
         for i in range(len(h_history) - 1):
-            assert (
-                h_history[i + 1] > h_history[i]
-            ), f"Step {i} -> {i + 1} did not increase: {h_history[i]} -> {h_history[i + 1]}"
+            assert h_history[i + 1] > h_history[i], (
+                f"Step {i} -> {i + 1} did not increase: {h_history[i]} -> {h_history[i + 1]}"
+            )
 
         final_harmonics = engine.project_to_8d_harmonics(user_vector)
         assert final_harmonics["nature_outdoors"] > final_harmonics["nightlife"]

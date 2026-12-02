@@ -42,9 +42,9 @@ def test_taxonomy_classification_keywords():
     ]
     for name, cat, expected_tax, expected_id in cases:
         tax_name, tax_id = classify_poi_taxonomy(name, cat)
-        assert (
-            tax_name == expected_tax
-        ), f"Failed for {name}: got {tax_name}, expected {expected_tax}"
+        assert tax_name == expected_tax, (
+            f"Failed for {name}: got {tax_name}, expected {expected_tax}"
+        )
         assert tax_id == expected_id
 
 
@@ -236,9 +236,9 @@ def test_python_cpp_category_id_agreement():
 
     # Check all canonical category IDs in [0, 15]
     for cat_name, cat_id in CANONICAL_CATEGORIES.items():
-        assert (
-            0 <= cat_id < 16
-        ), f"Category '{cat_name}' ID {cat_id} out of C++ histogram range (0..15)"
+        assert 0 <= cat_id < 16, (
+            f"Category '{cat_name}' ID {cat_id} out of C++ histogram range (0..15)"
+        )
 
     assert UNKNOWN_CATEGORY_ID == 255
 
