@@ -2,8 +2,9 @@ import json
 from datetime import date, time
 from typing import Any
 
+from app.engine.currency import convert_currency
 from app.schemas.user import PacePreference
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class FlightSegment(BaseModel):
@@ -128,9 +129,12 @@ class TravelConstraints(BaseModel):
     days: int | None = Field(
         default=None, description="Number of trip days if start/end dates are omitted."
     )
-    budget_usd: float = Field(
-        default=0.0, description="Maximum budget for the entire trip in USD.", ge=0
+    budget: float = Field(
+        default=0.0,
+        description="Maximum trip budget in the specified currency.",
+        ge=0,
     )
+    currency: str = Field(default="EUR", description="Currency of the trip budget.")
     pace: PacePreference = Field(
         default=PacePreference.BALANCED,
         description="Travel pace preference (leisurely, balanced, intense).",
@@ -197,6 +201,28 @@ class TravelConstraints(BaseModel):
         default=False,
         description="Prefer local neighborhoods, cultural spots, and off-the-beaten-path venues over crowded iconic sights.",
     )
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def normalize_currency(cls, value: Any) -> str:
+        return (
+            value.strip().upper() if isinstance(value, str) and value.strip() else "EUR"
+        )
+
+    @property
+    def budget_currency(self) -> str:
+        return (self.currency or "").strip().upper() or "EUR"
+
+    def budget_in_eur(self, usd_to_eur_rate: float | None = None) -> float:
+        if not self.budget:
+            return 0.0
+        currency = self.budget_currency
+        return convert_currency(
+            self.budget,
+            currency,
+            "EUR",
+            custom_rate=usd_to_eur_rate if currency == "USD" else None,
+        )
 
     @model_validator(mode="before")
     @classmethod

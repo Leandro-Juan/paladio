@@ -1,5 +1,6 @@
 """Trip and context MCP tools."""
 
+import asyncio
 import difflib
 from typing import Any
 
@@ -16,6 +17,7 @@ from app.db.models import (
     TripRevisionModel,
     TripTicketModel,
 )
+from app.domain.schemas.itinerary_document import read_trip_budget
 from app.mcp.audit import log_agent_action
 from app.mcp.context import get_user_context
 from app.mcp.proposals import create_proposal
@@ -75,15 +77,7 @@ async def get_trip_overview(trip_id: str, ctx: Context | None = None) -> ToolRes
     elif doc.metadata and isinstance(doc.metadata, dict):
         tz = doc.metadata.get("timezone") or "UTC"
 
-    curr = (
-        getattr(doc, "currency", None)
-        or (
-            (doc.metadata or {}).get("currency")
-            if isinstance(doc.metadata, dict)
-            else None
-        )
-        or "EUR"
-    )
+    curr = read_trip_budget(doc.travel_constraints)[1]
 
     overview = TripOverviewData(
         trip_id=trip.id,
@@ -290,8 +284,10 @@ async def get_trip_issues(trip_id: str, ctx: Context | None = None) -> ToolResul
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
 
-    issues = ItineraryValidator.validate_itinerary(
-        doc, destination_city=trip.destination
+    issues = await asyncio.to_thread(
+        ItineraryValidator.validate_itinerary,
+        doc,
+        destination_city=trip.destination,
     )
 
     warnings = [w.model_dump() for w in issues if w.severity == "warning"]
