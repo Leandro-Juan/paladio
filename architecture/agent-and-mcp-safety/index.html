@@ -1929,7 +1929,7 @@
 <ul>
 <li><strong>Immutable <code>trip_revisions</code> &amp; Undo</strong>: Mutating tools record full before/after itinerary snapshots in <code>trip_revisions</code>, enabling instant 1-step (<code>undo_last_change</code>) or target-revision (<code>undo_to</code>) rollbacks.</li>
 <li><strong>Audit trail (<code>agent_actions</code>)</strong>: <code>backend/app/mcp/audit.py</code> logs tool invocations with user ID, trip ID, outcome, and SHA-256-hashed arguments without leaking sensitive raw payloads.</li>
-<li><strong>Network &amp; auth isolation</strong>: <code>verify_origin_and_host</code> (<code>backend/app/mcp/auth.py</code>) enforces <code>Host</code> and <code>Origin</code> allowlists (<code>localhost</code>, <code>127.0.0.1</code>, <code>0.0.0.0</code>) on Streamable HTTP <code>/mcp</code> requests alongside Bearer JWT verification (<code>PALADIO_API_TOKEN</code> for <code>stdio</code>).</li>
+<li><strong>Network &amp; auth isolation</strong>: <code>verify_origin_and_host</code> (<code>backend/app/mcp/auth.py</code>) enforces <code>Host</code> and <code>Origin</code> allowlists (<code>localhost</code>, <code>127.0.0.1</code>, <code>0.0.0.0</code>, <code>::1</code>, plus <code>MCP_ALLOWED_HOSTS</code>) on Streamable HTTP <code>/mcp</code> requests alongside Bearer JWT verification (<code>PALADIO_API_TOKEN</code> for <code>stdio</code>).</li>
 </ul>
 
 

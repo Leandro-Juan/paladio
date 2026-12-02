@@ -1902,7 +1902,7 @@
 <ol>
 <li>Sign into Paladio or obtain an access token via <code>POST /api/auth/login</code>.</li>
 <li>Point your MCP client to <code>http://127.0.0.1:8000/mcp</code> with an <code>Authorization: Bearer your_jwt_access_token_here</code> header.</li>
-<li>Keep connections targeting <code>localhost</code> or <code>127.0.0.1</code> unless configuring an SSH tunnel or reverse proxy update, because <code>verify_origin_and_host</code> rejects untrusted <code>Host</code> and <code>Origin</code> headers to prevent DNS rebinding attacks.</li>
+<li>By default, only <code>localhost</code>, <code>127.0.0.1</code>, <code>0.0.0.0</code>, and <code>::1</code> are allowed in <code>Host</code> and <code>Origin</code> headers. To connect through a reverse proxy or LAN hostname, set <code>MCP_ALLOWED_HOSTS=paladio.example.com</code> (comma-separated) on the <code>api</code> service; otherwise use <code>localhost</code>, an SSH tunnel, or <code>stdio</code>.</li>
 </ol>
 <h2 id="connecting-claude-desktop-via-stdio-python-m-appmcp">Connecting Claude Desktop via <code>stdio</code> (<code>python -m app.mcp</code>)<a class="headerlink" href="#connecting-claude-desktop-via-stdio-python-m-appmcp" title="Permanent link">&para;</a></h2>
 <p>For local desktop clients like Claude Desktop that spawn MCP servers over <code>stdio</code>, invoke <code>app.mcp</code> directly inside the <code>api</code> container or your local virtual environment using <code>PALADIO_API_TOKEN</code>.</p>
