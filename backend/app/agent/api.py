@@ -64,7 +64,7 @@ async def upload_trip_agent_attachment(
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Stages a receipt photo for the next agent turn. OCR runs when it is sent."""
+    """Stages a receipt photo for the next agent turn. Reading happens when sent."""
     await assert_trip_access(current_user, trip_id, TripAccessLevel.EDITOR, db)
 
     content = await file.read(MAX_FILE_SIZE + 1)
@@ -252,6 +252,10 @@ async def trip_agent_websocket(
                                 ui_context=ui_ctx,
                                 cancel_event=turn_cancel_event,
                                 attachment_ids=attachment_ids,
+                                attachment_mode=client_msg.attachment_mode,
+                                vision_provider=client_msg.vision_provider,
+                                vision_model_name=client_msg.vision_model,
+                                vision_destination_id=client_msg.vision_destination_id,
                             ):
                                 await websocket.send_text(ev.model_dump_json())
                     except Exception as turn_err:

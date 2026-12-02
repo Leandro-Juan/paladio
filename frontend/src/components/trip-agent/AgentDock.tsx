@@ -249,6 +249,7 @@ export function AgentDock({ tripId, uiContext, onTripUpdated }: AgentDockProps) 
             onCancel={cancelTurn}
             isWorking={isWorking}
             disabled={!isConnected}
+            llmConfig={llmConfig}
           />
         </div>
       )}
