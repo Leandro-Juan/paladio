@@ -6,18 +6,19 @@ Paladio exposes 82 trip-manipulation tools over FastMCP (`/mcp` HTTP and `stdio`
 
 Inside `backend/app/agent/runner.py`, `pydantic_ai.Agent` connects directly to the in-process FastMCP server through `InstrumentedMCPToolset` under a scoped user context (`with_user_context`). Every tool call emits structured WebSocket events (`tool_call`, `tool_result`, `proposal`, `trip_updated`) over `/api/ws/trip-agent/{trip_id}` so the UI shows live progress without polling.
 
-- **Dynamic toolset gating (`backend/app/agent/toolsets.py`)**: Turns start with 21 core tools (`CORE_TOOLS`) to keep context windows small and fast across local and cloud LLMs, dynamically activating up to 9 specialized domain toolsets (`expenses`, `tickets`, `transit`, `collab`, `collections`, `market`, `jobs`, `engine`, `itinerary_advanced`) from message keywords or `load_toolset`.
+- **Dynamic toolset gating (`backend/app/agent/toolsets.py`)**: Turns start with 21 core tools (`CORE_TOOLS`) to keep context windows small and fast across local and cloud LLMs, dynamically activating up to 9 specialized domain toolsets (`expenses`, `tickets`, `transit`, `collab`, `collections`, `market`, `jobs`, `engine`, `itinerary_advanced`) from message keywords or `load_toolset`. (Note: 3 MCP tools—`create_custom_stop`, `export_trip_package`, `update_trip_details`—are currently omitted from the interactive `filtered_toolset` lists in `toolsets.py`.)
 - **90s exclusive turn lock & live cancellation**: Redis key `paladio:agent:lock:{trip_id}` prevents concurrent chat turns on the same trip, while `register_cancel_token` wires an `asyncio.Event` so users can abort mid-stream.
 
-## Three-tier safety classification (Read / Tier W / Tier C)
+## Safety classification (`Read` / `Tier W` / `Tier J` / `Tier C`)
 
 Tools are annotated with explicit MCP metadata (`readOnlyHint`, `idempotentHint`, `destructiveHint`) and enforced server-side before modifying PostgreSQL.
 
 | Safety tier | Behavior | Representative tools |
 | :--- | :--- | :--- |
 | **Read & Simulate (`Read`)** | Executes immediately; never mutates DB; wallet secrets masked | `get_trip_overview`, `get_itinerary`, `search_pois`, `what_if`, `compare_metrics`, `list_tickets` |
-| **Routine Write (`Tier W`)** | Executes immediately under `EDITOR`/`OWNER` RBAC; snapshots `trip_revisions` + broadcasts `paladio:trip:{trip_id}` + returns undo token | `add_stop`, `move_stop`, `lock_stop`, `set_stop_time`, `optimize_day`, `add_expense`, `create_ticket` |
-| **Confirmation Gate (`Tier C`)** | Unless invoked with `confirmed=true` after approval, stores a Redis proposal (`paladio:proposal:{id}`, `600s` TTL) with diff summary and pauses for user `approve` / `reject` | `remove_stop` (locked or flight/hotel anchors), `swap_days`, `remove_day`, `optimize_trip`, `rebalance_days`, `fit_to_budget`, `delete_ticket`, `delete_expense`, `remove_participant`, `change_hotel_anchor`, `update_trip_details` (destination/dates), `export_trip_package` (`community_shareable`) |
+| **Routine Write (`Tier W`)** | Executes immediately under `EDITOR`/`OWNER` RBAC; itinerary mutations routed through `TripService.apply_mutation` snapshot `trip_revisions`, broadcast `paladio:trip:{trip_id}`, and return an undo token (direct expense/ticket/collection writes commit without `trip_revisions`) | `add_stop`, `move_stop`, `lock_stop`, `set_stop_time`, `optimize_day`, `add_expense`, `create_ticket` |
+| **Async Job (`Tier J`)** | Dispatches a background Celery worker task (`EDITOR`/`OWNER` RBAC) and returns a job ID | `request_transit_build` |
+| **Confirmation Gate (`Tier C`)** | Unless invoked with `confirmed=true` after approval, stores a Redis proposal (`paladio:proposal:{id}`, `600s` TTL; `ProposalCard` client fallback `300s`) with diff summary and pauses for user `approve` / `reject` | `remove_stop` (locked or flight/hotel anchors), `swap_days`, `remove_day`, `optimize_trip`, `rebalance_days`, `fit_to_budget`, `delete_ticket`, `delete_expense`, `remove_participant`, `change_hotel_anchor`, `update_trip_details` (destination/dates), `export_trip_package` (`community_shareable`) |
 
 ## Revision snapshots, audit trail, and HTTP hardening
 
