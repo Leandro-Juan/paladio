@@ -19,9 +19,9 @@ def test_verified_city_fares_permanently_deleted():
     """Startup assertion that VERIFIED_CITY_FARES dictionary no longer exists."""
     import app.services.transit_fare_service as module
 
-    assert not hasattr(
-        module, "VERIFIED_CITY_FARES"
-    ), "VERIFIED_CITY_FARES dictionary must be permanently removed from production code."
+    assert not hasattr(module, "VERIFIED_CITY_FARES"), (
+        "VERIFIED_CITY_FARES dictionary must be permanently removed from production code."
+    )
 
 
 def test_no_hardcoded_defaults_in_dataclass():
@@ -45,9 +45,9 @@ def test_scan_app_directory_for_forbidden_hardcoded_symbols():
                     if "VERIFIED_CITY_FARES" in content:
                         found_violations.append(path)
 
-    assert (
-        not found_violations
-    ), f"Found forbidden VERIFIED_CITY_FARES in: {found_violations}"
+    assert not found_violations, (
+        f"Found forbidden VERIFIED_CITY_FARES in: {found_violations}"
+    )
 
 
 @pytest.mark.asyncio

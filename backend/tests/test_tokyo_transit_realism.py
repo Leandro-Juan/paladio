@@ -272,19 +272,19 @@ def test_tokyo_poi_pair_gtfs_routing(pair):
     route = finder.find_route(orig["lat"], orig["lon"], dest["lat"], dest["lon"])
 
     assert route is not None, f"Could not find transit route for {pair['name']}"
-    assert (
-        route["mode"] in ("direct", "transfer")
-    ), f"Route for {pair['name']} fell back to {route['mode']}, expected direct or transfer"
+    assert route["mode"] in ("direct", "transfer"), (
+        f"Route for {pair['name']} fell back to {route['mode']}, expected direct or transfer"
+    )
 
     # 1. Verify clean station naming without redundant double wrapping like 'Tokyo (Tokyo (東京))'
     b_stop_name = route["board_stop"]["display_name"]
     a_stop_name = route["alight_stop"]["display_name"]
-    assert (
-        "((" not in b_stop_name
-    ), f"Double-wrapping bug in board station name: {b_stop_name}"
-    assert (
-        "((" not in a_stop_name
-    ), f"Double-wrapping bug in alight station name: {a_stop_name}"
+    assert "((" not in b_stop_name, (
+        f"Double-wrapping bug in board station name: {b_stop_name}"
+    )
+    assert "((" not in a_stop_name, (
+        f"Double-wrapping bug in alight station name: {a_stop_name}"
+    )
 
     # 2. Verify lines used are authentic Tokyo transit lines
     lines_used = [route["route_1"]["name"]]
@@ -292,9 +292,9 @@ def test_tokyo_poi_pair_gtfs_routing(pair):
         lines_used.append(route["route_2"]["name"])
 
     for l_name in lines_used:
-        assert (
-            l_name != "Airport Express"
-        ), f"Synthetic 'Airport Express' line leaked in {pair['name']}"
+        assert l_name != "Airport Express", (
+            f"Synthetic 'Airport Express' line leaked in {pair['name']}"
+        )
         assert l_name != "Transit", f"Generic 'Transit' line returned in {pair['name']}"
         assert "((" not in l_name, f"Double-wrapping bug in route name: {l_name}"
 
@@ -303,7 +303,9 @@ def test_tokyo_poi_pair_gtfs_routing(pair):
         any(exp.lower() in line_name.lower() for exp in pair["expected_lines"])
         for line_name in lines_used
     )
-    assert matched_expected, f"Route for {pair['name']} used {lines_used}, expected one of {pair['expected_lines']}"
+    assert matched_expected, (
+        f"Route for {pair['name']} used {lines_used}, expected one of {pair['expected_lines']}"
+    )
 
     # 3. Verify real physical walking distance from station to station during transfers
     if route["mode"] == "transfer":
@@ -323,9 +325,9 @@ def test_tokyo_poi_pair_gtfs_routing(pair):
             f"Transfer walk distance mismatch between {t1['display_name']} and {t2['display_name']}: "
             f"recorded {recorded_walk_km}km vs real {real_walk_km}km"
         )
-        assert (
-            recorded_walk_km <= 0.35
-        ), f"Transfer walking distance too large ({recorded_walk_km}km) in {pair['name']}"
+        assert recorded_walk_km <= 0.35, (
+            f"Transfer walking distance too large ({recorded_walk_km}km) in {pair['name']}"
+        )
 
 
 @tokyo_gtfs_required
@@ -365,9 +367,9 @@ def test_tokyo_poi_pair_synthesize_leg(pair):
     assert len(transit_steps) >= 1
 
     for ts in transit_steps:
-        assert (
-            ts.transit_line != "Airport Express"
-        ), f"Synthetic line leaked in {pair['name']}"
+        assert ts.transit_line != "Airport Express", (
+            f"Synthetic line leaked in {pair['name']}"
+        )
         assert ts.transit_line != "Transit"
         assert "((" not in (ts.transit_line or "")
         assert "((" not in (ts.station_name or "")
@@ -388,6 +390,6 @@ def test_tokyo_poi_pair_synthesize_leg(pair):
         assert f"{expected_m}m" in walk_transfer_step.instruction
 
     # Verify cost in EUR is realistic (converted from JPY, ~0.40€ to 10.00€)
-    assert (
-        0.40 <= leg.cost_eur <= 10.0
-    ), f"Unrealistic cost {leg.cost_eur} EUR for {pair['name']}"
+    assert 0.40 <= leg.cost_eur <= 10.0, (
+        f"Unrealistic cost {leg.cost_eur} EUR for {pair['name']}"
+    )

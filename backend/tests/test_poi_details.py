@@ -465,14 +465,17 @@ async def test_get_poi_details_extracts_osm_phone_and_amenities(
     db_session.add(poi)
     await db_session.commit()
 
-    with patch(
-        "app.api.pois.WikimediaPhotoResolver.resolve_photos",
-        new_callable=AsyncMock,
-        return_value=([], "Cozy bistro near Retiro Park."),
-    ), patch(
-        "app.services.google_maps_rating_resolver.GoogleMapsRatingResolver.resolve_rating",
-        new_callable=AsyncMock,
-        return_value={"rating": 4.5, "reviews": 120},
+    with (
+        patch(
+            "app.api.pois.WikimediaPhotoResolver.resolve_photos",
+            new_callable=AsyncMock,
+            return_value=([], "Cozy bistro near Retiro Park."),
+        ),
+        patch(
+            "app.services.google_maps_rating_resolver.GoogleMapsRatingResolver.resolve_rating",
+            new_callable=AsyncMock,
+            return_value={"rating": 4.5, "reviews": 120},
+        ),
     ):
         res = await async_client.get("/api/pois/OSM-node-test-bistro-amenities")
         assert res.status_code == 200

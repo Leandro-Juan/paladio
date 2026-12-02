@@ -90,16 +90,16 @@ async def test_dynamic_index_cities_resolve_without_aliases(city: str):
 
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.head(url)
-        assert (
-            resp.status_code == 200
-        ), f"Download URL {url} for city '{city}' returned status {resp.status_code}"
-        assert (
-            "html" not in resp.headers.get("Content-Type", "").lower()
-        ), f"Download URL {url} for city '{city}' returned HTML error page instead of binary PBF"
+        assert resp.status_code == 200, (
+            f"Download URL {url} for city '{city}' returned status {resp.status_code}"
+        )
+        assert "html" not in resp.headers.get("Content-Type", "").lower(), (
+            f"Download URL {url} for city '{city}' returned HTML error page instead of binary PBF"
+        )
         size = int(resp.headers.get("Content-Length", 0))
-        assert (
-            size > 1_000_000
-        ), f"PBF file for '{city}' is suspiciously small ({size} bytes)"
+        assert size > 1_000_000, (
+            f"PBF file for '{city}' is suspiciously small ({size} bytes)"
+        )
 
 
 @pytest.mark.slow
@@ -114,20 +114,20 @@ async def test_regional_unhardcoded_cities_resolve_and_are_live(
     to their regional Geofabrik extracts and are live, downloadable binary PBF files.
     """
     url, filename = await OSMMapService.resolve_osm_pbf_url(city)
-    assert (
-        filename == expected_filename
-    ), f"City '{city}' resolved to '{filename}', expected '{expected_filename}'"
+    assert filename == expected_filename, (
+        f"City '{city}' resolved to '{filename}', expected '{expected_filename}'"
+    )
     assert url.startswith("https://download.geofabrik.de/")
 
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.head(url)
-        assert (
-            resp.status_code == 200
-        ), f"Download URL {url} for city '{city}' returned status {resp.status_code}"
-        assert (
-            "html" not in resp.headers.get("Content-Type", "").lower()
-        ), f"Download URL {url} for city '{city}' returned HTML instead of binary PBF"
+        assert resp.status_code == 200, (
+            f"Download URL {url} for city '{city}' returned status {resp.status_code}"
+        )
+        assert "html" not in resp.headers.get("Content-Type", "").lower(), (
+            f"Download URL {url} for city '{city}' returned HTML instead of binary PBF"
+        )
         size = int(resp.headers.get("Content-Length", 0))
-        assert (
-            size > 10_000_000
-        ), f"PBF file for '{city}' is unexpectedly small ({size} bytes)"
+        assert size > 10_000_000, (
+            f"PBF file for '{city}' is unexpectedly small ({size} bytes)"
+        )

@@ -227,9 +227,9 @@ def test_multilingual_keywords_and_word_boundary_isolation():
     arch_idx = PoiEncoder.TAG_START_IDX + TAG_KEYS.index("architecture")
     history_idx = PoiEncoder.TAG_START_IDX + TAG_KEYS.index("history_heritage")
 
-    assert (
-        features_baroque[nightlife_idx] == 0.0
-    ), "Word 'baroque' falsely triggered nightlife tag!"
+    assert features_baroque[nightlife_idx] == 0.0, (
+        "Word 'baroque' falsely triggered nightlife tag!"
+    )
     assert features_baroque[arch_idx] == 1.0
     assert features_baroque[history_idx] == 1.0
 

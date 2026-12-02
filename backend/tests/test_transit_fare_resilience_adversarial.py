@@ -109,9 +109,9 @@ async def test_preseeded_cities_o1_cache_hits():
         avg_us = (elapsed / iterations) * 1_000_000
 
         # Assert lookups are strictly O(1) in-memory: avg under 20 microseconds
-        assert (
-            avg_us < 25.0
-        ), f"Average lookup took {avg_us:.2f} µs, expected < 25 µs for O(1) in-memory"
+        assert avg_us < 25.0, (
+            f"Average lookup took {avg_us:.2f} µs, expected < 25 µs for O(1) in-memory"
+        )
 
 
 # ============================================================================
@@ -258,9 +258,9 @@ def test_deterministic_fare_extraction_invalid_payloads(bad_context):
     Test extract_fare_from_text handles empty, non-fare, zero, or negative payloads safely.
     """
     extracted = TransitFareService.extract_fare_from_text("CityX", bad_context)
-    assert (
-        extracted is None
-    ), "Should gracefully return None on invalid or unparseable contexts"
+    assert extracted is None, (
+        "Should gracefully return None on invalid or unparseable contexts"
+    )
 
 
 # ============================================================================
@@ -368,9 +368,9 @@ async def test_concurrent_resolution_stress():
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         for res in results:
-            assert not isinstance(
-                res, Exception
-            ), f"Concurrent task raised exception: {res}"
+            assert not isinstance(res, Exception), (
+                f"Concurrent task raised exception: {res}"
+            )
             assert res.is_estimated is True
             assert res.single_fare == 0.0
             assert res.fare_unknown is True

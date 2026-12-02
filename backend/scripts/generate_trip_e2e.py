@@ -159,9 +159,9 @@ async def execute_frontend_trip_e2e(
     """
     Execute full trip generation replicating the frontend flow exactly.
     """
-    assert (
-        origin_city != destination_city
-    ), f"Domain guardrail violation: origin and destination must differ ('{origin_city}' == '{destination_city}')"
+    assert origin_city != destination_city, (
+        f"Domain guardrail violation: origin and destination must differ ('{origin_city}' == '{destination_city}')"
+    )
 
     today = datetime.datetime.now(datetime.timezone.utc).date()
     start_date = (today + datetime.timedelta(days=7)).strftime("%Y-%m-%d")
@@ -258,9 +258,9 @@ async def execute_frontend_trip_e2e(
             json=generate_payload,
             headers=auth_headers,
         )
-        assert (
-            gen_resp.status_code == 202
-        ), f"Failed to start generation job: {gen_resp.status_code} - {gen_resp.text}"
+        assert gen_resp.status_code == 202, (
+            f"Failed to start generation job: {gen_resp.status_code} - {gen_resp.text}"
+        )
         job_data = gen_resp.json()
         job_id = job_data["id"]
         log_step("JOB", f"Started background generation job {job_id}")
@@ -275,9 +275,9 @@ async def execute_frontend_trip_e2e(
                 f"{api_url}/trips/generation-jobs/{job_id}",
                 headers=auth_headers,
             )
-            assert (
-                poll_resp.status_code == 200
-            ), f"Failed to poll job {job_id}: {poll_resp.status_code}"
+            assert poll_resp.status_code == 200, (
+                f"Failed to poll job {job_id}: {poll_resp.status_code}"
+            )
             job = poll_resp.json()
             events_received.append(
                 {"event": job.get("stage"), "status": job.get("status")}
@@ -319,17 +319,17 @@ async def execute_frontend_trip_e2e(
             f"{api_url}/trips/{trip_id}",
             headers=auth_headers,
         )
-        assert (
-            get_resp.status_code == 200
-        ), f"Failed to fetch saved trip: {get_resp.status_code}"
+        assert get_resp.status_code == 200, (
+            f"Failed to fetch saved trip: {get_resp.status_code}"
+        )
         fetched_trip = get_resp.json()
         assert fetched_trip["id"] == trip_id
         assert fetched_trip["destination"] == destination_city
         latest_itinerary = fetched_trip.get("itinerary_data") or {}
         assert "days" in latest_itinerary, "Produced itinerary lacks 'days' array"
-        assert (
-            len(latest_itinerary["days"]) == duration_days
-        ), f"Expected {duration_days} days, got {len(latest_itinerary['days'])}"
+        assert len(latest_itinerary["days"]) == duration_days, (
+            f"Expected {duration_days} days, got {len(latest_itinerary['days'])}"
+        )
 
         await client.post(
             f"{api_url}/trips/generation-jobs/{job_id}/acknowledge",
