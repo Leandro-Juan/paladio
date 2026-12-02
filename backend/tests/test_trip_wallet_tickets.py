@@ -139,6 +139,7 @@ async def test_wallet_tickets_crud_and_auth(
             "ticket_type": "hotel",
             "title": "Apartamento Santa Cruz Access",
             "provider": "Airbnb",
+            "price": 10,
             "access_code": "8492-PIN",
             "barcode_value": "QR-SECRET-9941",
             "barcode_format": "qr",
@@ -184,8 +185,9 @@ async def test_wallet_tickets_crud_and_auth(
             select(UserModel).where(UserModel.username == f"bob_{uid}")
         )
     ).scalar_one()
+    guest_id = str(uuid.uuid4())
     participant = TripParticipantModel(
-        id=str(uuid.uuid4()), trip_id=trip_id, user_id=bob.id, name="Bob", role="viewer"
+        id=guest_id, trip_id=trip_id, user_id=bob.id, name="Bob", role="viewer"
     )
     db_session.add(participant)
     await db_session.commit()
@@ -294,6 +296,84 @@ async def test_wallet_tickets_crud_and_auth(
         f"/api/trips/{trip_id}/tickets/{transit_id}", headers=headers_a
     )
     assert check_del.status_code == 404
+
+    # Ticket prices become ledger expenses only after explicitly assigning a payer/split.
+    public_ticket_res = await async_client.post(
+        f"/api/trips/{trip_id}/tickets",
+        json={
+            "ticket_type": "transit",
+            "title": "Seville bus pass",
+            "price": 20,
+            "currency": "EUR",
+        },
+        headers=headers_a,
+    )
+    assert public_ticket_res.status_code == 201
+    public_ticket = public_ticket_res.json()
+    trip_participant = trip_get_res.json()["participants"][0]["id"]
+
+    # Even a trip editor cannot convert another user's private ticket to an expense.
+    private_assignment = await async_client.post(
+        f"/api/trips/{trip_id}/expenses",
+        json={
+            "wallet_ticket_id": ticket_id,
+            "payer_id": trip_participant,
+            "description": "Private hotel",
+            "amount": 10,
+            "splits": [{"participant_id": trip_participant, "amount": 10}],
+        },
+        headers=headers_b,
+    )
+    assert private_assignment.status_code == 404
+    assign_url = f"/api/trips/{trip_id}/expenses"
+    assign_payload = {
+        "wallet_ticket_id": public_ticket["id"],
+        "payer_id": trip_participant,
+        "description": public_ticket["title"],
+        "amount": public_ticket["price"],
+        "currency": public_ticket["currency"],
+        "category": "transport",
+        "split_type": "equal",
+        "splits": [
+            {"participant_id": trip_participant, "amount": 10},
+            {"participant_id": guest_id, "amount": 10},
+        ],
+    }
+    assigned = await async_client.post(
+        assign_url, json=assign_payload, headers=headers_a
+    )
+    assert assigned.status_code == 201, assigned.text
+    expense_id = assigned.json()["id"]
+    assigned_splits = assigned.json()["splits"]
+    assert assigned.json()["amount"] == 20
+    assert len(assigned_splits) == 2
+    linked_ticket = await async_client.get(
+        f"/api/trips/{trip_id}/tickets/{public_ticket['id']}", headers=headers_a
+    )
+    assert linked_ticket.json()["expense_id"] == expense_id
+
+    # A retry returns the linked expense unchanged instead of creating or mutating one.
+    retry = await async_client.post(
+        assign_url,
+        json={
+            **assign_payload,
+            "payer_id": guest_id,
+            "description": "Do not replace",
+            "amount": 1,
+            "splits": [{"participant_id": guest_id, "amount": 1}],
+        },
+        headers=headers_a,
+    )
+    assert retry.status_code == 201
+    assert retry.json()["id"] == expense_id
+    assert retry.json()["payer_id"] == trip_participant
+    assert retry.json()["amount"] == 20
+    assert retry.json()["description"] == public_ticket["title"]
+    assert retry.json()["splits"] == assigned_splits
+    expenses_after_assignment = await async_client.get(assign_url, headers=headers_a)
+    assert [expense["id"] for expense in expenses_after_assignment.json()] == [
+        expense_id
+    ]
 
 
 @pytest.mark.asyncio
