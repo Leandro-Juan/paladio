@@ -541,7 +541,7 @@ class TransitAgencyModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    agency_id = Column(String(128), primary_key=True)
+    agency_id = Column(Text, primary_key=True)
     name = Column(String(256), nullable=False)
     url = Column(String(512), nullable=True)
     timezone = Column(String(64), nullable=True)
@@ -555,8 +555,8 @@ class TransitLineModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    line_id = Column(String(128), primary_key=True)
-    agency_id = Column(String(128), nullable=True)
+    line_id = Column(Text, primary_key=True)
+    agency_id = Column(Text, nullable=True)
     short_name = Column(String(64), nullable=True)
     long_name = Column(String(256), nullable=True)
     mode = Column(String(32), nullable=False, index=True)
@@ -572,7 +572,7 @@ class TransitStationModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    station_id = Column(String(128), primary_key=True)
+    station_id = Column(Text, primary_key=True)
     name = Column(String(256), nullable=False, index=True)
     original_name = Column(String(256), nullable=True)
     lat = Column(Float, nullable=False)
@@ -591,8 +591,8 @@ class TransitPatternModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    pattern_id = Column(String(64), primary_key=True)
-    line_id = Column(String(128), nullable=False, index=True)
+    pattern_id = Column(Text, primary_key=True)
+    line_id = Column(Text, nullable=False, index=True)
     direction_id = Column(Integer, default=0, nullable=False)
     headsign = Column(String(256), nullable=True)
     is_primary = Column(Boolean, default=False, nullable=False)
@@ -605,9 +605,9 @@ class TransitPatternStopModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    pattern_id = Column(String(64), primary_key=True)
+    pattern_id = Column(Text, primary_key=True)
     stop_sequence = Column(Integer, primary_key=True)
-    station_id = Column(String(128), nullable=False, index=True)
+    station_id = Column(Text, nullable=False, index=True)
     time_offset_seconds = Column(Integer, default=0, nullable=False)
     is_interpolated = Column(Boolean, default=False, nullable=False)
 
@@ -617,10 +617,10 @@ class TransitPatternTripModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    pattern_id = Column(String(64), primary_key=True)
-    service_id = Column(String(128), primary_key=True)
+    pattern_id = Column(Text, primary_key=True)
+    service_id = Column(Text, primary_key=True)
     departure_seconds = Column(Integer, primary_key=True)
-    trip_id = Column(String(128), nullable=True)
+    trip_id = Column(Text, nullable=True)
 
 
 class TransitStationLineModel(Base):
@@ -628,8 +628,8 @@ class TransitStationLineModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    station_id = Column(String(128), primary_key=True, index=True)
-    line_id = Column(String(128), primary_key=True)
+    station_id = Column(Text, primary_key=True, index=True)
+    line_id = Column(Text, primary_key=True)
     direction_id = Column(Integer, primary_key=True, default=0)
     headsign = Column(String(256), nullable=True)
 
@@ -639,8 +639,8 @@ class TransitServiceSummaryModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    station_id = Column(String(128), primary_key=True, index=True)
-    line_id = Column(String(128), primary_key=True)
+    station_id = Column(Text, primary_key=True, index=True)
+    line_id = Column(Text, primary_key=True)
     direction_id = Column(Integer, primary_key=True, default=0)
     day_type = Column(
         String(16), primary_key=True
@@ -655,7 +655,7 @@ class TransitServiceDayModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    service_id = Column(String(128), primary_key=True)
+    service_id = Column(Text, primary_key=True)
     start_date = Column(Integer, nullable=False)
     end_date = Column(Integer, nullable=False)
     monday = Column(Integer, default=0, nullable=False)
@@ -673,8 +673,8 @@ class TransitShapeModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    shape_id = Column(String(128), primary_key=True)
-    line_id = Column(String(128), nullable=True, index=True)
+    shape_id = Column(Text, primary_key=True)
+    line_id = Column(Text, nullable=True, index=True)
     coordinates = Column(JSONB, nullable=False)  # [[lat, lon], ...]
 
 
@@ -683,8 +683,8 @@ class TransitTransferModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    from_station_id = Column(String(128), primary_key=True)
-    to_station_id = Column(String(128), primary_key=True)
+    from_station_id = Column(Text, primary_key=True)
+    to_station_id = Column(Text, primary_key=True)
     transfer_type = Column(Integer, default=0, nullable=False)
     min_transfer_time = Column(Integer, nullable=True)
 
@@ -694,13 +694,13 @@ class TransitFareModel(Base):
 
     build_id = Column(String(36), primary_key=True)
     city = Column(String(128), primary_key=True, index=True)
-    fare_id = Column(String(128), primary_key=True)
+    fare_id = Column(Text, primary_key=True)
     price = Column(Float, nullable=False)
     currency = Column(String(8), nullable=False)
     payment_method = Column(Integer, default=0, nullable=False)
     transfers = Column(Integer, nullable=True)
     transfer_duration = Column(Integer, nullable=True)
-    agency_id = Column(String(128), nullable=True)
+    agency_id = Column(Text, nullable=True)
     fare_name = Column(String(256), nullable=True)
 
 
@@ -710,11 +710,11 @@ class TransitFareRuleModel(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     build_id = Column(String(36), nullable=False)
     city = Column(String(128), nullable=False, index=True)
-    fare_id = Column(String(128), nullable=False, index=True)
-    route_id = Column(String(128), nullable=True, index=True)
-    origin_id = Column(String(128), nullable=True)
-    destination_id = Column(String(128), nullable=True)
-    contains_id = Column(String(128), nullable=True)
+    fare_id = Column(Text, nullable=False, index=True)
+    route_id = Column(Text, nullable=True, index=True)
+    origin_id = Column(Text, nullable=True)
+    destination_id = Column(Text, nullable=True)
+    contains_id = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
