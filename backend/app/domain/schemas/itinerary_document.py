@@ -1,9 +1,31 @@
 from __future__ import annotations
 
 import uuid
+from math import isfinite
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+def read_trip_budget(
+    constraints: dict[str, Any] | None,
+) -> tuple[float | None, str]:
+    """Read the canonical nested travel budget and its currency."""
+    constraints = constraints or {}
+    raw_amount = constraints.get("budget")
+    try:
+        amount = float(raw_amount) if raw_amount is not None else None
+    except (TypeError, ValueError):
+        amount = None
+    if amount is not None and not isfinite(amount):
+        amount = None
+    raw_currency = constraints.get("currency")
+    currency = (
+        raw_currency.strip().upper()
+        if isinstance(raw_currency, str) and raw_currency.strip()
+        else "EUR"
+    )
+    return amount, currency
 
 
 class TransitStep(BaseModel):
