@@ -59,7 +59,7 @@ flowchart LR
 
     subgraph Core["Deterministic Trip Engine (Zero LLM)"]
         Swarm["9-Node LangGraph Swarm"] --> Pipe["8-Stage Itinerary v2 Pipeline"]
-        Pipe --> RAG["CPU ONNX fastembed + Hybrid RRF"]
+        Pipe --> RAG["768-D EmbeddingService + Hybrid RRF"]
         Pipe --> CPP["C++20 paladio_core (TCOPTW / TSPTW)"]
     end
 
@@ -82,7 +82,7 @@ flowchart LR
 | Capability | Runtime engine | Key implementation detail |
 | :--- | :--- | :--- |
 | **Deterministic trip generation** | LangGraph Swarm + Itinerary v2 + `paladio_core` | 9 LLM-free swarm nodes, 2 human-in-the-loop checkpoints, C++20 branch-and-bound TCOPTW solver (`N <= 64`) |
-| **Semantic POI search and taste learning** | `fastembed` CPU ONNX + `HybridSovereignScorer` | `nomic-ai/nomic-embed-text-v1.5-Q` (768-D) + pgvector HNSW + SQL RRF + online SGD ranker |
+| **Semantic POI search and taste learning** | `EmbeddingService` (`fastembed` ONNX default) + `TasteRankerModel` | 768-D L2 vectors (`nomic-ai/nomic-embed-text-v1.5-Q` default or 6 optional providers) + pgvector HNSW + 4-way SQL RRF + 8-D `Beta` & 14-feature Bradley-Terry ranker |
 | **Multi-modal street and transit routing** | Self-hosted Valhalla + Transitous + local GTFS | Compiled OSM road graphs, 14-table derived PostgreSQL GTFS schedules, 5-tier fare resolution |
 | **Bookings Wallet and document scanning** | `zxing-cpp` + Tesseract OCR + Fernet | Parses PDFs, images, `.pkpass` bundles, and IATA BCBP barcodes locally with encrypted ticket secrets |
 | **Route price and hotel telemetry** | TimescaleDB + Celery Beat + `ProviderRouter` | Sweeps Aviasales, Ryanair, Booking, Google Travel, Agoda, and Trip.com against P10 quantile baselines |

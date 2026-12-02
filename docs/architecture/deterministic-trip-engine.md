@@ -28,7 +28,7 @@ flowchart LR
 | `assemble_constraints` | Normalizes dates, airports, budget, and depot fields into `TravelConstraints` | Validates structure via Pydantic before downstream DB or C++ execution |
 | `verify_constraints` | Triggers LangGraph `interrupt({"type": "VERIFICATION_REQUIRED", …})` | Bypassed automatically when `auto_verify=True` |
 | `guardrails` | Rejects past dates, return < start, identical origin/dest, or trips > 30 days; raises `TRIP_OVERLAP_WARNING` interrupt on DB date collision | Prevents infeasible or accidentally overlapping trips before scraping |
-| `prompt_analyzer` | Runs `PromptIntentExtractor` (ONNX 768-D anchor projection + `rapidfuzz` POI matching) and merges participant taste vectors | Extracts tastes, cuisines, pace, and mandatory POIs in milliseconds with zero LLM tokens |
+| `prompt_analyzer` | Runs `PromptIntentExtractor` (768-D `EmbeddingService` anchor projection + `rapidfuzz` POI matching) and merges participant taste vectors | Extracts tastes, cuisines, pace, and mandatory POIs in milliseconds with zero LLM tokens |
 | `planner_scrape` | Executes `FetchTravelContextUseCase` to ensure destination city POIs, ratings, and embeddings exist | Hydrates missing city data dynamically from OSM and Wikimedia |
 | `planner_optimize` | Executes `OptimizeDailyItineraryUseCase` running the 8-stage Itinerary v2 pipeline | Dispatches per-day subgraphs concurrently into C++20 `paladio_core` |
 | `planner_critic` | Audits realism issues (`MISSING_TIER_1`, `DAY_OVERLOADED`, `DAY_UNDERLOADED`, `MEAL_GAP`, `EXCESSIVE_TRANSIT`, `IDLE_GAP`, `ZIGZAG_ROUTING`) and scores `J` | Evaluates 2-opt geometry (`zigzag ratio > 1.25`) to catch ping-pong routes |
@@ -50,7 +50,7 @@ $$
 Inside `backend/app/engine/pipeline.py`, `run_itinerary_v2_pipeline` breaks multi-day trip planning into eight composable stages so C++ branch-and-bound sees compact, well-clustered daily subgraphs (`N <= 64`) rather than an intractable city-wide graph:
 
 1. **Trip frame (`build_trip_frame`)**: Computes usable daily time windows from flight arrival/departure hours, hotel depot coordinates (defaulting to the coordinate-wise median of Tier 1/2 sights if unanchored), pace caps, and local dining rhythms (`compute_city_rhythm_profile`).
-2. **Candidate pool (`build_candidate_pool`)**: Gathers 100% of Tier 1/2 sights, top personalized POIs scored by 768-D taste similarity + hybrid quality, mandatory stops, and candidate meal venues.
+2. **Candidate pool (`build_candidate_pool`)**: Gathers 100% of Tier 1/2 sights, top personalized POIs retrieved via 768-D Hybrid RRF + MMR and scored by `compute_taste_score` (768-D similarity, 8-D `Beta` posteriors, and the 14-feature `TasteRankerModel`), mandatory stops, and candidate meal venues.
 3. **Trip-level submodular selection (`select_trip_pois`)**: Locks mandatory and iconic stops first, then runs submodular greedy selection balancing category diversity against utility.
 4. **Day assignment (`assign_pois_to_days`)**: Groups sights into walking bundles and anchor seeds using regret-2 insertion and Hungarian assignment so neighboring POIs share the same day.
 5. **Budget allocation (`allocate_trip_budget`)**: Distributes available discretionary budget pro-rata across active days using live FX conversions.

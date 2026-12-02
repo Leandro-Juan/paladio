@@ -6,7 +6,7 @@ Paladio separates deterministic travel planning, mathematical route optimization
 
 Earlier iterations delegated booking parsing, constraint extraction, and route scoring to local LLM calls and an untrained JAX Multi-Layer Perceptron (MLP), which introduced non-deterministic schedules, latency spikes, and arithmetic errors. Paladio now enforces a strict architectural split:
 
-- **Deterministic generation and optimization**: Booking text parsing, constraint assembly, 768-dimensional semantic embedding (`fastembed` CPU ONNX), multi-attribute ranking (`HybridSovereignScorer`), and daily itinerary scheduling (`paladio_core` C++20) run without generative LLM calls.
+- **Deterministic generation and optimization**: Booking text parsing, constraint assembly, 768-dimensional semantic embedding (`fastembed` CPU ONNX by default, or configurable providers via `EmbeddingService`), Bayesian + `TasteRankerModel` venue scoring, and daily itinerary scheduling (`paladio_core` C++20) run without generative LLM calls.
 - **Optional conversational orchestration**: Generative LLMs (13 supported providers) are isolated strictly inside `TripAgentRunner` (`backend/app/agent/`) for `Plan -> Agent` chat, calling verified deterministic tools through the Model Context Protocol (MCP) server under strict human-in-the-loop confirmation gates.
 
 ## Clean Architecture backend boundaries
@@ -27,9 +27,9 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Domain** | Pure entities (`City`, `Poi`, `Taste`), 10 repository/provider port protocols, ISO currency codes | `backend/app/domain/` |
 | **Application & Use Cases** | Trip editing, revision snapshots, expense settlement, participants, tickets, collections, taste service | `backend/app/application/`, `backend/app/use_cases/` |
-| **Core Engine** | 8-stage Itinerary v2 pipeline, `PromptIntentExtractor`, SQL RRF retrieval, `HybridSovereignScorer`, Deal Engine | `backend/app/engine/` |
+| **Core Engine** | 8-stage Itinerary v2 pipeline, `PromptIntentExtractor`, SQL RRF retrieval, `TasteProfileUpdater` & `TasteRankerModel`, Deal Engine | `backend/app/engine/` |
 | **Swarm** | 9-node deterministic LangGraph state machine with 2 `interrupt()` human-in-the-loop checkpoints | `backend/app/swarm/` |
-| **Adapters & Infrastructure** | Async SQLAlchemy repositories, `OnnxEmbeddingProvider`, OSM/PBF/Wikimedia ingest, `CppOptimizationAdapter` | `backend/app/adapters/`, `backend/app/infrastructure/` |
+| **Adapters & Infrastructure** | Async SQLAlchemy repositories, `OnnxEmbeddingProvider` & `RemoteEmbeddingProvider`, `HybridSovereignScorer`, OSM/PBF/Wikimedia ingest, `CppOptimizationAdapter` | `backend/app/adapters/`, `backend/app/infrastructure/` |
 | **Transport & Workers** | 15 FastAPI routers, 2 WebSockets, FastMCP `/mcp` mount, and 18 Celery tasks across 3 queues | `backend/app/api/`, `backend/app/agent/`, `backend/app/mcp/`, `backend/app/tasks.py` |
 
 ## Dynamic data invariant and zero-legacy policy
