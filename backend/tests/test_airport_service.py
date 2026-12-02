@@ -37,9 +37,9 @@ def test_get_iata_code_major_global_hubs():
     for city, expected in hubs.items():
         code = get_iata_code(city)
         if isinstance(expected, list):
-            assert (
-                code in expected
-            ), f"{city} resolved to {code}, expected one of {expected}"
+            assert code in expected, (
+                f"{city} resolved to {code}, expected one of {expected}"
+            )
         else:
             assert code == expected, f"{city} resolved to {code}, expected {expected}"
 
@@ -72,13 +72,13 @@ def test_get_iata_code_obscure_and_remote_cities():
     for city, expected in obscure_cities.items():
         code = get_iata_code(city)
         if isinstance(expected, list):
-            assert (
-                code in expected
-            ), f"Remote city '{city}' resolved to {code}, expected one of {expected}"
+            assert code in expected, (
+                f"Remote city '{city}' resolved to {code}, expected one of {expected}"
+            )
         else:
-            assert (
-                code == expected
-            ), f"Remote city '{city}' resolved to {code}, expected {expected}"
+            assert code == expected, (
+                f"Remote city '{city}' resolved to {code}, expected {expected}"
+            )
 
 
 def test_get_iata_code_cities_without_dedicated_airports():
@@ -98,9 +98,9 @@ def test_get_iata_code_cities_without_dedicated_airports():
     }
     for city, expected in non_airport_cities.items():
         code = get_iata_code(city)
-        assert (
-            code in expected
-        ), f"Proximity city '{city}' resolved to {code}, expected one of {expected}"
+        assert code in expected, (
+            f"Proximity city '{city}' resolved to {code}, expected one of {expected}"
+        )
 
 
 def test_get_iata_code_multilingual_translations_and_accents():
@@ -129,13 +129,13 @@ def test_get_iata_code_multilingual_translations_and_accents():
     for city, expected in translations.items():
         code = get_iata_code(city)
         if isinstance(expected, list):
-            assert (
-                code in expected
-            ), f"Multilingual city '{city}' resolved to {code}, expected one of {expected}"
+            assert code in expected, (
+                f"Multilingual city '{city}' resolved to {code}, expected one of {expected}"
+            )
         else:
-            assert (
-                code == expected
-            ), f"Multilingual city '{city}' resolved to {code}, expected {expected}"
+            assert code == expected, (
+                f"Multilingual city '{city}' resolved to {code}, expected {expected}"
+            )
 
 
 def test_dynamic_country_hint_disambiguation():
@@ -238,9 +238,9 @@ def test_performance_sub_millisecond_caching():
     elapsed_ms = (time.perf_counter() - t0) * 1000
     avg_per_query = elapsed_ms / 100.0
     # Average cached lookup must be well under 0.1ms
-    assert (
-        avg_per_query < 0.1
-    ), f"Average lookup took {avg_per_query:.3f}ms, expected < 0.1ms"
+    assert avg_per_query < 0.1, (
+        f"Average lookup took {avg_per_query:.3f}ms, expected < 0.1ms"
+    )
 
 
 def test_generate_mock_tickets_integration():

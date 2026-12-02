@@ -66,9 +66,9 @@ def test_toolset_routing_accuracy():
                     success_count += 1
 
     accuracy = success_count / total_evaluable
-    assert (
-        accuracy >= 0.85
-    ), f"Expected tool selection accuracy >= 85%, got {accuracy * 100:.1f}% ({success_count}/{total_evaluable})"
+    assert accuracy >= 0.85, (
+        f"Expected tool selection accuracy >= 85%, got {accuracy * 100:.1f}% ({success_count}/{total_evaluable})"
+    )
 
 
 def test_secret_masking_adversarial():

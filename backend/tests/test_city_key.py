@@ -165,9 +165,9 @@ def test_city_key_salt_independence():
         )
         outputs.append(res.stdout.strip())
 
-    assert (
-        len(set(outputs)) == 1
-    ), f"city_key was not deterministic across hash seeds: {outputs}"
+    assert len(set(outputs)) == 1, (
+        f"city_key was not deterministic across hash seeds: {outputs}"
+    )
 
 
 def test_city_slug_transliteration_and_safety():

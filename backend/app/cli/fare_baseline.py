@@ -55,13 +55,13 @@ async def run_baseline(cities: list[str] | None = None) -> list[dict[str, Any]]:
     cities_to_check = cities or DEFAULT_TEST_CITIES
     results: list[dict[str, Any]] = []
 
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print(f"PALADIO REAL-FARE INGESTION BASELINE PROBE ({len(cities_to_check)} CITIES)")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
     print(
         f"{'CITY':<20} | {'TIER / SOURCE':<25} | {'CURR':<5} | {'FARE':<8} | {'UNKNOWN?'}"
     )
-    print(f"{'-'*70}")
+    print(f"{'-' * 70}")
 
     async with async_session() as session:
         for city in cities_to_check:
@@ -105,7 +105,7 @@ async def run_baseline(cities: list[str] | None = None) -> list[dict[str, Any]]:
                     f"{city:<20} | {'ERROR: ' + str(e)[:18]:<25} | {'ERR':<5} | {'ERR':<8} | YES"
                 )
 
-    print(f"{'='*70}\n")
+    print(f"{'=' * 70}\n")
     return results
 
 
