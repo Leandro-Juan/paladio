@@ -118,7 +118,7 @@ async def execute_overpass_query(
             for endpoint in endpoints:
                 try:
                     logger.debug(
-                        f"Querying Overpass mirror: {endpoint} (attempt {attempt+1})"
+                        f"Querying Overpass mirror: {endpoint} (attempt {attempt + 1})"
                     )
                     resp = await client.post(
                         endpoint,

@@ -209,9 +209,9 @@ async def test_antimeridian_and_corrupt_bbox():
         city_country="FJ",
         aliases={"suva"},
     )
-    assert (
-        score_antimeridian > 50.0
-    ), f"Valid antimeridian feed must be accepted, got {score_antimeridian}"
+    assert score_antimeridian > 50.0, (
+        f"Valid antimeridian feed must be accepted, got {score_antimeridian}"
+    )
 
 
 @pytest.mark.asyncio
