@@ -1,38 +1,35 @@
 # WebSocket protocols reference
 
-Paladio uses two WebSocket channels for real-time telemetry: `/api/ws/stream` drives deterministic trip generation and Redis event fan-out, and `/api/ws/trip-agent/{trip_id}` streams interactive AI assistant turns, proposals, and live trip sync updates.
+Paladio uses two WebSocket channels for real-time telemetry: `/api/ws/stream` fans out Redis `paladio:events` (trip generation jobs, deals, hydration, GTFS builds) and handles keepalive/feedback actions, while `/api/ws/trip-agent/{trip_id}` streams interactive AI assistant turns, proposals, and live trip sync updates.
 
-## Swarm stream (`WS /api/ws/stream`)
+## Swarm and global event stream (`WS /api/ws/stream`)
 
-Handled by `backend/app/api/websockets.py` (`SwarmSessionAdapter` + `SwarmSessionManager`), `/api/ws/stream` accepts optional JWT authentication via `?token=your_jwt_here` or inside the JSON payload `"token"` field, sends a `15s` heartbeat (`{"event": "HEARTBEAT", "status": "ping"}`), and subscribes to the global Redis `paladio:events` pub/sub channel.
+Handled by `backend/app/api/websockets.py`, `/api/ws/stream` accepts optional JWT authentication via `?token=your_jwt_here` or inside the JSON payload `"token"` field, sends a `15s` heartbeat (`{"event": "HEARTBEAT", "status": "ping"}`), and subscribes to the global Redis `paladio:events` pub/sub channel. Trip generation and HITL resume are initiated over REST (`POST /api/trips/generate` and `POST /api/trips/generation-jobs/{job_id}/resume` via `TripGenerationManager`), which publish progress and interrupt frames onto `paladio:events`.
 
 ### Client-to-server actions on `/api/ws/stream`
 
-Send JSON frames specifying `"action"` and `"thread_id"` (a UUID string identifying the LangGraph checkpointer thread). Starting a new action cancels any prior in-flight inference task on the same socket.
+Send JSON frames specifying `"action"`:
 
 | Action | Key payload fields | Purpose |
 | :--- | :--- | :--- |
-| `"chat"` (default) | `message`, `prompt`, `origin_city`, `destination_city`, `origin_iata`, `destination_iata`, `start_date`, `end_date`, `departure_hour`, `arrival_hour`, `budget_usd`, `hotel`, `participants`, `scanned_documents`, `booking_text`, `booking_anchors`, `manual_constraints`, `auto_verify` | Starts deterministic 9-node trip generation |
-| `"resume"` | `thread_id`, edited verification fields or overlap confirmation fields (`Command(resume=data)`) | Resumes a graph paused at `VERIFICATION_REQUIRED` or `TRIP_OVERLAP_WARNING` |
-| `"feedback"` | `poi`, `target_score`, `trip_id` | Encodes a 16-D POI vector, updates `HybridSovereignScorer` + 768-D profile, and records a `TasteEvent` |
+| `"ping"` | None | Triggers an immediate `{"event": "PONG", "status": "ok"}` response |
+| `"feedback"` | `poi`, `target_score`, `trip_id` | Encodes a 16-D POI vector and updates `HybridSovereignScorer` + 768-D profile |
 
 ### Server-to-client events on `/api/ws/stream`
 
-Every outbound JSON frame contains `"event"`, `"status"`, and optionally `"data"` and `"thread_id"`.
+Every outbound JSON frame contains `"event"` (and typically `"status"`, `"data"`, or job fields from `TripGenerationManager`).
 
 | Event | Trigger | UI meaning |
 | :--- | :--- | :--- |
 | `HEARTBEAT` | Every `15s` | Keepalive ping |
-| `STARTING_INFERENCE` / `PARSING_TICKETS` | Swarm start / `ticket_parser` | Generation initialized and booking text parsed |
-| `EXTRACTING_CONSTRAINTS` / `VERIFYING_CONSTRAINTS` / `VERIFICATION_COMPLETED` | Constraint builder and verification node | Constraints assembled or verified |
-| `VERIFICATION_REQUIRED` | `verify_constraints` `interrupt()` | Pauses (`status: "awaiting_input"`) for user constraint confirmation |
-| `TRIP_OVERLAP_WARNING` | `guardrails` date collision `interrupt()` | Pauses (`status: "warning"`) for overlap confirmation |
-| `GUARDRAILS_ABORTED` / `GUARDRAILS_PASSED` | `guardrails` validation | Aborts invalid trip requests or advances to `prompt_analyzer` |
-| `ANALYZING_PROMPT` | `prompt_analyzer` | Deterministic ONNX intent extraction and taste merging |
-| `SCRAPING_DYNAMIC_DATA` | `planner_scrape` | Hydrating destination POIs, ratings, and embeddings |
-| `EVALUATING_ROUTES` | `planner_optimize`, `planner_critic`, `planner_repair` | C++20 TCOPTW solving and critic-repair loop |
-| `FEEDBACK_PROCESSED` | `"feedback"` action | Taste vector updated and persisted |
-| `DONE` / `ERROR` / `CLARIFICATION_NEEDED` | Terminal states | Stream finished or failed (`status` holds error text on failure) |
+| `PONG` | `"ping"` action | Keepalive acknowledgement |
+| `TRIP_JOB_STARTED` | `TripGenerationManager` start | Background swarm job initialized |
+| `TRIP_JOB_PROGRESS` | Swarm stage transition (`stage`) | Reports `STARTING_INFERENCE`, `PARSING_TICKETS`, `EXTRACTING_CONSTRAINTS`, `VERIFYING_CONSTRAINTS`, `VERIFICATION_COMPLETED`, `EVALUATING_GUARDRAILS`, `GUARDRAILS_PASSED`, `ANALYZING_PROMPT`, `SCRAPING_DYNAMIC_DATA`, `RETRIEVING_CONTEXT`, `EVALUATING_ROUTES`, or `SAVING_TRIP` |
+| `TRIP_JOB_AWAITING_INPUT` | `verify_constraints` or `guardrails` `interrupt()` | Pauses for user input (`interrupt_type`: `VERIFICATION_REQUIRED`, `TRIP_OVERLAP_WARNING`, or `CLARIFICATION_NEEDED`) |
+| `TRIP_JOB_ABORTED` / `TRIP_JOB_FAILED` / `TRIP_JOB_CANCELLED` | Guardrail abort, error, or cancellation | Terminal non-success state |
+| `TRIP_JOB_COMPLETED` | Swarm finished and saved trip | Terminal success carrying generated trip summary |
+| `DEAL_PROPOSAL` | `RedisWebSocketNotifier` | New verified Deal Engine candidate broadcast |
+| `FEEDBACK_PROCESSED` / `ERROR` | `"feedback"` action | Taste vector updated and persisted, or feedback error |
 
 ## Interactive Trip Agent stream (`WS /api/ws/trip-agent/{trip_id}`)
 
@@ -48,7 +45,7 @@ Every inbound JSON message validates against `AgentClientMessage` (`backend/app/
 | `"approve"` | `proposal_id` | Re-executes the stored Tier C MCP tool with `confirmed=True` and consumes the proposal |
 | `"reject"` | `proposal_id` | Discards the pending Redis proposal and emits a warning confirmation |
 | `"cancel"` | None | Triggers the active `asyncio.Event` cancellation token for `trip_id` |
-| `"undo"` | Optional `revision` | Calls `TripService.undo_to_revision` or `TripService.undo_last_change` |
+| `"undo"` | Optional `revision` (schema also declares `undo_token`) | Calls `TripService.undo_to_revision` or `TripService.undo_last_change` |
 
 ### Server-to-client `AgentServerEvent` frames
 
@@ -62,5 +59,5 @@ Every outbound JSON frame serializes `AgentServerEvent` (`event`, `turn_id`, `ti
 | `"tool_result"` | `tool`, `ok`, `summary`, `change_set`, `data` | Delivers structured tool execution output |
 | `"proposal"` | `proposal_id`, `tool`, `summary`, `diff`, `expires_in_seconds` (`600`) | Requests user confirmation for a Tier C operation |
 | `"trip_updated"` | `revision`, `undo_token`, `affected_days`, `changed_stop_ids`, `summary` | Broadcasts persisted DB changes (including `paladio:trip:{trip_id}` updates) |
-| `"warning"` / `"error"` | `message`, `code` | Emits turn conflicts, cancellations, expired proposals, or failures (`BAD_REQUEST`, `EXPIRED`, `TURN_FAILED`, `APPROVAL_FAILED`, `UNDO_FAILED`) |
+| `"warning"` / `"error"` | `message`, `code` | Emits turn conflicts, cancellations, expired proposals, or failures (`BAD_REQUEST`, `EXPIRED`, `TURN_FAILED`, `APPROVAL_FAILED`, `UNDO_FAILED`, `TURN_IN_PROGRESS`, `CANCELLED`, `CONCURRENT_TURN`, `LOW_MEMORY`, `RATE_LIMIT_EXCEEDED`, `ACCESS_DENIED`, `AUTH_FAILED`, `INTERNAL_ERROR`) |
 | `"turn_done"` | `final_text`, `tools_called` | Marks turn completion |

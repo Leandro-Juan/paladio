@@ -36,7 +36,7 @@ Paladio is a self-hosted travel planning, route optimization, and fare telemetry
 
 -   :material-book-open-page-variant-outline:{ .lg .middle } **Technical reference**
 
-    Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 54 database tables, 18 Celery tasks, C++20/Python signatures, and the `.trip` archive schema.
+    Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 55 database tables, 19 Celery tasks, C++20/Python signatures, and the `.trip` archive schema.
 
     [:octicons-arrow-right-24: Browse technical reference](reference/rest-api.md)
 
@@ -83,9 +83,9 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Deterministic trip generation** | LangGraph Swarm + Itinerary v2 + `paladio_core` | 9 LLM-free swarm nodes, 2 human-in-the-loop checkpoints, C++20 branch-and-bound TCOPTW solver (`N <= 64`) |
 | **Semantic POI search and taste learning** | `EmbeddingService` (`fastembed` ONNX default) + `TasteRankerModel` | 768-D L2 vectors (`nomic-ai/nomic-embed-text-v1.5-Q` default or 6 optional providers) + pgvector HNSW + 4-way SQL RRF + 8-D `Beta` & 14-feature Bradley-Terry ranker |
-| **Multi-modal street and transit routing** | Self-hosted Valhalla + Transitous + local GTFS | Compiled OSM road graphs, 14-table derived PostgreSQL GTFS schedules, 5-tier fare resolution |
+| **Multi-modal street and transit routing** | Self-hosted Valhalla + Transitous + local GTFS | Compiled OSM road graphs, 13 derived PostgreSQL GTFS schedules (+ `transit_cache`), 5-tier fare resolution |
 | **Bookings Wallet and document scanning** | `zxing-cpp` + Tesseract OCR + Fernet | Parses PDFs, images, `.pkpass` bundles, and IATA BCBP barcodes locally with encrypted ticket secrets |
-| **Route price and hotel telemetry** | TimescaleDB + Celery Beat + `ProviderRouter` | Sweeps Aviasales, Ryanair, Booking, Google Travel, Agoda, and Trip.com against P10 quantile baselines |
+| **Route price and hotel telemetry** | TimescaleDB + Celery Beat + `ProviderRouter` / `LodgingAggregator` | Sweeps Aviasales, Ryanair, Google Flights, Booking, Google Travel, Agoda, and Trip.com against P10/P50 baselines |
 | **Interactive AI assistant and MCP** | `pydantic-ai` (`TripAgentRunner`) + FastMCP | Optional across 13 LLM providers; 82 tools, 6 resources, 6 prompts, Tier C confirmation proposals, and revision undo |
 | **Portability, offline PWA, and sync** | `.trip` ZIP archives + IndexedDB + Vault Sync | `Full Vault` or sanitized `Shareable` `.trip` packages, `.pdf`/`.ics`/`.gpx`/`.json` exports, Immich and Synology sync |
 
