@@ -216,11 +216,14 @@ export function AgentTab({ tripId, uiContext, onTripUpdated, onInspectPoi }: Age
       {/* Fixed Composer at Bottom */}
       <div className={styles.composerWrap}>
         <AgentComposer
-          onSendMessage={(msg, attachmentIds) => sendMessage(msg, attachmentIds, agentMode)}
+          onSendMessage={(msg, attachmentIds, attachmentChoice) =>
+            sendMessage(msg, attachmentIds, attachmentChoice, agentMode)
+          }
           uploadAttachment={uploadAttachment}
           onCancel={cancelTurn}
           isWorking={isWorking}
           disabled={!isConnected}
+          llmConfig={llmConfig}
         />
       </div>
     </div>

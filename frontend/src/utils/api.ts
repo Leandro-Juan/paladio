@@ -542,6 +542,21 @@ export interface HardwareProfileData {
   memory_warning: string | null;
 }
 
+export type VisionDestinationScope =
+  | 'local'
+  | 'self_hosted'
+  | 'cloud'
+  | 'external'
+  | 'unknown';
+
+export interface VisionDestination {
+  id: string;
+  origin: string;
+  host: string;
+  scope: VisionDestinationScope;
+  leaves_server: boolean;
+}
+
 export interface LLMConfigResponse {
   provider: string;
   model: string;
@@ -551,6 +566,7 @@ export interface LLMConfigResponse {
   supported_providers: Record<string, SupportedProviderMeta>;
   configured_providers?: Record<string, ConfiguredProviderInfo>;
   hardware_profile?: HardwareProfileData;
+  vision_destination?: VisionDestination | null;
 }
 
 export interface UpdateLLMConfigPayload {
