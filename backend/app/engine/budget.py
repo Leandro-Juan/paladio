@@ -6,35 +6,24 @@ Implements pro-rata daily budget allocation, single FX conversion function
 
 from collections.abc import Sequence
 
-from app.engine.currency import convert_currency, get_cached_rate
 from app.engine.day_assignment import AssignedDay
 
 
 def allocate_trip_budget(
     assigned_days: Sequence[AssignedDay],
-    total_budget_usd: float | None = None,
-    exchange_rate: float | None = None,
+    total_budget_eur: float | None = None,
     daily_meal_buffer_eur: float = 25.0,
 ) -> list[AssignedDay]:
     """Allocates total trip budget pro-rata based on planned daily POI and meal costs."""
-    if exchange_rate is None:
-        exchange_rate = get_cached_rate("USD", "EUR") or 1.0
     k = len(assigned_days)
     if k == 0:
         return []
 
     # If no budget specified, allocate generous default (150 EUR/day)
-    if total_budget_usd is None or total_budget_usd <= 0:
+    if total_budget_eur is None or total_budget_eur <= 0:
         for day in assigned_days:
             day.daily_budget_eur = 150.0
         return list(assigned_days)
-
-    total_budget_eur = convert_currency(
-        total_budget_usd,
-        from_currency="USD",
-        to_currency="EUR",
-        exchange_rate=exchange_rate,
-    )
 
     # Calculate expected base costs per day
     expected_costs = [
