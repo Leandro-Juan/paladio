@@ -86,3 +86,25 @@ def test_mcp_http_initialize_uses_lifespan_session_manager():
         )
     assert resp.status_code == 200, resp.text
     assert "paladio" in resp.text
+
+    # Entering FastAPI lifespan a second time in the same process (pytest TestClient) must succeed.
+    with TestClient(app, base_url="http://localhost") as client2:
+        resp2 = client2.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "pytest", "version": "1.0"},
+                },
+            },
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Host": "localhost:8000",
+            },
+        )
+    assert resp2.status_code == 200, resp2.text
+    assert "paladio" in resp2.text

@@ -583,5 +583,12 @@ def mount_mcp_app(fastapi_app: FastAPI, path: str = "/mcp") -> None:
 async def mcp_lifespan():
     """Runs the FastMCP StreamableHTTP session manager task group during app lifespan."""
     mcp.streamable_http_app()
-    async with mcp.session_manager.run():
+    session_manager = mcp.session_manager
+    # Allow FastAPI lifespan to be entered multiple times in the same process (e.g. TestClient in pytest).
+    if (
+        getattr(session_manager, "_has_started", False)
+        and getattr(session_manager, "_task_group", None) is None
+    ):
+        session_manager._has_started = False
+    async with session_manager.run():
         yield
