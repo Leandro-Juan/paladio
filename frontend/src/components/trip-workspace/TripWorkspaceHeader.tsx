@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ChevronLeftIcon, Spinner, CheckIcon } from '@/components/icons';
 import { TripShareModal } from './TripShareModal';
+import { LocationToggle } from '@/components/LocationToggle';
 import { isTripPinnedOffline, pinTripOffline } from '@/utils/offlineStore';
 import { notify } from '@/utils/notify';
 
@@ -349,6 +350,7 @@ export function TripWorkspaceHeader({
 
       {/* Right: Actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <LocationToggle />
         {!isOnline && (
           <span
             style={{
@@ -390,7 +392,7 @@ export function TripWorkspaceHeader({
               justifyContent: 'center',
               width: '32px',
               height: '32px',
-              borderRadius: '50%',
+              borderRadius: 'var(--radius-sm)',
               background: isOfflinePinned ? 'rgba(15, 76, 92, 0.12)' : 'var(--color-bg-main)',
               color: isOfflinePinned ? 'var(--color-accent-primary, #0F4C5C)' : 'var(--color-text-primary)',
               border: isOfflinePinned
@@ -422,8 +424,9 @@ export function TripWorkspaceHeader({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
+            height: '32px',
             gap: '6px',
-            padding: '5px 12px',
+            padding: '0 12px',
             background: 'var(--color-bg-main)',
             color: 'var(--color-text-primary)',
             border: '1px solid var(--color-border)',
@@ -434,6 +437,7 @@ export function TripWorkspaceHeader({
             cursor: 'pointer',
             boxShadow: 'var(--shadow-sm)',
             transition: 'all 0.2s ease',
+            whiteSpace: 'nowrap',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.borderColor = 'var(--color-accent-teal-deep, #0F4C5C)';

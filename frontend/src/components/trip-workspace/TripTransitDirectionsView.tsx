@@ -23,6 +23,7 @@ import {
 } from '@/components/icons';
 import { CustomHourPickerModal } from '@/components/trip-creation/CustomHourPickerModal';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useDeviceLocation } from '@/contexts/LocationContext';
 import { translate } from '@/stores/localeStore';
 import { useAnimatedMount } from '@/hooks/useAnimatedMount';
 
@@ -129,6 +130,7 @@ export function TripTransitDirectionsView({
   onSelectTransitLine,
 }: TripTransitDirectionsViewProps) {
   const { t } = useTranslation();
+  const { enabled: deviceLocationEnabled, position: devicePosition } = useDeviceLocation();
   // Origin State
   const [originQuery, setOriginQuery] = useState<string>('');
   const [originSite, setOriginSite] = useState<DirectionSite | null>(null);
@@ -462,6 +464,17 @@ export function TripTransitDirectionsView({
     }
   };
 
+  const handleUseCurrentLocation = () => {
+    if (!devicePosition) return;
+    handleSelectOrigin({
+      name: t('location.current_location'),
+      address: `${devicePosition.lat.toFixed(5)}, ${devicePosition.lng.toFixed(5)}`,
+      lat: devicePosition.lat,
+      lng: devicePosition.lng,
+      category: 'current_location',
+    });
+  };
+
   const handleSelectDest = (site: DirectionSite) => {
     setDestSite(site);
     setDestQuery(site.name);
@@ -787,9 +800,10 @@ export function TripTransitDirectionsView({
     const cleanQ = query.trim();
     const parsedCoord = parseCoordinates(cleanQ);
 
-    // Case 1: When nothing is written, show pinned Hotel, Airport, and deduplicated trip POIs
+    // Case 1: When nothing is written, show current location (when enabled), pinned Hotel, Airport, and deduplicated trip POIs
+    const showCurrentLocation = field === 'origin' && deviceLocationEnabled && devicePosition;
     if (!cleanQ) {
-      if (allTripPlaces.length === 0) {
+      if (allTripPlaces.length === 0 && !showCurrentLocation) {
         return (
           <div
             style={{
@@ -806,6 +820,35 @@ export function TripTransitDirectionsView({
 
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          {showCurrentLocation && (
+            <div
+              onClick={handleUseCurrentLocation}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleUseCurrentLocation();
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '7px 8px',
+                marginBottom: '4px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                background: 'rgba(15, 76, 92, 0.06)',
+                border: '1px dashed var(--color-accent-primary, #0F4C5C)',
+              }}
+            >
+              <CrosshairIcon size={13} color="var(--color-accent-primary, #0F4C5C)" />
+              <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                {t('location.current_location')}
+              </span>
+            </div>
+          )}
+
+          {allTripPlaces.length > 0 && (
+            <>
           <div
             style={{
               fontSize: '10px',
@@ -899,6 +942,8 @@ export function TripTransitDirectionsView({
               )}
             </div>
           ))}
+            </>
+          )}
         </div>
       );
     }
