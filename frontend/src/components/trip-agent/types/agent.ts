@@ -1,4 +1,5 @@
 export type ServerEventType =
+  | 'history'
   | 'turn_started'
   | 'token'
   | 'tool_call'
@@ -14,7 +15,8 @@ export type ClientMessageType =
   | 'approve'
   | 'reject'
   | 'cancel'
-  | 'undo';
+  | 'undo'
+  | 'clear';
 
 export interface AgentChangeSet {
   revision?: number;
@@ -64,11 +66,18 @@ export interface AgentToolData {
   [key: string]: unknown;
 }
 
+export interface AgentHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+}
+
 export interface AgentServerEvent {
   event: ServerEventType;
   turn_id?: string;
   timestamp?: number;
   token?: string;
+  messages?: AgentHistoryMessage[];
   call_id?: string;
   tool?: string;
   args?: Record<string, unknown>;
