@@ -3242,6 +3242,7 @@ export function TripUnifiedSidebar({
                     <button
                       type="button"
                       data-testid="day-tab-all"
+                      aria-current={selectedDay === 'all' ? 'true' : undefined}
                       onClick={() => onSelectDay('all')}
                       onDragOver={(e) => handleDayTabDragOver(e, 'all')}
                       onDragLeave={handleDayTabDragLeave}
@@ -3334,6 +3335,7 @@ export function TripUnifiedSidebar({
                           <button
                             type="button"
                             data-testid={`day-tab-${d.day}`}
+                            aria-current={isSel ? 'date' : undefined}
                             onClick={() => onSelectDay(d.day)}
                             onDoubleClick={() => {
                               if (isEditMode) {
