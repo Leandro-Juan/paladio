@@ -42,6 +42,7 @@ export interface TripTicket {
   location_or_venue?: string | null;
   price?: number | null;
   currency?: string | null;
+  expense_id?: string | null;
   status: TicketStatus;
   access_code?: string | null;
   barcode_value?: string | null;
@@ -262,6 +263,18 @@ export function useTripTickets(tripId: string) {
     [tripId, tickets]
   );
 
+  const attachFile = useCallback(async (ticketId: string, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const attachment = await apiFetch<TicketAttachment>(`/trips/${tripId}/tickets/${ticketId}/attachments`, {
+      method: 'POST',
+      body: formData,
+    });
+    setTickets((prev) => prev.map((ticket) => ticket.id === ticketId
+      ? { ...ticket, attachments: [...(ticket.attachments ?? []), attachment] }
+      : ticket));
+  }, [tripId]);
+
   const syncFromItinerary = useCallback(async () => {
     try {
       const res = await apiFetch<{
@@ -402,6 +415,10 @@ export function useTripTickets(tripId: string) {
     [scanDocument, scanDocumentRequest]
   );
 
+  const setTicketExpenseLink = (ticketId: string, expenseId: string) => {
+    setTickets((prev) => prev.map((ticket) => ticket.id === ticketId ? { ...ticket, expense_id: expenseId } : ticket));
+  };
+
   return {
     tickets,
     suggestions,
@@ -411,7 +428,9 @@ export function useTripTickets(tripId: string) {
     fetchTickets,
     createTicket,
     updateTicket,
+    setTicketExpenseLink,
     deleteTicket,
+    attachFile,
     syncFromItinerary,
     syncItinerary: syncFromItinerary,
     scanDocument,

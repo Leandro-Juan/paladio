@@ -1392,6 +1392,7 @@
     "mode_pace_title": "عرض سرعة الإنفاق اليومي والاحتياطي المتاح",
     "n_logged": "مسجل {count}",
     "needs_payer": "بحاجة لدافع",
+    "wallet_needs_assignment": "المحفظة · بيانات الدافع وتقسيم المبلغ مفقودة",
     "no_category_costs": "// لا توجد تكاليف مصنفة مسجلة بعد",
     "no_date_label": "بلا تاريخ",
     "no_date_upper": "بلا تاريخ",
@@ -1409,6 +1410,7 @@
     "paid_by_sender": "دُفع بواسطة (المرسل)",
     "paid_original_currency": "المدفوع: {amount}",
     "paid_with_amount": "المدفوع: {amount}",
+    "tickets_with_amount": "التذاكر: {amount}",
     "pay_others": "ادفع للآخرين",
     "payment_currency": "عملة الدفع",
     "payments_pending": "مدفوعات معلّقة",
@@ -4396,6 +4398,9 @@
     "field_notes": "ملاحظات وتعليمات خاصة",
     "field_origin_iata": "نقطة الانطلاق (IATA)",
     "field_price_paid": "السعر (المدفوع)",
+    "booking_price_hint": "لحجز يتضمن عدة تذاكر، أدخل المبلغ الإجمالي في تذكرة واحدة واترك بقية التذاكر فارغة. إذا كنت قد سجلت المبلغ في التكاليف بالفعل، فاربط تلك المصروفات أدناه.",
+    "linked_expense": "مصروف مرتبط",
+    "no_linked_expense": "لا يوجد",
     "field_provider": "المزود",
     "field_provider_carrier": "المزود / الناقل",
     "field_reference_pnr": "المرجع / PNR",
@@ -4550,7 +4555,10 @@
     "zone": "المنطقة",
     "err_scan_title": "خطأ في المسح",
     "err_scan_failed": "فشل مسح المستند.",
-    "err_scan_no_response": "لم يتم استلام استجابة من المسح."
+    "err_scan_no_response": "لم يتم استلام استجابة من المسح.",
+    "err_upload_failed": "فشل الرفع.",
+    "err_download_failed": "فشل التنزيل.",
+    "err_download_failed_http": "فشل التنزيل (HTTP {status})."
   },
   "weather": {
     "air_quality": "جودة الهواء",

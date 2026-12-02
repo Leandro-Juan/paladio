@@ -1392,6 +1392,7 @@
     "mode_pace_title": "Visualizza velocità di spesa giornaliera e margine residuo",
     "n_logged": "{count} registrate",
     "needs_payer": "RICHIEDE UN PAGANTE",
+    "wallet_needs_assignment": "Portafoglio · mancano pagatore e ripartizione",
     "no_category_costs": "// NESSUN COSTO DI CATEGORIA ANCORA REGISTRATO",
     "no_date_label": "Nessuna data",
     "no_date_upper": "SENZA DATA",
@@ -1409,6 +1410,7 @@
     "paid_by_sender": "Pagato Da (Mittente)",
     "paid_original_currency": "Pagato: {amount}",
     "paid_with_amount": "Pagato: {amount}",
+    "tickets_with_amount": "Biglietti: {amount}",
     "pay_others": "Paga agli altri",
     "payment_currency": "Valuta di pagamento",
     "payments_pending": "Pagamenti in sospeso",
@@ -4396,6 +4398,9 @@
     "field_notes": "NOTE E ISTRUZIONI SPECIALI",
     "field_origin_iata": "ORIGINE (IATA)",
     "field_price_paid": "PREZZO (PAGATO)",
+    "booking_price_hint": "Per una prenotazione con più biglietti, inserisci l’importo totale su un solo biglietto e lascia vuoti gli altri. Se hai già registrato l’importo in Costi, collega quella spesa qui sotto.",
+    "linked_expense": "Spesa collegata",
+    "no_linked_expense": "Nessuna",
     "field_provider": "FORNITORE",
     "field_provider_carrier": "FORNITORE / VETTORE",
     "field_reference_pnr": "RIFERIMENTO / PNR",
@@ -4550,7 +4555,10 @@
     "zone": "ZONA",
     "err_scan_title": "Errore di scansione",
     "err_scan_failed": "Impossibile scansionare il documento.",
-    "err_scan_no_response": "Nessuna risposta di scansione ricevuta."
+    "err_scan_no_response": "Nessuna risposta di scansione ricevuta.",
+    "err_upload_failed": "Caricamento non riuscito.",
+    "err_download_failed": "Download non riuscito.",
+    "err_download_failed_http": "Download non riuscito (HTTP {status})."
   },
   "weather": {
     "air_quality": "Qualità dell'Aria",

@@ -1392,6 +1392,7 @@
     "mode_pace_title": "查看每日消费速度与预算余量",
     "n_logged": "已记录 {count} 笔",
     "needs_payer": "待指定付款人",
+    "wallet_needs_assignment": "钱包 · 缺少付款人和分摊信息",
     "no_category_costs": "// 暂无分类支出记录",
     "no_date_label": "无日期",
     "no_date_upper": "无日期",
@@ -1409,6 +1410,7 @@
     "paid_by_sender": "付款人（支付方）",
     "paid_original_currency": "实付：{amount}",
     "paid_with_amount": "已付：{amount}",
+    "tickets_with_amount": "票券：{amount}",
     "pay_others": "需向他人支付",
     "payment_currency": "支付货币",
     "payments_pending": "待付款项",
@@ -4396,6 +4398,9 @@
     "field_notes": "备注与特别说明",
     "field_origin_iata": "出发地（IATA）",
     "field_price_paid": "价格（已付）",
+    "booking_price_hint": "对于包含多张票的预订，请在其中一张票上填写总金额，其余留空。如果已在“费用”中记录了该金额，请在下方关联该笔支出。",
+    "linked_expense": "关联的支出",
+    "no_linked_expense": "无",
     "field_provider": "服务商",
     "field_provider_carrier": "服务商 / 承运方",
     "field_reference_pnr": "参考号 / PNR",
@@ -4550,7 +4555,10 @@
     "zone": "区域",
     "err_scan_title": "扫描错误",
     "err_scan_failed": "无法扫描文档。",
-    "err_scan_no_response": "未收到扫描响应。"
+    "err_scan_no_response": "未收到扫描响应。",
+    "err_upload_failed": "上传失败。",
+    "err_download_failed": "下载失败。",
+    "err_download_failed_http": "下载失败 (HTTP {status})。"
   },
   "weather": {
     "air_quality": "空气质量",

@@ -1392,6 +1392,7 @@
     "mode_pace_title": "Ver velocidad de gasto diario y margen de presupuesto",
     "n_logged": "{count} registrados",
     "needs_payer": "NECESITA PAGADOR",
+    "wallet_needs_assignment": "Cartera · Faltan el pagador y el reparto",
     "no_category_costs": "// AÚN NO HAY COSTES REGISTRADOS POR CATEGORÍA",
     "no_date_label": "Sin fecha",
     "no_date_upper": "SIN FECHA",
@@ -1409,6 +1410,7 @@
     "paid_by_sender": "Pagado Por (Emisor)",
     "paid_original_currency": "Pagado: {amount}",
     "paid_with_amount": "Pagado: {amount}",
+    "tickets_with_amount": "Billetes: {amount}",
     "pay_others": "Pagar a otros",
     "payment_currency": "Moneda de pago",
     "payments_pending": "Pagos pendientes",
@@ -4396,6 +4398,9 @@
     "field_notes": "NOTAS E INSTRUCCIONES ESPECIALES",
     "field_origin_iata": "ORIGEN (IATA)",
     "field_price_paid": "PRECIO (PAGADO)",
+    "booking_price_hint": "Si una reserva incluye varios billetes, introduce el total en uno de ellos y deja los demás en blanco. Si ya registraste el importe en Gastos, vincula ese gasto abajo.",
+    "linked_expense": "Gasto vinculado",
+    "no_linked_expense": "Ninguno",
     "field_provider": "PROVEEDOR",
     "field_provider_carrier": "PROVEEDOR / OPERADOR",
     "field_reference_pnr": "REFERENCIA / PNR",
@@ -4550,7 +4555,10 @@
     "zone": "ZONA",
     "err_scan_title": "Error de escaneo",
     "err_scan_failed": "No se pudo escanear el documento.",
-    "err_scan_no_response": "No se recibió respuesta del escaneo."
+    "err_scan_no_response": "No se recibió respuesta del escaneo.",
+    "err_upload_failed": "Error al subir el archivo.",
+    "err_download_failed": "Error al descargar el archivo.",
+    "err_download_failed_http": "Error al descargar el archivo (HTTP {status})."
   },
   "weather": {
     "air_quality": "Calidad del Aire",

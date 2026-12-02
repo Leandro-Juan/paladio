@@ -1392,6 +1392,7 @@
     "mode_pace_title": "Voir la vélocité des dépenses quotidiennes et la marge budgétaire",
     "n_logged": "{count} enregistrées",
     "needs_payer": "PAYEUR REQUIS",
+    "wallet_needs_assignment": "Portefeuille · payeur et répartition manquants",
     "no_category_costs": "// AUCUN COÛT DE CATÉGORIE ENREGISTRÉ",
     "no_date_label": "Sans date",
     "no_date_upper": "SANS DATE",
@@ -1409,6 +1410,7 @@
     "paid_by_sender": "Payé Par (Émetteur)",
     "paid_original_currency": "Payé : {amount}",
     "paid_with_amount": "Payé : {amount}",
+    "tickets_with_amount": "Billets : {amount}",
     "pay_others": "Rembourser les autres",
     "payment_currency": "Devise de paiement",
     "payments_pending": "Paiements en attente",
@@ -4396,6 +4398,9 @@
     "field_notes": "NOTES & INSTRUCTIONS SPÉCIALES",
     "field_origin_iata": "ORIGINE (IATA)",
     "field_price_paid": "PRIX (PAYÉ)",
+    "booking_price_hint": "Pour une réservation comprenant plusieurs billets, saisissez le montant total sur un seul billet et laissez les autres vides. Si vous avez déjà enregistré ce montant dans les dépenses, associez cette dépense ci-dessous.",
+    "linked_expense": "Dépense associée",
+    "no_linked_expense": "Aucune",
     "field_provider": "FOURNISSEUR",
     "field_provider_carrier": "FOURNISSEUR / COMPAGNIE",
     "field_reference_pnr": "RÉFÉRENCE / PNR",
@@ -4550,7 +4555,10 @@
     "zone": "ZONE",
     "err_scan_title": "Erreur d'analyse",
     "err_scan_failed": "Impossible d'analyser le document.",
-    "err_scan_no_response": "Aucune réponse d'analyse reçue."
+    "err_scan_no_response": "Aucune réponse d'analyse reçue.",
+    "err_upload_failed": "Échec du téléversement.",
+    "err_download_failed": "Échec du téléchargement.",
+    "err_download_failed_http": "Échec du téléchargement (HTTP {status})."
   },
   "weather": {
     "air_quality": "Qualité de l'Air",
