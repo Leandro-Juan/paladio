@@ -86,7 +86,7 @@ POI(
 
 ## Solver entry points (GIL-released)
 
-All three Python functions release the GIL (`py::gil_scoped_release`), consume 1D row-major `N x N` NumPy arrays (`int32` for durations/windows/dwells, `float64` for costs), and raise `ValueError` (`std::invalid_argument` in C++) on dimension mismatches or out-of-range depot indices.
+All three Python functions release the GIL (`py::gil_scoped_release`) and consume 1D row-major `N x N` NumPy arrays (`int32` for `durations`, `float64` for `costs` in `optimize_itinerary`), plus length-`N` 1D `int32` vectors (`dwell_times`, `window_starts`, `window_ends`) in `solve_tsptw` (coerced via `py::array::forcecast`). `optimize_itinerary` raises `ValueError` (`std::invalid_argument` in C++) on dimension mismatches or out-of-range depot indices, whereas `solve_tsp_tour` and `solve_tsptw` raise `ValueError` on dimension mismatches and silently clamp/disable out-of-range `start_node` / `end_node` indices.
 
 ```python
 optimize_itinerary(

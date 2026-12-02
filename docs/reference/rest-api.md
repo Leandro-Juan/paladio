@@ -1,6 +1,6 @@
 # FastAPI REST API reference
 
-Paladio's FastAPI gateway (`backend/app/main.py`) serves 160 unversioned `@router` bindings across 15 router modules (plus `GET /health`, 2 WebSocket endpoints, and the `/mcp` FastMCP mount) with automatic interactive OpenAPI docs at `/docs` and `/redoc`.
+Paladio's FastAPI gateway (`backend/app/main.py`) serves 175 HTTP `@router` bindings and 2 `@router.websocket` bindings (177 total across 15 router modules, plus `GET /health` and the `/mcp` FastMCP mount) with automatic interactive OpenAPI docs at `/docs` and `/redoc`.
 
 ## Authentication and authorization model
 
@@ -35,6 +35,9 @@ Core trip endpoints mount under `/api/trips` (`backend/app/api/trips.py`, with `
 
 | Method & Path | Access | Description |
 | :--- | :--- | :--- |
+| `POST /api/trips/generate` | User | Starts a background LangGraph trip generation job and returns `job_id` |
+| `GET /api/trips/generation-jobs`, `GET /api/trips/generation-jobs/{job_id}` | User | Lists active/recent generation jobs or polls a specific job |
+| `POST /api/trips/generation-jobs/{job_id}/resume`, `POST .../cancel`, `POST .../acknowledge` | User | Resumes a paused HITL interrupt, cancels, or acknowledges a generation job |
 | `POST /api/trips/`, `GET /api/trips/` | User | Creates a Blank or configured trip; lists user-accessible trips |
 | `GET /api/trips/{trip_id}`, `PUT /api/trips/{trip_id}`, `DELETE /api/trips/{trip_id}` | RBAC | Fetches, updates, or deletes an expedition |
 | `POST /api/trips/{trip_id}/reoptimize` | Editor | Invokes C++20 `solve_tsptw` (with `solve_tsp_tour` fallback) on the itinerary |
@@ -66,11 +69,12 @@ Global and trip-scoped bookmark collections plus encrypted wallet tickets share 
 | `GET/POST /api/trips/{trip_id}/tickets`, `GET /api/trips/{trip_id}/tickets/suggestions` | Viewer / Editor | Lists/creates tickets and suggests unlinked itinerary anchors |
 | `GET/PUT/DELETE /api/trips/{trip_id}/tickets/{ticket_id}` | Viewer / Editor | Reads, updates, or deletes an encrypted ticket |
 | `POST /api/trips/{trip_id}/tickets/sync`, `POST /api/trips/{trip_id}/tickets/scan` | Editor | Syncs wallet anchors into the itinerary or scans ticket files |
-| `GET /api/trips/{trip_id}/tickets/{ticket_id}/attachments/{attachment_id}` | Viewer | Streams original stored ticket PDF, image, or `.pkpass` attachment |
+| `POST /api/trips/{trip_id}/tickets/{ticket_id}/scan-update` | Editor | Re-scans an uploaded document into an existing ticket |
+| `POST /api/trips/{trip_id}/tickets/{ticket_id}/attachments`, `GET .../attachments/{attachment_id}` | Editor / Viewer | Uploads or streams stored ticket PDF, image, or `.pkpass` attachments |
 
 ## Points of interest, locations, transit, weather, currency, and holidays
 
-Geographic discovery, OSM/GTFS dataset pipelines, routing, and auxiliary context endpoints span six routers.
+Geographic discovery, OSM/GTFS dataset pipelines, routing, and auxiliary context endpoints span seven router groups.
 
 | Router Prefix | Key endpoints |
 | :--- | :--- |
@@ -89,4 +93,4 @@ Deal telemetry routes run under `/api/market`, while admin infrastructure contro
 | Router Prefix | Key endpoints |
 | :--- | :--- |
 | **`/api/market`** | `GET /summary`, `GET/POST /routes`, `PATCH/DELETE /routes/{route_id}`, `POST /routes/{route_id}/scan`, `GET /routes/{route_id}/history`, `POST /routes/{route_id}/backfill`, `GET /routes/{route_id}/corpus`, `GET /routes/{route_id}/lodging`, `GET /routes/{route_id}/calendar`, `GET /routes/{route_id}/stats`, `GET /routes/{route_id}/events`, `GET /deals`, `GET /routes-best-deals`, `GET /routes/{route_id}/deals`, `POST /deals/{deal_id}/discard`, `POST /deals/{deal_id}/feedback`, `GET /providers/health`, `GET /telemetry/daily-report`, `POST /holiday-matches` |
-| **`/api/system`** | `GET /update/status`, `POST /update/{config,check,download}`, `GET/POST /llm/config`, `POST /llm/{test,unload}`, `GET/POST /settings/{domain}` (`engine`, `swarm`, `vault`, `notifications`), `POST /photo-sync/{test,sync-all}`, `POST /notifications/{test,relay}`, `GET/POST /secrets`, `DELETE /secrets/{secret_type}`, `POST /secrets/test/{secret_type}`, `GET /taste-profile`, `POST /taste-profile/reset`, `POST /deals/sweep`, `POST /vault/snapshot`, `POST /cache/purge` |
+| **`/api/system`** | `GET /update/status`, `POST /update/{config,check,download}`, `GET/POST /llm/config`, `POST /llm/{test,unload,models}`, `DELETE /llm/provider/{provider}`, `GET/POST /embeddings/config`, `POST /embeddings/{test,models}`, `DELETE /embeddings/provider/{provider}`, `GET/POST /settings/{domain}` (`engine`, `swarm`, `vault`, `notifications`), `POST /photo-sync/{test,sync-all}`, `POST /notifications/{test,relay}`, `GET/POST /secrets`, `DELETE /secrets/{secret_type}`, `POST /secrets/test/{secret_type}`, `GET /taste-profile`, `POST /taste-profile/reset`, `POST /deals/sweep`, `POST /vault/snapshot`, `POST /cache/purge` |

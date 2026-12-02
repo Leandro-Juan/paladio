@@ -9,19 +9,19 @@ Paladio exports and imports entire expeditions as self-contained `.trip` ZIP con
 ```text
 expedition.trip (ZIP container)
 ├── mimetype                     # MUST be entry #0, ZIP_STORED (uncompressed): application/vnd.paladio.trip+zip
-├── paladio.json                 # Root TripPackageManifest with SHA-256 digests and byte sizes
 ├── itinerary.json               # TripItineraryPackage (days, routes, travel_constraints)
 ├── wallet.json                  # TripWalletPackage (tickets, booking_anchors, attachment manifest)
 ├── expenses.json                # TripExpensePackage (currency, participants, expenses, settlement)
 ├── collections.json             # TripCollectionPackage (curated POI lists, notes)
-└── attachments/
-    ├── tickets/<id>_<filename>  # Included ONLY in full_vault profile
-    └── photos/<photo_filename>  # High-res trip gallery images (when include_photos=True)
+├── attachments/
+│   ├── tickets/<id>_<filename>  # Included ONLY in full_vault profile
+│   └── photos/<photo_filename>  # High-res trip gallery images (when include_photos=True)
+└── paladio.json                 # Root TripPackageManifest written LAST after hashing all members
 ```
 
 ## Root manifest (`paladio.json`) and sub-schemas
 
-`TripPackageManifest` (`backend/app/trip_package/schemas.py`) pins package metadata, geographic bounding boxes calculated across itinerary stops, and a `file_manifest` map verifying every member file's integrity.
+`TripPackageManifest` (`backend/app/trip_package/schemas.py`) pins package metadata (`title` currently defaults to `trip.destination` and `destination_timezone` is `null`), geographic bounding boxes calculated across `day["slots"]`, and a `file_manifest` map verifying every member file's integrity.
 
 ```json
 {
@@ -55,14 +55,14 @@ Choosing `export_profile="community_shareable"` runs `TripSanitizer.sanitize_for
 | Archive member | `full_vault` behavior | `community_shareable` behavior |
 | :--- | :--- | :--- |
 | `itinerary.json` | Preserved intact (days, stops, routes, constraints) | Preserved intact |
-| `wallet.json` | Preserves all ticket fields and `attachments` manifest | Scrubs `reference_code`, `barcode_payload`, `holder_name`, `raw_barcode`, `attachments`, and empties `wallet.attachments` |
+| `wallet.json` | Preserves ticket fields (`access_code`, `barcode_value`, `barcode_format`, `reference_code`, `holder_name`, etc.) and `attachments` manifest | Scrubs `reference_code`, `barcode_payload`, `holder_name`, `raw_barcode`, `attachments`, `expense_id`, and empties `wallet.attachments` (note: `access_code`, `barcode_value`, `barcode_format` keys are not currently popped) |
 | `attachments/tickets/*` | Packaged from `WALLET_STORAGE_DIR` and hashed | Omitted from archive completely |
-| `expenses.json` | Preserves real participant names/emails, expenses, and currency | Empties `expenses` and `settlement`; anonymizes participants to `traveler-1` (`Traveler 1`), `traveler-2`, … |
+| `expenses.json` | Preserves real participant names/emails and expenses (with `currency: "EUR"` and `settlement: {}`) | Empties `expenses` and `settlement`; anonymizes participants to `traveler-1` (`Traveler 1`), `traveler-2`, … |
 | `collections.json` & `attachments/photos/*` | Preserved intact | Preserved intact (`include_photos` controllable) |
 
 ## Integrity validation, security checks, and endpoints
 
-Before hydrating any `.trip` upload (`POST /api/trips/import` or exported via `GET /api/trips/{trip_id}/export`), `TripUnpacker` (`backend/app/trip_package/unpacker.py`) enforces four structural defenses:
+Before hydrating any `.trip` upload (`POST /api/trips/import` or exported via `GET /api/trips/{trip_id}/export`), `TripUnpacker` (`backend/app/trip_package/unpacker.py`) enforces four structural defenses (note that `import_trip` imports itinerary, tickets, expenses, and collections, while extracted `attachments/*` files in the temporary directory are not persisted to `WALLET_STORAGE_DIR` or photo storage):
 
 1. **MIME verification**: Confirms entry `0` is named `mimetype`, uses `ZIP_STORED` (uncompressed), and matches `application/vnd.paladio.trip+zip` verbatim.
 2. **SHA-256 checksum validation**: Re-hashes every entry listed in `paladio.json` `file_manifest`, raising `TripPackageValidationError` on missing files or digest mismatches.
