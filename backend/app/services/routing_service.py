@@ -59,7 +59,7 @@ class RoutingService:
             lon = float(loc.get("longitude", p.get("lon", 0.0)) or 0.0)
             locations.append({"lat": lat, "lon": lon})
 
-        fare_info = TransitFareService.get_city_transit_fare(city_name)
+        fare_info = await TransitFareService.get_city_transit_fare_async(city_name)
         transit_single_fare = fare_info.single_fare
 
         if plan_mode == "real":

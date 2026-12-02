@@ -118,6 +118,9 @@ class TransitousService:
         ).strip()
         formatted_time = format_transitous_time(departure_iso)
 
+        if city_name:
+            await TransitFareService.get_city_transit_fare_async(city_name)
+
         # Check Redis Cache
         cache_key = (
             f"transitous:plan:{round(orig_lat, 4)}:{round(orig_lon, 4)}:"
