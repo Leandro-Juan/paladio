@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
+  AgentAttachmentChoice,
   AgentChatMessage,
   AgentClientMessage,
   AgentHistoryMessage,
@@ -467,7 +468,12 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
 
   // Send message
   const sendMessage = useCallback(
-    (text: string, attachmentIds?: string[], mode?: 'concierge' | 'fast') => {
+    (
+      text: string,
+      attachmentIds?: string[],
+      attachmentChoice?: AgentAttachmentChoice,
+      mode?: 'concierge' | 'fast'
+    ) => {
       const clean = text.trim();
       const attachments = attachmentIds?.filter(Boolean) ?? [];
       if (!clean && attachments.length === 0) return;
@@ -484,10 +490,18 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
       ]);
       setIsWorking(true);
 
+      const photoChoice =
+        attachments.length > 0 ? (attachmentChoice?.mode ?? 'ocr') : undefined;
       const payload: AgentClientMessage = {
         type: 'user_message',
         message: clean,
         attachment_ids: attachments.length ? attachments : undefined,
+        attachment_mode: photoChoice,
+        vision_provider:
+          photoChoice === 'vision' ? attachmentChoice?.provider : undefined,
+        vision_model: photoChoice === 'vision' ? attachmentChoice?.model : undefined,
+        vision_destination_id:
+          photoChoice === 'vision' ? attachmentChoice?.destinationId : undefined,
         ui_context: uiContext,
         ...(mode ? { mode } : {}),
       };

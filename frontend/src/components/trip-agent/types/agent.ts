@@ -22,6 +22,15 @@ export type ClientMessageType =
   | 'list_checkpoints'
   | 'rewind';
 
+export type PhotoMode = 'ocr' | 'vision';
+
+export interface AgentAttachmentChoice {
+  mode: PhotoMode;
+  provider?: string;
+  model?: string;
+  destinationId?: string;
+}
+
 export interface AgentChangeSet {
   revision?: number;
   undo_token?: string;
@@ -116,6 +125,10 @@ export interface AgentClientMessage {
   type: ClientMessageType;
   message?: string;
   attachment_ids?: string[];
+  attachment_mode?: PhotoMode;
+  vision_provider?: string;
+  vision_model?: string;
+  vision_destination_id?: string;
   proposal_id?: string;
   ui_context?: WorkspaceContextData;
   undo_token?: string;
@@ -150,6 +163,7 @@ export type AgentErrorCategory =
   | 'auth_failure'
   | 'context_overflow'
   | 'connection_error'
+  | 'vision'
   | 'internal';
 
 export interface AgentErrorInfo {
