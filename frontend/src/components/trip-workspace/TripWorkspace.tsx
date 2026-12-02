@@ -14,6 +14,7 @@ import { apiFetch } from '@/utils/api';
 import { hydrateDayTransitIndices } from '@/utils/transitFetch';
 import { autoFillDayItineraryHours } from '@/utils/itinerarySchedule';
 import { notify } from '@/utils/notify';
+import { useDeviceLocation } from '@/contexts/LocationContext';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons';
 
 import { TripWorkspaceHeader, WorkspaceTab } from './TripWorkspaceHeader';
@@ -68,6 +69,7 @@ interface TripWorkspaceProps {
 
 export function TripWorkspace({ trip, onTripUpdated }: TripWorkspaceProps) {
   const { t } = useTranslation();
+  const { enabled: deviceLocationEnabled, position: devicePosition } = useDeviceLocation();
   const { updateTrip, reoptimizeTrip } = useTrips({ autoLoad: false });
   const { capabilities: llmCaps } = useLlmCapabilities();
   const [guardianRuns, setGuardianRuns] = useState<GuardianRunPayload[]>([]);
@@ -173,7 +175,10 @@ export function TripWorkspace({ trip, onTripUpdated }: TripWorkspaceProps) {
     selected_day: selectedDay,
     selected_stop_id: inspectedPoiId || undefined,
     destination: trip.destination,
-  }), [activeTab, selectedDay, inspectedPoiId, trip.destination]);
+    ...(deviceLocationEnabled && devicePosition
+      ? { location: { lat: devicePosition.lat, lng: devicePosition.lng, accuracy: devicePosition.accuracy } }
+      : {}),
+  }), [activeTab, selectedDay, inspectedPoiId, trip.destination, deviceLocationEnabled, devicePosition]);
 
   const handleToggleEditMode = useCallback(() => {
     setIsEditMode((prev) => {
