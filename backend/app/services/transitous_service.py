@@ -118,6 +118,9 @@ class TransitousService:
         ).strip()
         formatted_time = format_transitous_time(departure_iso)
 
+        if city_name:
+            await TransitFareService.get_city_transit_fare_async(city_name)
+
         # Check Redis Cache
         cache_key = (
             f"transitous:plan:{round(orig_lat, 4)}:{round(orig_lon, 4)}:"
@@ -394,11 +397,9 @@ class TransitousService:
                 ]
 
         # Calculate realistic fare dynamically
-        fare_info = await TransitFareService.get_city_transit_fare_async(city_name)
         fare_result = TransitFareService.calculate_transit_leg_fare(
             city_name,
             steps,
-            fare=fare_info,
             is_airport_leg=is_airport_leg,
             origin=origin,
             destination=destination,
