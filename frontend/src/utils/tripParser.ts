@@ -4,6 +4,34 @@ interface ParsableStop {
   };
 }
 
+export function extractTripBudget(itineraryData: unknown) {
+  const itinerary = itineraryData as
+    | {
+      travel_constraints?: {
+        budget?: number | string;
+        currency?: string;
+      };
+    }
+    | null
+    | undefined;
+  const constraints = itinerary?.travel_constraints;
+  const rawAmount = constraints?.budget;
+  const amount =
+    typeof rawAmount === 'string' && rawAmount.trim()
+      ? Number(rawAmount)
+      : rawAmount;
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) return null;
+
+  const currency = constraints?.currency;
+  return {
+    amount,
+    currency:
+      typeof currency === 'string' && /^[a-z]{3}$/i.test(currency.trim())
+        ? currency.trim().toUpperCase()
+        : 'EUR',
+  };
+}
+
 interface ParsableDay {
   flight_info?: {
     destination?: string;
@@ -422,6 +450,5 @@ export function formatTimezone(tz?: string | null): string | null {
     return tz;
   }
 }
-
 
 

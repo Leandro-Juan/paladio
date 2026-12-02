@@ -23,6 +23,7 @@ import {
 import { CurrencyWheelPicker } from './costs/CurrencyWheelPicker';
 import { getCostCategoryMeta } from './costs/costsCategories';
 import { useTranslation } from '@/hooks/useTranslation';
+import { extractTripBudget } from '@/utils/tripParser';
 
 interface TripCostsViewProps {
   trip: Trip;
@@ -477,11 +478,9 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
 
   // Planned trip budget in active currency
   const totalBudget = useMemo(() => {
-    const itinData = trip.itinerary_data as { travel_constraints?: { budget_usd?: number } } | undefined;
-    const itinProp = itinerary as (RouteItineraryData & { travel_constraints?: { budget_usd?: number } }) | null | undefined;
-    const constraintBudget = itinData?.travel_constraints?.budget_usd ?? itinProp?.travel_constraints?.budget_usd;
-    if (typeof constraintBudget === 'number' && constraintBudget > 0) {
-      return convertCurrency(constraintBudget, 'USD', activeCurrency, eurRates);
+    const targetBudget = extractTripBudget(trip.itinerary_data) ?? extractTripBudget(itinerary);
+    if (targetBudget && targetBudget.amount > 0) {
+      return convertCurrency(targetBudget.amount, targetBudget.currency, activeCurrency, eurRates);
     }
     if (typeof itinerary?.total_trip_cost === 'number' && itinerary.total_trip_cost > 0) {
       return convertCurrency(itinerary.total_trip_cost, 'EUR', activeCurrency, eurRates);
