@@ -1929,7 +1929,7 @@
 </li>
 <li>
 <p><span class="twemoji lg middle"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m19 1-5 5v11l5-4.5zm2 4v13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V6c-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1M10 18.41C8.75 18.09 7.5 18 6.5 18c-1.06 0-2.32.19-3.5.5V7.13c.91-.4 2.14-.63 3.5-.63s2.59.23 3.5.63z"/></svg></span> <strong>Technical reference</strong></p>
-<p>Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 54 database tables, 18 Celery tasks, C++20/Python signatures, and the <code>.trip</code> archive schema.</p>
+<p>Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 55 database tables, 19 Celery tasks, C++20/Python signatures, and the <code>.trip</code> archive schema.</p>
 <p><a href="reference/rest-api/"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13.22 19.03a.75.75 0 0 1 0-1.06L18.19 13H3.75a.75.75 0 0 1 0-1.5h14.44l-4.97-4.97a.749.749 0 0 1 .326-1.275.75.75 0 0 1 .734.215l6.25 6.25a.75.75 0 0 1 0 1.06l-6.25 6.25a.75.75 0 0 1-1.06 0"/></svg></span> Browse technical reference</a></p>
 </li>
 <li>
@@ -1947,7 +1947,7 @@
 
     subgraph Core["Deterministic Trip Engine (Zero LLM)"]
         Swarm["9-Node LangGraph Swarm"] --&gt; Pipe["8-Stage Itinerary v2 Pipeline"]
-        Pipe --&gt; RAG["CPU ONNX fastembed + Hybrid RRF"]
+        Pipe --&gt; RAG["768-D EmbeddingService + Hybrid RRF"]
         Pipe --&gt; CPP["C++20 paladio_core (TCOPTW / TSPTW)"]
     end
 
@@ -1980,13 +1980,13 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Semantic POI search and taste learning</strong></td>
-<td style="text-align: left;"><code>fastembed</code> CPU ONNX + <code>HybridSovereignScorer</code></td>
-<td style="text-align: left;"><code>nomic-ai/nomic-embed-text-v1.5-Q</code> (768-D) + pgvector HNSW + SQL RRF + online SGD ranker</td>
+<td style="text-align: left;"><code>EmbeddingService</code> (<code>fastembed</code> ONNX default) + <code>TasteRankerModel</code></td>
+<td style="text-align: left;">768-D L2 vectors (<code>nomic-ai/nomic-embed-text-v1.5-Q</code> default or 6 optional providers) + pgvector HNSW + 4-way SQL RRF + 8-D <code>Beta</code> &amp; 14-feature Bradley-Terry ranker</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Multi-modal street and transit routing</strong></td>
 <td style="text-align: left;">Self-hosted Valhalla + Transitous + local GTFS</td>
-<td style="text-align: left;">Compiled OSM road graphs, 14-table derived PostgreSQL GTFS schedules, 5-tier fare resolution</td>
+<td style="text-align: left;">Compiled OSM road graphs, 13 derived PostgreSQL GTFS schedules (+ <code>transit_cache</code>), 5-tier fare resolution</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Bookings Wallet and document scanning</strong></td>
@@ -1995,8 +1995,8 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Route price and hotel telemetry</strong></td>
-<td style="text-align: left;">TimescaleDB + Celery Beat + <code>ProviderRouter</code></td>
-<td style="text-align: left;">Sweeps Aviasales, Ryanair, Booking, Google Travel, Agoda, and Trip.com against P10 quantile baselines</td>
+<td style="text-align: left;">TimescaleDB + Celery Beat + <code>ProviderRouter</code> / <code>LodgingAggregator</code></td>
+<td style="text-align: left;">Sweeps Aviasales, Ryanair, Google Flights, Booking, Google Travel, Agoda, and Trip.com against P10/P50 baselines</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Interactive AI assistant and MCP</strong></td>

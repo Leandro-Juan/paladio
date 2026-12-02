@@ -1580,10 +1580,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#postgresql-16-timescaledb-pgvector-tables-54" class="md-nav__link">
+  <a href="#postgresql-16-timescaledb-pgvector-tables-55" class="md-nav__link">
     <span class="md-ellipsis">
       
-        PostgreSQL 16 + TimescaleDB + pgvector tables (54)
+        PostgreSQL 16 + TimescaleDB + pgvector tables (55)
       
     </span>
   </a>
@@ -1602,10 +1602,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#celery-worker-queues-18-tasks-and-beat-schedule" class="md-nav__link">
+  <a href="#celery-worker-queues-19-tasks-and-beat-schedule" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Celery worker queues, 18 tasks, and Beat schedule
+        Celery worker queues, 19 tasks, and Beat schedule
       
     </span>
   </a>
@@ -1826,10 +1826,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#postgresql-16-timescaledb-pgvector-tables-54" class="md-nav__link">
+  <a href="#postgresql-16-timescaledb-pgvector-tables-55" class="md-nav__link">
     <span class="md-ellipsis">
       
-        PostgreSQL 16 + TimescaleDB + pgvector tables (54)
+        PostgreSQL 16 + TimescaleDB + pgvector tables (55)
       
     </span>
   </a>
@@ -1848,10 +1848,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#celery-worker-queues-18-tasks-and-beat-schedule" class="md-nav__link">
+  <a href="#celery-worker-queues-19-tasks-and-beat-schedule" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Celery worker queues, 18 tasks, and Beat schedule
+        Celery worker queues, 19 tasks, and Beat schedule
       
     </span>
   </a>
@@ -1884,8 +1884,8 @@
 
 
 <h1 id="database-schema-redis-keys-and-celery-tasks">Database schema, Redis keys, and Celery tasks<a class="headerlink" href="#database-schema-redis-keys-and-celery-tasks" title="Permanent link">&para;</a></h1>
-<p>Paladio persists state across <strong>54 SQLAlchemy ORM tables</strong> in PostgreSQL 16 (with <code>timescaledb</code> and <code>vector</code> extensions managed across 34 Alembic migrations), <strong>Redis 7</strong> pub/sub channels and locks, and <strong>18 Celery tasks</strong> running across 3 queues and 3 Celery Beat schedules.</p>
-<h2 id="postgresql-16-timescaledb-pgvector-tables-54">PostgreSQL 16 + TimescaleDB + <code>pgvector</code> tables (54)<a class="headerlink" href="#postgresql-16-timescaledb-pgvector-tables-54" title="Permanent link">&para;</a></h2>
+<p>Paladio persists state across <strong>55 SQLAlchemy ORM tables</strong> in PostgreSQL 16 (with <code>timescaledb</code> and <code>vector</code> extensions managed across 37 Alembic migrations in <code>backend/migrations/versions/</code>), <strong>Redis 7</strong> pub/sub channels and locks, and <strong>19 Celery tasks</strong> running across 3 queues and 3 Celery Beat schedules.</p>
+<h2 id="postgresql-16-timescaledb-pgvector-tables-55">PostgreSQL 16 + TimescaleDB + <code>pgvector</code> tables (55)<a class="headerlink" href="#postgresql-16-timescaledb-pgvector-tables-55" title="Permanent link">&para;</a></h2>
 <p>All ORM models are defined in <code>backend/app/db/models.py</code>. Legacy <code>city_transit_fares</code> was dropped in migration <code>9c8d7e6f5a4b</code> in favor of normalized <code>transit_fares</code>, <code>transit_fare_rules</code>, and <code>transit_fare_quotes</code>.</p>
 <table>
 <thead>
@@ -1899,7 +1899,7 @@
 <tr>
 <td style="text-align: left;"><strong>Geo, POIs &amp; Pricing</strong></td>
 <td style="text-align: center;">4</td>
-<td style="text-align: left;"><code>cities</code>, <code>attractions</code> (46 cols; <code>Vector(768)</code> HNSW cosine index <code>m=16, ef_construction=128</code>, GIN trigram, GIN FTS <code>tsvector</code>, GIN <code>facets jsonb_path_ops</code>), <code>poi_price_catalog</code>, <code>poi_travel_cache</code></td>
+<td style="text-align: left;"><code>cities</code>, <code>attractions</code> (46 cols; <code>Vector(768)</code> HNSW cosine index <code>ix_attractions_embedding_hnsw</code> <code>m=16, ef_construction=128</code> alongside legacy <code>idx_attractions_embedding_hnsw</code>, GIN trigram, GIN FTS <code>tsvector</code>, GIN <code>facets jsonb_path_ops</code>), <code>poi_price_catalog</code>, <code>poi_travel_cache</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Users &amp; Taste Learning</strong></td>
@@ -1908,13 +1908,13 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Trips, Edits, Collab &amp; Audit</strong></td>
-<td style="text-align: center;">7</td>
-<td style="text-align: left;"><code>trips</code> (<code>revision</code>, <code>itinerary_data</code> JSON), <code>trip_revisions</code>, <code>agent_actions</code> (SHA-256 args audit), <code>trip_participants</code>, <code>trip_expenses</code>, <code>trip_collections</code> (nullable <code>trip_id</code> for global lists), <code>trip_collection_items</code></td>
+<td style="text-align: center;">8</td>
+<td style="text-align: left;"><code>trips</code> (<code>revision</code>, <code>itinerary_data</code> JSON), <code>trip_generation_jobs</code>, <code>trip_revisions</code>, <code>agent_actions</code> (SHA-256 args audit), <code>trip_participants</code>, <code>trip_expenses</code>, <code>trip_collections</code> (nullable <code>trip_id</code> for global lists), <code>trip_collection_items</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Bookings Wallet</strong></td>
 <td style="text-align: center;">2</td>
-<td style="text-align: left;"><code>trip_tickets</code> (30 cols; Fernet-encrypted secrets, BCBP/QR metadata), <code>trip_ticket_attachments</code></td>
+<td style="text-align: left;"><code>trip_tickets</code> (31 cols; Fernet-encrypted secrets, BCBP/QR metadata), <code>trip_ticket_attachments</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Transit, GTFS &amp; Fares</strong></td>
@@ -1929,7 +1929,7 @@
 <tr>
 <td style="text-align: left;"><strong>FX &amp; Dynamic Settings</strong></td>
 <td style="text-align: center;">2</td>
-<td style="text-align: left;"><code>fx_rates</code>, <code>system_config</code> (JSON store for <code>llm_config</code>, <code>secrets</code>, <code>updater</code>, and <code>settings</code> domains <code>engine</code>, <code>swarm</code>, <code>vault</code>, <code>notifications</code>)</td>
+<td style="text-align: left;"><code>fx_rates</code>, <code>system_config</code> (JSON store for <code>llm_config</code>, <code>embedding_config</code>, <code>secrets</code>, <code>updater</code>, and <code>settings</code> domains <code>engine</code>, <code>swarm</code>, <code>vault</code>, <code>notifications</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -1970,6 +1970,11 @@
 <td style="text-align: left;">Active lock</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>paladio:market:daily_chain_lock</code></td>
+<td style="text-align: left;">Prevents overlapping daily market sweep chains</td>
+<td style="text-align: left;"><code>82800s</code> TTL</td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>paladio:agent:session:{trip_id}:{user_id}</code></td>
 <td style="text-align: left;">Persists recent interactive chat history (up to 14 messages)</td>
 <td style="text-align: left;">24h TTL</td>
@@ -1985,13 +1990,13 @@
 <td style="text-align: left;">600s TTL</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>paladio:nominatim_last_called</code></td>
-<td style="text-align: left;">Respects external Nominatim rate limits across workers, alongside Wikimedia photo and Transitous caches</td>
+<td style="text-align: left;"><code>paladio:nominatim_last_called</code>, <code>poi:photos:{poi_id}</code>, <code>poi:extract:{poi_id}[:{lang}]</code></td>
+<td style="text-align: left;">Respects external Nominatim rate limits across workers, alongside Wikimedia photo/extract and Transitous caches</td>
 <td style="text-align: left;">Rate-limit / cache TTL</td>
 </tr>
 </tbody>
 </table>
-<h2 id="celery-worker-queues-18-tasks-and-beat-schedule">Celery worker queues, 18 tasks, and Beat schedule<a class="headerlink" href="#celery-worker-queues-18-tasks-and-beat-schedule" title="Permanent link">&para;</a></h2>
+<h2 id="celery-worker-queues-19-tasks-and-beat-schedule">Celery worker queues, 19 tasks, and Beat schedule<a class="headerlink" href="#celery-worker-queues-19-tasks-and-beat-schedule" title="Permanent link">&para;</a></h2>
 <p><code>backend/app/celery_app.py</code> configures 3 queues (<code>celery</code>, <code>transit_build</code>, <code>poi_hydration</code>) with <code>task_acks_late=True</code> and <code>worker_prefetch_multiplier=1</code>.</p>
 <table>
 <thead>
@@ -2002,16 +2007,16 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><strong><code>poi_hydration</code></strong> (5)</td>
-<td style="text-align: left;"><code>ingest_city_pois_task</code>, <code>enrich_tier12_city_pois_task</code>, <code>enrich_long_tail_city_pois_task</code>, <code>hydrate_city_pipeline_task</code>, <code>refresh_city_pois_task</code></td>
+<td style="text-align: left;"><strong><code>poi_hydration</code></strong> (6)</td>
+<td style="text-align: left;"><code>ingest_city_pois_task</code>, <code>enrich_tier12_city_pois_task</code>, <code>enrich_long_tail_city_pois_task</code>, <code>hydrate_city_pipeline_task</code>, <code>prepare_trip_city_resources_task</code>, <code>refresh_city_pois_task</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong><code>transit_build</code></strong> (4 routed + <code>build_city_map_task</code>)</td>
-<td style="text-align: left;"><code>cleanup_city_gtfs_task</code>, <code>build_city_gtfs_task</code>, <code>derive_city_transit_task</code>, <code>reconcile_interrupted_transit_builds</code>, plus <code>build_city_map_task</code></td>
+<td style="text-align: left;"><strong><code>transit_build</code></strong> (4)</td>
+<td style="text-align: left;"><code>cleanup_city_gtfs_task</code>, <code>build_city_gtfs_task</code>, <code>derive_city_transit_task</code>, <code>reconcile_interrupted_transit_builds</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong><code>celery</code></strong> (8)</td>
-<td style="text-align: left;"><code>daily_flight_sweep_task</code>, <code>daily_baseline_compute_task</code>, <code>daily_deal_detection_task</code>, <code>daily_market_pipeline_task</code>, <code>backfill_route_corpus_task</code>, <code>prewarm_route_lodging_task</code>, <code>periodic_autoupdate_check_task</code>, <code>retrain_taste_profiles_task</code></td>
+<td style="text-align: left;"><strong><code>celery</code></strong> (9)</td>
+<td style="text-align: left;"><code>build_city_map_task</code>, <code>daily_flight_sweep_task</code>, <code>daily_baseline_compute_task</code>, <code>daily_deal_detection_task</code>, <code>daily_market_pipeline_task</code>, <code>backfill_route_corpus_task</code>, <code>prewarm_route_lodging_task</code>, <code>periodic_autoupdate_check_task</code>, <code>retrain_taste_profiles_task</code></td>
 </tr>
 </tbody>
 </table>

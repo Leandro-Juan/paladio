@@ -1791,7 +1791,7 @@
 <tr>
 <td style="text-align: left;"><strong>8-Stage Itinerary v2</strong></td>
 <td style="text-align: left;">Core engine</td>
-<td style="text-align: left;">Deterministic multi-day planning pipeline chaining trip framing, candidate pooling, submodular selection, day assignment, FX budgeting, parallel C++ solving, budget slack redistribution, and explainable synthesis</td>
+<td style="text-align: left;">Deterministic multi-day planning pipeline chaining candidate pooling, trip framing, submodular selection, day assignment, FX budgeting, sequential per-day C++ solving (<code>asyncio.to_thread</code>), budget slack redistribution, and explainable synthesis</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Confirmation Gate (<code>Tier C</code>)</strong></td>
@@ -1809,6 +1809,11 @@
 <td style="text-align: left;">Gzipped + AES-256-GCM encrypted export (<code>demo-snapshot.enc</code>) powering the database-free <code>demo</code> branch preview</td>
 </tr>
 <tr>
+<td style="text-align: left;"><strong><code>EmbeddingService</code></strong></td>
+<td style="text-align: left;">Semantic RAG</td>
+<td style="text-align: left;">Multi-provider 768-D L2-normalized embedding manager defaulting to in-process <code>fastembed</code> CPU ONNX with optional <code>openai</code>, <code>google</code>, <code>ollama</code>, <code>openrouter</code>, <code>together</code>, and <code>custom_openai</code> backends</td>
+</tr>
+<tr>
 <td style="text-align: left;"><strong>FastMCP</strong></td>
 <td style="text-align: left;">Protocol server</td>
 <td style="text-align: left;">Python MCP server (<code>backend/app/mcp/</code>) exposing 82 tools, 6 resources, and 6 prompts over Streamable HTTP (<code>/mcp</code>) and <code>stdio</code></td>
@@ -1821,22 +1826,22 @@
 <tr>
 <td style="text-align: left;"><strong>GTFS</strong></td>
 <td style="text-align: left;">Transit data</td>
-<td style="text-align: left;">General Transit Feed Specification archives compiled locally into 14 PostgreSQL tables (<code>transit_*</code>) to power offline-ready <strong>Directions</strong>, <strong>Lines</strong>, and <strong>Nearby</strong> departures</td>
+<td style="text-align: left;">General Transit Feed Specification archives compiled locally into 13 derived PostgreSQL tables (+ <code>transit_cache</code>; 18 <code>transit_*</code> tables total) to power offline-ready <strong>Directions</strong>, <strong>Lines</strong>, and <strong>Nearby</strong> departures</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>HITL Interrupt</strong></td>
 <td style="text-align: left;">Swarm flow</td>
-<td style="text-align: left;">LangGraph human-in-the-loop pause (<code>verify_constraints</code> or <code>guardrails</code> overlap warning) awaiting client <code>"resume"</code> input over <code>WS /api/ws/stream</code></td>
+<td style="text-align: left;">LangGraph human-in-the-loop pause (<code>verify_constraints</code> or <code>guardrails</code> overlap warning) resumed via <code>POST /api/trips/generation-jobs/{job_id}/resume</code> with live events streamed on <code>WS /api/ws/stream</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Hybrid RRF &amp; MMR</strong></td>
 <td style="text-align: left;">Semantic RAG</td>
-<td style="text-align: left;">SQL Reciprocal Rank Fusion merging <code>pgvector</code> HNSW cosine, FTS, trigram, and JSONB facets followed by Spatial-Semantic Maximal Marginal Relevance diversification</td>
+<td style="text-align: left;">SQL Reciprocal Rank Fusion merging <code>pgvector</code> HNSW cosine, FTS, trigram, and target category ranks, followed by composite facet/richness reranking and Spatial-Semantic Maximal Marginal Relevance diversification</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong><code>HybridSovereignScorer</code></strong></td>
-<td style="text-align: left;">ML ranking</td>
-<td style="text-align: left;">Pure-NumPy multi-attribute POI utility scorer combining Bayesian rating smoothing, 16-D <code>PoiEncoder</code> tags, pacing/budget fit, and online SGD adaptation</td>
+<td style="text-align: left;">ML ranking (fallback)</td>
+<td style="text-align: left;">Pure-NumPy multi-attribute POI utility scorer over 16-D <code>PoiEncoder</code> tags + online SGD adaptation; used in <code>MLScorer</code> non-DB fallback and WebSocket <code>"feedback"</code>, while Itinerary v2 uses <code>compute_taste_score</code> and <code>TasteRankerModel</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>IATA BCBP</strong></td>
@@ -1882,6 +1887,11 @@
 <td style="text-align: left;"><strong>Taste Star</strong></td>
 <td style="text-align: left;">Personalization</td>
 <td style="text-align: left;">8-axis travel preference radar (<code>art_culture</code>, <code>history_heritage</code>, <code>nature_outdoors</code>, <code>architecture</code>, <code>food_culinary</code>, <code>nightlife</code>, <code>shopping</code>, <code>scenic_views</code>) shown on Control Center</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong><code>TasteRankerModel</code></strong></td>
+<td style="text-align: left;">ML ranking</td>
+<td style="text-align: left;">Pure-NumPy 14-feature pointwise logistic + pairwise Bradley-Terry preference ranker with L2 Bayesian shrinkage, blended into Itinerary v2 <code>compute_taste_score</code> and refitted nightly from <code>taste_events</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>TCOPTW</strong></td>

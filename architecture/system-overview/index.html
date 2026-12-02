@@ -1888,18 +1888,19 @@
 <h2 id="why-deterministic-planning-replaces-end-to-end-llm-chains">Why deterministic planning replaces end-to-end LLM chains<a class="headerlink" href="#why-deterministic-planning-replaces-end-to-end-llm-chains" title="Permanent link">&para;</a></h2>
 <p>Earlier iterations delegated booking parsing, constraint extraction, and route scoring to local LLM calls and an untrained JAX Multi-Layer Perceptron (MLP), which introduced non-deterministic schedules, latency spikes, and arithmetic errors. Paladio now enforces a strict architectural split:</p>
 <ul>
-<li><strong>Deterministic generation and optimization</strong>: Booking text parsing, constraint assembly, 768-dimensional semantic embedding (<code>fastembed</code> CPU ONNX), multi-attribute ranking (<code>HybridSovereignScorer</code>), and daily itinerary scheduling (<code>paladio_core</code> C++20) run without generative LLM calls.</li>
-<li><strong>Optional conversational orchestration</strong>: Generative LLMs (13 supported providers) are isolated strictly inside <code>TripAgentRunner</code> (<code>backend/app/agent/</code>) for <code>Plan -&gt; Agent</code> chat, calling verified deterministic tools through the Model Context Protocol (MCP) server under strict human-in-the-loop confirmation gates.</li>
+<li><strong>Deterministic generation and optimization</strong>: Booking text parsing, constraint assembly, 768-dimensional semantic embedding (<code>fastembed</code> CPU ONNX by default, or configurable providers via <code>EmbeddingService</code>), Bayesian + <code>TasteRankerModel</code> venue scoring, and daily itinerary scheduling (<code>paladio_core</code> C++20) run without generative LLM calls.</li>
+<li><strong>Optional LLM integrations</strong>: Generative LLMs (13 supported providers via <code>LLMService</code>) are optional and isolated to <code>TripAgentRunner</code> (<code>backend/app/agent/</code>) for <code>Plan -&gt; Agent</code> chat (calling verified deterministic tools over MCP under confirmation gates), opt-in Wallet document parsing (<code>travel_document_scanner.py</code>), and LLM translation fallback (<code>translation_service.py</code>).</li>
 </ul>
 <h2 id="clean-architecture-backend-boundaries">Clean Architecture backend boundaries<a class="headerlink" href="#clean-architecture-backend-boundaries" title="Permanent link">&para;</a></h2>
 <p>The backend (<code>backend/app/</code>) enforces dependency inversion so domain entities and solvers stay decoupled from FastAPI routers, SQLAlchemy ORM sessions, and external HTTP scrapers.</p>
 <pre class="mermaid"><code>flowchart TB
-    API["app/api &amp; app/agent &amp; app/mcp (Transport)"] --&gt; App["app/application &amp; app/use_cases (Orchestration)"]
-    App --&gt; Domain["app/domain (Entities &amp; Port Protocols)"]
+    API["app/api &amp; app/agent &amp; app/mcp (Transport)"] --&gt; App["app/application &amp; app/use_cases &amp; app/services"]
+    App --&gt; Domain["app/domain (Entities &amp; ABC Ports)"]
     App --&gt; Engine["app/engine (Itinerary v2, Scoring, NLP, Market)"]
     Swarm["app/swarm (9-Node Deterministic Graph)"] --&gt; App
-    Adapters["app/adapters &amp; app/infrastructure (SQL, ONNX, Valhalla, Fares)"] --&gt; Domain
-    Engine --&gt; CPP["paladio_core (C++20 TCOPTW / TSPTW)"]</code></pre>
+    Adapters["app/adapters &amp; app/infrastructure &amp; app/db (SQL, ONNX, Valhalla, Fares)"] --&gt; Domain
+    Engine --&gt;|"optimize_itinerary (TCOPTW)"| CPP["paladio_core (C++20 TCOPTW / TSPTW / TSP)"]
+    App --&gt;|"solve_tsptw / solve_tsp_tour"| CPP</code></pre>
 <table>
 <thead>
 <tr>
@@ -1911,17 +1912,17 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><strong>Domain</strong></td>
-<td style="text-align: left;">Pure entities (<code>City</code>, <code>Poi</code>, <code>Taste</code>), 10 repository/provider port protocols, ISO currency codes</td>
+<td style="text-align: left;">Pure entities (<code>City</code>, <code>Poi</code>, <code>UserTasteProfile</code>, <code>MergedTripTasteProfile</code>, <code>TasteEvent</code>), 10 <code>abc.ABC</code> port interfaces, ISO currency codes</td>
 <td style="text-align: left;"><code>backend/app/domain/</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>Application &amp; Use Cases</strong></td>
-<td style="text-align: left;">Trip editing, revision snapshots, expense settlement, participants, tickets, collections, taste service</td>
-<td style="text-align: left;"><code>backend/app/application/</code>, <code>backend/app/use_cases/</code></td>
+<td style="text-align: left;"><strong>Application, Services &amp; Use Cases</strong></td>
+<td style="text-align: left;">Trip editing, revision snapshots, <code>TripReoptimizationService</code> (<code>solve_tsptw</code>/<code>solve_tsp_tour</code>), <code>RoutingService</code>, <code>TransitDerivationService</code>, <code>FareResolver</code>, <code>EmbeddingService</code>, <code>LLMService</code>, expense settlement, participants, tickets, collections, taste service</td>
+<td style="text-align: left;"><code>backend/app/application/</code>, <code>backend/app/services/</code>, <code>backend/app/use_cases/</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Core Engine</strong></td>
-<td style="text-align: left;">8-stage Itinerary v2 pipeline, <code>PromptIntentExtractor</code>, SQL RRF retrieval, <code>HybridSovereignScorer</code>, Deal Engine</td>
+<td style="text-align: left;">8-stage Itinerary v2 pipeline, <code>PromptIntentExtractor</code>, SQL RRF retrieval, <code>TasteProfileUpdater</code> &amp; <code>TasteRankerModel</code>, Deal Engine</td>
 <td style="text-align: left;"><code>backend/app/engine/</code></td>
 </tr>
 <tr>
@@ -1930,13 +1931,13 @@
 <td style="text-align: left;"><code>backend/app/swarm/</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>Adapters &amp; Infrastructure</strong></td>
-<td style="text-align: left;">Async SQLAlchemy repositories, <code>OnnxEmbeddingProvider</code>, OSM/PBF/Wikimedia ingest, <code>CppOptimizationAdapter</code></td>
-<td style="text-align: left;"><code>backend/app/adapters/</code>, <code>backend/app/infrastructure/</code></td>
+<td style="text-align: left;"><strong>Adapters, Persistence &amp; Packaging</strong></td>
+<td style="text-align: left;">Async SQLAlchemy ORM (<code>app/db/</code>), repositories, <code>OnnxEmbeddingProvider</code> &amp; <code>RemoteEmbeddingProvider</code>, <code>HybridSovereignScorer</code>, OSM/PBF/Wikimedia ingest, <code>CppOptimizationAdapter</code>, <code>.trip</code> packaging, wallet encryption</td>
+<td style="text-align: left;"><code>backend/app/adapters/</code>, <code>backend/app/infrastructure/</code>, <code>backend/app/db/</code>, <code>backend/app/trip_package/</code>, <code>backend/app/wallet/</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Transport &amp; Workers</strong></td>
-<td style="text-align: left;">15 FastAPI routers, 2 WebSockets, FastMCP <code>/mcp</code> mount, and 18 Celery tasks across 3 queues</td>
+<td style="text-align: left;">15 FastAPI router modules, 2 WebSockets, FastMCP <code>/mcp</code> mount, and 19 Celery tasks across 3 queues</td>
 <td style="text-align: left;"><code>backend/app/api/</code>, <code>backend/app/agent/</code>, <code>backend/app/mcp/</code>, <code>backend/app/tasks.py</code></td>
 </tr>
 </tbody>
@@ -1945,7 +1946,7 @@
 <p>Two repository-wide engineering invariants shape every subsystem in Paladio:</p>
 <ol>
 <li><strong>Dynamic data everywhere</strong>: Production paths across the frontend, backend, swarm, and C++ core never emit mock itineraries, synthetic fallback POIs, or hardcoded pricing catalogs. Data is loaded dynamically from PostgreSQL 16 (TimescaleDB + <code>pgvector</code>), OpenStreetMap/Wikidata/Wikimedia, Valhalla/GTFS feeds, live exchange rates, or user input, failing fast when required data is missing.</li>
-<li><strong>Zero legacy compatibility shims</strong>: Routes, schemas, and storage tables evolve cleanly in place without <code>/api/v1</code> version aliases, schema synonym fields, or backward-compatibility wrappers (for example, the obsolete <code>city_transit_fares</code> table was dropped outright in favor of the normalized 14-table GTFS + <code>transit_fare_quotes</code> design).</li>
+<li><strong>Zero legacy compatibility shims</strong>: Routes, schemas, and storage tables evolve cleanly in place without <code>/api/v1</code> version aliases, schema synonym fields, or backward-compatibility wrappers (for example, the obsolete <code>city_transit_fares</code> table was dropped outright in favor of the normalized 13 derived GTFS tables + <code>transit_cache</code> and <code>transit_fare_quotes</code>).</li>
 </ol>
 
 

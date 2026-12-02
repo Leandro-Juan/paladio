@@ -1392,10 +1392,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#three-tier-safety-classification-read-tier-w-tier-c" class="md-nav__link">
+  <a href="#safety-classification-read-tier-w-tier-j-tier-c" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Three-tier safety classification (Read / Tier W / Tier C)
+        Safety classification (Read / Tier W / Tier J / Tier C)
       
     </span>
   </a>
@@ -1837,10 +1837,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#three-tier-safety-classification-read-tier-w-tier-c" class="md-nav__link">
+  <a href="#safety-classification-read-tier-w-tier-j-tier-c" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Three-tier safety classification (Read / Tier W / Tier C)
+        Safety classification (Read / Tier W / Tier J / Tier C)
       
     </span>
   </a>
@@ -1888,10 +1888,10 @@
 <h2 id="tool-execution-pipeline-and-instrumentedmcptoolset">Tool execution pipeline and <code>InstrumentedMCPToolset</code><a class="headerlink" href="#tool-execution-pipeline-and-instrumentedmcptoolset" title="Permanent link">&para;</a></h2>
 <p>Inside <code>backend/app/agent/runner.py</code>, <code>pydantic_ai.Agent</code> connects directly to the in-process FastMCP server through <code>InstrumentedMCPToolset</code> under a scoped user context (<code>with_user_context</code>). Every tool call emits structured WebSocket events (<code>tool_call</code>, <code>tool_result</code>, <code>proposal</code>, <code>trip_updated</code>) over <code>/api/ws/trip-agent/{trip_id}</code> so the UI shows live progress without polling.</p>
 <ul>
-<li><strong>Dynamic toolset gating (<code>backend/app/agent/toolsets.py</code>)</strong>: Turns start with 21 core tools (<code>CORE_TOOLS</code>) to keep context windows small and fast across local and cloud LLMs, dynamically activating up to 9 specialized domain toolsets (<code>expenses</code>, <code>tickets</code>, <code>transit</code>, <code>collab</code>, <code>collections</code>, <code>market</code>, <code>jobs</code>, <code>engine</code>, <code>itinerary_advanced</code>) from message keywords or <code>load_toolset</code>.</li>
+<li><strong>Dynamic toolset gating (<code>backend/app/agent/toolsets.py</code>)</strong>: Turns start with 21 core tools (<code>CORE_TOOLS</code>) to keep context windows small and fast across local and cloud LLMs, dynamically activating up to 9 specialized domain toolsets (<code>expenses</code>, <code>tickets</code>, <code>transit</code>, <code>collab</code>, <code>collections</code>, <code>market</code>, <code>jobs</code>, <code>engine</code>, <code>itinerary_advanced</code>) from message keywords or <code>load_toolset</code>. (Note: 3 MCP tools—<code>create_custom_stop</code>, <code>export_trip_package</code>, <code>update_trip_details</code>—are currently omitted from the interactive <code>filtered_toolset</code> lists in <code>toolsets.py</code>.)</li>
 <li><strong>90s exclusive turn lock &amp; live cancellation</strong>: Redis key <code>paladio:agent:lock:{trip_id}</code> prevents concurrent chat turns on the same trip, while <code>register_cancel_token</code> wires an <code>asyncio.Event</code> so users can abort mid-stream.</li>
 </ul>
-<h2 id="three-tier-safety-classification-read-tier-w-tier-c">Three-tier safety classification (Read / Tier W / Tier C)<a class="headerlink" href="#three-tier-safety-classification-read-tier-w-tier-c" title="Permanent link">&para;</a></h2>
+<h2 id="safety-classification-read-tier-w-tier-j-tier-c">Safety classification (<code>Read</code> / <code>Tier W</code> / <code>Tier J</code> / <code>Tier C</code>)<a class="headerlink" href="#safety-classification-read-tier-w-tier-j-tier-c" title="Permanent link">&para;</a></h2>
 <p>Tools are annotated with explicit MCP metadata (<code>readOnlyHint</code>, <code>idempotentHint</code>, <code>destructiveHint</code>) and enforced server-side before modifying PostgreSQL.</p>
 <table>
 <thead>
@@ -1909,12 +1909,17 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Routine Write (<code>Tier W</code>)</strong></td>
-<td style="text-align: left;">Executes immediately under <code>EDITOR</code>/<code>OWNER</code> RBAC; snapshots <code>trip_revisions</code> + broadcasts <code>paladio:trip:{trip_id}</code> + returns undo token</td>
+<td style="text-align: left;">Executes immediately under <code>EDITOR</code>/<code>OWNER</code> RBAC; itinerary mutations routed through <code>TripService.apply_mutation</code> snapshot <code>trip_revisions</code>, broadcast <code>paladio:trip:{trip_id}</code>, and return an undo token (direct expense/ticket/collection writes commit without <code>trip_revisions</code>)</td>
 <td style="text-align: left;"><code>add_stop</code>, <code>move_stop</code>, <code>lock_stop</code>, <code>set_stop_time</code>, <code>optimize_day</code>, <code>add_expense</code>, <code>create_ticket</code></td>
 </tr>
 <tr>
+<td style="text-align: left;"><strong>Async Job (<code>Tier J</code>)</strong></td>
+<td style="text-align: left;">Dispatches a background Celery worker task (<code>EDITOR</code>/<code>OWNER</code> RBAC) and returns a job ID</td>
+<td style="text-align: left;"><code>request_transit_build</code></td>
+</tr>
+<tr>
 <td style="text-align: left;"><strong>Confirmation Gate (<code>Tier C</code>)</strong></td>
-<td style="text-align: left;">Unless invoked with <code>confirmed=true</code> after approval, stores a Redis proposal (<code>paladio:proposal:{id}</code>, <code>600s</code> TTL) with diff summary and pauses for user <code>approve</code> / <code>reject</code></td>
+<td style="text-align: left;">Unless invoked with <code>confirmed=true</code> after approval, stores a Redis proposal (<code>paladio:proposal:{id}</code>, <code>600s</code> TTL; <code>ProposalCard</code> client fallback <code>300s</code>) with diff summary and pauses for user <code>approve</code> / <code>reject</code></td>
 <td style="text-align: left;"><code>remove_stop</code> (locked or flight/hotel anchors), <code>swap_days</code>, <code>remove_day</code>, <code>optimize_trip</code>, <code>rebalance_days</code>, <code>fit_to_budget</code>, <code>delete_ticket</code>, <code>delete_expense</code>, <code>remove_participant</code>, <code>change_hotel_anchor</code>, <code>update_trip_details</code> (destination/dates), <code>export_trip_package</code> (<code>community_shareable</code>)</td>
 </tr>
 </tbody>

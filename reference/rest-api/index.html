@@ -1950,7 +1950,7 @@
 
 
 <h1 id="fastapi-rest-api-reference">FastAPI REST API reference<a class="headerlink" href="#fastapi-rest-api-reference" title="Permanent link">&para;</a></h1>
-<p>Paladio's FastAPI gateway (<code>backend/app/main.py</code>) serves 160 unversioned <code>@router</code> bindings across 15 router modules (plus <code>GET /health</code>, 2 WebSocket endpoints, and the <code>/mcp</code> FastMCP mount) with automatic interactive OpenAPI docs at <code>/docs</code> and <code>/redoc</code>.</p>
+<p>Paladio's FastAPI gateway (<code>backend/app/main.py</code>) serves 175 HTTP <code>@router</code> bindings and 2 <code>@router.websocket</code> bindings (177 total across 15 router modules, plus <code>GET /health</code> and the <code>/mcp</code> FastMCP mount) with automatic interactive OpenAPI docs at <code>/docs</code> and <code>/redoc</code>.</p>
 <h2 id="authentication-and-authorization-model">Authentication and authorization model<a class="headerlink" href="#authentication-and-authorization-model" title="Permanent link">&para;</a></h2>
 <p>Protected endpoints require <code>Authorization: Bearer your_jwt_access_token_here</code> signed with HS256 (<code>JWT_SECRET_KEY</code>).</p>
 <ul>
@@ -2042,6 +2042,21 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td style="text-align: left;"><code>POST /api/trips/generate</code></td>
+<td style="text-align: left;">User</td>
+<td style="text-align: left;">Starts a background LangGraph trip generation job and returns <code>job_id</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GET /api/trips/generation-jobs</code>, <code>GET /api/trips/generation-jobs/{job_id}</code></td>
+<td style="text-align: left;">User</td>
+<td style="text-align: left;">Lists active/recent generation jobs or polls a specific job</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/trips/generation-jobs/{job_id}/resume</code>, <code>POST .../cancel</code>, <code>POST .../acknowledge</code></td>
+<td style="text-align: left;">User</td>
+<td style="text-align: left;">Resumes a paused HITL interrupt, cancels, or acknowledges a generation job</td>
+</tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/</code>, <code>GET /api/trips/</code></td>
 <td style="text-align: left;">User</td>
@@ -2176,14 +2191,19 @@
 <td style="text-align: left;">Syncs wallet anchors into the itinerary or scans ticket files</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>GET /api/trips/{trip_id}/tickets/{ticket_id}/attachments/{attachment_id}</code></td>
-<td style="text-align: left;">Viewer</td>
-<td style="text-align: left;">Streams original stored ticket PDF, image, or <code>.pkpass</code> attachment</td>
+<td style="text-align: left;"><code>POST /api/trips/{trip_id}/tickets/{ticket_id}/scan-update</code></td>
+<td style="text-align: left;">Editor</td>
+<td style="text-align: left;">Re-scans an uploaded document into an existing ticket</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/trips/{trip_id}/tickets/{ticket_id}/attachments</code>, <code>GET .../attachments/{attachment_id}</code></td>
+<td style="text-align: left;">Editor / Viewer</td>
+<td style="text-align: left;">Uploads or streams stored ticket PDF, image, or <code>.pkpass</code> attachments</td>
 </tr>
 </tbody>
 </table>
 <h2 id="points-of-interest-locations-transit-weather-currency-and-holidays">Points of interest, locations, transit, weather, currency, and holidays<a class="headerlink" href="#points-of-interest-locations-transit-weather-currency-and-holidays" title="Permanent link">&para;</a></h2>
-<p>Geographic discovery, OSM/GTFS dataset pipelines, routing, and auxiliary context endpoints span six routers.</p>
+<p>Geographic discovery, OSM/GTFS dataset pipelines, routing, and auxiliary context endpoints span seven router groups.</p>
 <table>
 <thead>
 <tr>
@@ -2238,7 +2258,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong><code>/api/system</code></strong></td>
-<td style="text-align: left;"><code>GET /update/status</code>, <code>POST /update/{config,check,download}</code>, <code>GET/POST /llm/config</code>, <code>POST /llm/{test,unload}</code>, <code>GET/POST /settings/{domain}</code> (<code>engine</code>, <code>swarm</code>, <code>vault</code>, <code>notifications</code>), <code>POST /photo-sync/{test,sync-all}</code>, <code>POST /notifications/{test,relay}</code>, <code>GET/POST /secrets</code>, <code>DELETE /secrets/{secret_type}</code>, <code>POST /secrets/test/{secret_type}</code>, <code>GET /taste-profile</code>, <code>POST /taste-profile/reset</code>, <code>POST /deals/sweep</code>, <code>POST /vault/snapshot</code>, <code>POST /cache/purge</code></td>
+<td style="text-align: left;"><code>GET /update/status</code>, <code>POST /update/{config,check,download}</code>, <code>GET/POST /llm/config</code>, <code>POST /llm/{test,unload,models}</code>, <code>DELETE /llm/provider/{provider}</code>, <code>GET/POST /embeddings/config</code>, <code>POST /embeddings/{test,models}</code>, <code>DELETE /embeddings/provider/{provider}</code>, <code>GET/POST /settings/{domain}</code> (<code>engine</code>, <code>swarm</code>, <code>vault</code>, <code>notifications</code>), <code>POST /photo-sync/{test,sync-all}</code>, <code>POST /notifications/{test,relay}</code>, <code>GET/POST /secrets</code>, <code>DELETE /secrets/{secret_type}</code>, <code>POST /secrets/test/{secret_type}</code>, <code>GET /taste-profile</code>, <code>POST /taste-profile/reset</code>, <code>POST /deals/sweep</code>, <code>POST /vault/snapshot</code>, <code>POST /cache/purge</code></td>
 </tr>
 </tbody>
 </table>

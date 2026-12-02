@@ -1886,7 +1886,7 @@
 <h1 id="deterministic-trip-engine-and-langgraph-swarm">Deterministic trip engine and LangGraph swarm<a class="headerlink" href="#deterministic-trip-engine-and-langgraph-swarm" title="Permanent link">&para;</a></h1>
 <p>Paladio generates itineraries through a 9-node deterministic LangGraph state machine driving an 8-stage Itinerary v2 pipeline and a critic-repair refinement loop, combining LangGraph checkpointing with zero generative LLM reliance.</p>
 <h2 id="the-9-node-deterministic-langgraph-swarm">The 9-node deterministic LangGraph swarm<a class="headerlink" href="#the-9-node-deterministic-langgraph-swarm" title="Permanent link">&para;</a></h2>
-<p>Mounted at <code>app.state.graph</code> (<code>backend/app/swarm/graph.py</code>) and driven over <code>WS /api/ws/stream</code>, the swarm converts unstructured trip inputs and uploaded bookings into validated, realism-audited schedules.</p>
+<p>Mounted at <code>app.state.graph</code> (<code>backend/app/swarm/graph.py</code>), the swarm is initiated via <code>POST /api/trips/generate</code> (and resumed after HITL pauses via <code>POST /api/trips/generation-jobs/{job_id}/resume</code>) through <code>TripGenerationManager</code>, publishing <code>TRIP_JOB_*</code> progress and interrupt events over <code>WS /api/ws/stream</code> and Redis <code>paladio:events</code>.</p>
 <pre class="mermaid"><code>flowchart LR
     Start(["START"]) --&gt; TP["ticket_parser"]
     TP --&gt; AC["assemble_constraints"]
@@ -1931,34 +1931,34 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>prompt_analyzer</code></td>
-<td style="text-align: left;">Runs <code>PromptIntentExtractor</code> (ONNX 768-D anchor projection + <code>rapidfuzz</code> POI matching) and merges participant taste vectors</td>
+<td style="text-align: left;">Runs <code>PromptIntentExtractor</code> (768-D <code>EmbeddingService</code> anchor projection + <code>rapidfuzz</code> POI matching) and merges participant taste vectors</td>
 <td style="text-align: left;">Extracts tastes, cuisines, pace, and mandatory POIs in milliseconds with zero LLM tokens</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>planner_scrape</code></td>
-<td style="text-align: left;">Executes <code>FetchTravelContextUseCase</code> to ensure destination city POIs, ratings, and embeddings exist</td>
-<td style="text-align: left;">Hydrates missing city data dynamically from OSM and Wikimedia</td>
+<td style="text-align: left;">Executes <code>FetchTravelContextUseCase</code> to ensure destination city POIs, ratings, and 768-D embeddings exist and pre-assign candidate days</td>
+<td style="text-align: left;">Hydrates missing city data dynamically from OSM (Nominatim + Overpass) and CPU ONNX (<code>WikimediaEnrichmentProvider</code> runs in background Celery/CLI enrichment)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>planner_optimize</code></td>
 <td style="text-align: left;">Executes <code>OptimizeDailyItineraryUseCase</code> running the 8-stage Itinerary v2 pipeline</td>
-<td style="text-align: left;">Dispatches per-day subgraphs concurrently into C++20 <code>paladio_core</code></td>
+<td style="text-align: left;">Solves daily subgraphs sequentially via <code>solve_trip_v2</code>, offloading each day's <code>paladio_core.optimize_itinerary</code> call via <code>asyncio.to_thread</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>planner_critic</code></td>
-<td style="text-align: left;">Audits realism issues (<code>MISSING_TIER_1</code>, <code>DAY_OVERLOADED</code>, <code>DAY_UNDERLOADED</code>, <code>MEAL_GAP</code>, <code>EXCESSIVE_TRANSIT</code>, <code>IDLE_GAP</code>, <code>ZIGZAG_ROUTING</code>) and scores <code>J</code></td>
+<td style="text-align: left;">Audits realism issues (emits <code>DAY_OVERLOADED</code>, <code>DAY_UNDERLOADED</code>, <code>MEAL_GAP</code>, <code>EXCESSIVE_TRANSIT</code>, <code>ZIGZAG_ROUTING</code>; <code>CriticIssueType</code> also reserves <code>MISSING_TIER_1</code> and <code>IDLE_GAP</code>) and scores <code>J</code></td>
 <td style="text-align: left;">Evaluates 2-opt geometry (<code>zigzag ratio &gt; 1.25</code>) to catch ping-pong routes</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>planner_repair</code></td>
-<td style="text-align: left;">Applies targeted deterministic fixes and re-routes to <code>planner_optimize</code></td>
-<td style="text-align: left;">Bounded at <code>MAX_REFINEMENT_ITERATIONS = 3</code></td>
+<td style="text-align: left;">Applies targeted deterministic repairs (<code>MEAL_GAP</code>, <code>DAY_OVERLOADED</code>, <code>DAY_UNDERLOADED</code>) to <code>daily_pois_data</code> and re-routes to <code>planner_optimize</code></td>
+<td style="text-align: left;">Bounded at <code>MAX_REFINEMENT_ITERATIONS = 3</code> (<code>daily_pois_data</code> feeds the in-memory fallback repository when <code>&lt; 5</code> Tier 1/2 DB POIs exist)</td>
 </tr>
 </tbody>
 </table>
 <div class="admonition warning">
 <p class="admonition-title">Checkpointer volatility across backend restarts</p>
-<p><code>create_swarm()</code> uses LangGraph's in-memory <code>MemorySaver</code> by default. If <code>api</code> restarts mid-generation while paused at a <code>VERIFICATION_REQUIRED</code> or <code>TRIP_OVERLAP_WARNING</code> interrupt, resume requires starting a fresh trip generation request from <code>/engine</code>.</p>
+<p><code>create_swarm()</code> uses LangGraph's in-memory <code>MemorySaver</code> by default. If <code>api</code> restarts mid-generation while paused at a <code>VERIFICATION_REQUIRED</code> or <code>TRIP_OVERLAP_WARNING</code> interrupt, <code>TripGenerationManager</code> marks interrupted jobs as <code>failed</code> and resume requires starting a fresh trip generation request from <code>/engine</code>.</p>
 </div>
 <h2 id="objective-score-j-in-planner_critic">Objective score <span class="arithmatex">\(J\)</span> in <code>planner_critic</code><a class="headerlink" href="#objective-score-j-in-planner_critic" title="Permanent link">&para;</a></h2>
 <p><code>evaluate_itinerary_quality</code> in <code>backend/app/swarm/critic.py</code> quantifies itinerary realism deterministically after each optimization pass:</p>
@@ -1966,16 +1966,16 @@
 J = (\text{total\_sights} \times 100.0) - (\text{total\_travel\_mins} \times 1.5) - \left(\sum_{i \in \text{issues}} i.\text{severity} \times 50.0\right) \times \frac{\text{critic\_strictness}}{0.75}
 \]</div>
 <h2 id="the-8-stage-itinerary-v2-pipeline">The 8-stage Itinerary v2 pipeline<a class="headerlink" href="#the-8-stage-itinerary-v2-pipeline" title="Permanent link">&para;</a></h2>
-<p>Inside <code>backend/app/engine/pipeline.py</code>, <code>run_itinerary_v2_pipeline</code> breaks multi-day trip planning into eight composable stages so C++ branch-and-bound sees compact, well-clustered daily subgraphs (<code>N &lt;= 64</code>) rather than an intractable city-wide graph:</p>
+<p>Inside <code>backend/app/engine/pipeline.py</code>, <code>run_itinerary_v2_pipeline</code> breaks multi-day trip planning into eight composable stages so C++ branch-and-bound sees compact, well-clustered daily subgraphs (<code>N &lt;= 64</code>) rather than an intractable city-wide graph (in code, candidate pooling runs before deriving city center and dining rhythms for the trip frame):</p>
 <ol>
+<li><strong>Candidate pool (<code>build_candidate_pool</code>)</strong>: Gathers 100% of Tier 1/2 sights, top personalized POIs retrieved via 768-D Hybrid RRF + MMR (when a <code>user_vector</code> is available, falling back to <code>find_by_city</code>) and scored by <code>compute_taste_score</code> (768-D similarity, 8-D <code>tag_affinities</code>, and <code>TasteRankerModel</code> when <code>n_samples &gt;= 5</code>), mandatory stops, and candidate meal venues.</li>
 <li><strong>Trip frame (<code>build_trip_frame</code>)</strong>: Computes usable daily time windows from flight arrival/departure hours, hotel depot coordinates (defaulting to the coordinate-wise median of Tier 1/2 sights if unanchored), pace caps, and local dining rhythms (<code>compute_city_rhythm_profile</code>).</li>
-<li><strong>Candidate pool (<code>build_candidate_pool</code>)</strong>: Gathers 100% of Tier 1/2 sights, top personalized POIs scored by 768-D taste similarity + hybrid quality, mandatory stops, and candidate meal venues.</li>
 <li><strong>Trip-level submodular selection (<code>select_trip_pois</code>)</strong>: Locks mandatory and iconic stops first, then runs submodular greedy selection balancing category diversity against utility.</li>
 <li><strong>Day assignment (<code>assign_pois_to_days</code>)</strong>: Groups sights into walking bundles and anchor seeds using regret-2 insertion and Hungarian assignment so neighboring POIs share the same day.</li>
 <li><strong>Budget allocation (<code>allocate_trip_budget</code>)</strong>: Distributes available discretionary budget pro-rata across active days using live FX conversions.</li>
-<li><strong>Parallel C++20 daily solving (<code>solve_trip_v2</code>)</strong>: Flattens each day's Valhalla/transit matrices and invokes <code>paladio_core.optimize_itinerary</code> across threads (<code>asyncio.to_thread</code> with GIL released), returning exact <code>arrival_times</code>.</li>
-<li><strong>Budget slack redistribution</strong>: Reallocates unspent budget headroom from lighter days to days constrained by paid admissions.</li>
-<li><strong>Explainable synthesis</strong>: Attaches day themes, selection reason codes, and an explicit list of <code>dropped_pois</code> explaining why omitted venues did not fit.</li>
+<li><strong>Sequential C++20 daily solving (<code>solve_trip_v2</code>)</strong>: Iterates sequentially across days (carrying forward meal deduplication and unspent budget), flattens each day's Valhalla/transit matrices, offloads <code>paladio_core.optimize_itinerary</code> via <code>asyncio.to_thread</code> (with GIL released), and runs post-solve 2-opt smoothing, <code>snap_corridor_meals</code>, and <code>verify_day_schedule</code>.</li>
+<li><strong>Budget slack redistribution (<code>redistribute_budget_slack</code>)</strong>: Whenever <code>unspent_budget_eur &gt; 5.0</code> after a day solves, splits the surplus equally across remaining subsequent days.</li>
+<li><strong>Explainable synthesis</strong>: Attaches day themes, selection reason codes, and explicit lists of <code>dropped_pois</code> explaining why omitted venues did not fit.</li>
 </ol>
 
 

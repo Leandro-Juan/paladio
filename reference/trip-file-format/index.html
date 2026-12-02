@@ -1911,17 +1911,17 @@
 <p><code>TripPackager</code> (<code>backend/app/trip_package/packager.py</code>) writes an OpenDocument-style container where <code>mimetype</code> acts as a magic header validated before extracting any payload.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>expedition.trip (ZIP container)
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── mimetype                     # MUST be entry #0, ZIP_STORED (uncompressed): application/vnd.paladio.trip+zip
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── paladio.json                 # Root TripPackageManifest with SHA-256 digests and byte sizes
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── itinerary.json               # TripItineraryPackage (days, routes, travel_constraints)
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── wallet.json                  # TripWalletPackage (tickets, booking_anchors, attachment manifest)
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── expenses.json                # TripExpensePackage (currency, participants, expenses, settlement)
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── collections.json             # TripCollectionPackage (curated POI lists, notes)
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>└── attachments/
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    ├── tickets/&lt;id&gt;_&lt;filename&gt;  # Included ONLY in full_vault profile
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    └── photos/&lt;photo_filename&gt;  # High-res trip gallery images (when include_photos=True)
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── itinerary.json               # TripItineraryPackage (days, routes, travel_constraints)
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── wallet.json                  # TripWalletPackage (tickets, booking_anchors, attachment manifest)
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── expenses.json                # TripExpensePackage (currency, participants, expenses, settlement)
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── collections.json             # TripCollectionPackage (curated POI lists, notes)
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── attachments/
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   ├── tickets/&lt;id&gt;_&lt;filename&gt;  # Included ONLY in full_vault profile
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   └── photos/&lt;photo_filename&gt;  # High-res trip gallery images (when include_photos=True)
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>└── paladio.json                 # Root TripPackageManifest written LAST after hashing all members
 </span></code></pre></div>
 <h2 id="root-manifest-paladiojson-and-sub-schemas">Root manifest (<code>paladio.json</code>) and sub-schemas<a class="headerlink" href="#root-manifest-paladiojson-and-sub-schemas" title="Permanent link">&para;</a></h2>
-<p><code>TripPackageManifest</code> (<code>backend/app/trip_package/schemas.py</code>) pins package metadata, geographic bounding boxes calculated across itinerary stops, and a <code>file_manifest</code> map verifying every member file's integrity.</p>
+<p><code>TripPackageManifest</code> (<code>backend/app/trip_package/schemas.py</code>) pins package metadata (<code>title</code> currently defaults to <code>trip.destination</code> and <code>destination_timezone</code> is <code>null</code>), geographic bounding boxes calculated across <code>day["slots"]</code>, and a <code>file_manifest</code> map verifying every member file's integrity.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"$schema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://paladio.app/schemas/v1/trip-package.json"</span><span class="p">,</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"format_version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.0.0"</span><span class="p">,</span>
@@ -1963,8 +1963,8 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>wallet.json</code></td>
-<td style="text-align: left;">Preserves all ticket fields and <code>attachments</code> manifest</td>
-<td style="text-align: left;">Scrubs <code>reference_code</code>, <code>barcode_payload</code>, <code>holder_name</code>, <code>raw_barcode</code>, <code>attachments</code>, and empties <code>wallet.attachments</code></td>
+<td style="text-align: left;">Preserves ticket fields (<code>access_code</code>, <code>barcode_value</code>, <code>barcode_format</code>, <code>reference_code</code>, <code>holder_name</code>, etc.) and <code>attachments</code> manifest</td>
+<td style="text-align: left;">Scrubs <code>reference_code</code>, <code>barcode_payload</code>, <code>holder_name</code>, <code>raw_barcode</code>, <code>attachments</code>, <code>expense_id</code>, and empties <code>wallet.attachments</code> (note: <code>access_code</code>, <code>barcode_value</code>, <code>barcode_format</code> keys are not currently popped)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>attachments/tickets/*</code></td>
@@ -1973,7 +1973,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>expenses.json</code></td>
-<td style="text-align: left;">Preserves real participant names/emails, expenses, and currency</td>
+<td style="text-align: left;">Preserves real participant names/emails and expenses (with <code>currency: "EUR"</code> and <code>settlement: {}</code>)</td>
 <td style="text-align: left;">Empties <code>expenses</code> and <code>settlement</code>; anonymizes participants to <code>traveler-1</code> (<code>Traveler 1</code>), <code>traveler-2</code>, …</td>
 </tr>
 <tr>
@@ -1984,7 +1984,7 @@
 </tbody>
 </table>
 <h2 id="integrity-validation-security-checks-and-endpoints">Integrity validation, security checks, and endpoints<a class="headerlink" href="#integrity-validation-security-checks-and-endpoints" title="Permanent link">&para;</a></h2>
-<p>Before hydrating any <code>.trip</code> upload (<code>POST /api/trips/import</code> or exported via <code>GET /api/trips/{trip_id}/export</code>), <code>TripUnpacker</code> (<code>backend/app/trip_package/unpacker.py</code>) enforces four structural defenses:</p>
+<p>Before hydrating any <code>.trip</code> upload (<code>POST /api/trips/import</code> or exported via <code>GET /api/trips/{trip_id}/export</code>), <code>TripUnpacker</code> (<code>backend/app/trip_package/unpacker.py</code>) enforces four structural defenses (note that <code>import_trip</code> imports itinerary, tickets, expenses, and collections, while extracted <code>attachments/*</code> files in the temporary directory are not persisted to <code>WALLET_STORAGE_DIR</code> or photo storage):</p>
 <ol>
 <li><strong>MIME verification</strong>: Confirms entry <code>0</code> is named <code>mimetype</code>, uses <code>ZIP_STORED</code> (uncompressed), and matches <code>application/vnd.paladio.trip+zip</code> verbatim.</li>
 <li><strong>SHA-256 checksum validation</strong>: Re-hashes every entry listed in <code>paladio.json</code> <code>file_manifest</code>, raising <code>TripPackageValidationError</code> on missing files or digest mismatches.</li>

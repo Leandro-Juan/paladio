@@ -1904,7 +1904,7 @@
 <tr>
 <td style="text-align: left;"><strong><code>stdio</code></strong></td>
 <td style="text-align: left;"><code>python -m app.mcp</code> (<code>backend/app/mcp/__main__.py</code>)</td>
-<td style="text-align: left;">Authenticates against <code>PALADIO_API_TOKEN</code> (resolving the earliest active account) or decodes a JWT fallback</td>
+<td style="text-align: left;">Authenticates against <code>PALADIO_API_TOKEN</code> via <code>resolve_user_from_stdio_token</code> (resolving the earliest active account; JWT fallback applies only when <code>PALADIO_API_TOKEN</code> is checked)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>In-process</strong></td>
