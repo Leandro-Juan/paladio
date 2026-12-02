@@ -1,0 +1,39 @@
+/* 16px viewport gutters plus the 26px collapse handle. */
+.panel {
+  width: min(520px, calc(100vw - 58px));
+}
+
+.panel[data-route="true"] {
+  width: min(380px, calc(100vw - 58px));
+}
+
+@media (max-width: 640px) {
+  .topBar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .tabLabel {
+    display: none;
+  }
+}
+
+.collapseHandle,
+.expandHandle {
+  width: 26px;
+  height: 42px;
+}
+
+.collapseHandle {
+  flex-shrink: 0;
+}
+
+.expandHandle {
+  display: flex;
+}
+
+@media (max-width: 640px) {
+  .expandHandle[data-inspector-open="true"] {
+    display: none;
+  }
+}
