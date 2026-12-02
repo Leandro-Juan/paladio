@@ -1,5 +1,3 @@
-import asyncio
-import concurrent.futures
 import logging
 import re
 import threading
@@ -174,36 +172,8 @@ class TransitFareService:
         return get_fare_cache()
 
     @classmethod
-    def get_city_transit_fare(cls, city: str) -> CityTransitFare:
-        city_key = CityTransitFareCache.normalize_city(city)
-        cache = cls.get_cache()
-        cached = cache.get(city_key)
-        if cached is not None:
-            return cached
-
-        # Attempt dynamic lookup from DB in thread worker if not cached
-        try:
-
-            def _fetch():
-                loop = asyncio.new_event_loop()
-                try:
-                    return loop.run_until_complete(cls._lookup_db(city_key))
-                finally:
-                    loop.close()
-
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                db_fare = pool.submit(_fetch).result(timeout=4.0)
-            if db_fare:
-                cache.set(city_key, db_fare)
-                return db_fare
-        except Exception as e:
-            logger.debug(f"Dynamic DB lookup skipped for '{city_key}': {e}")
-
-        # Automatic honest unindexed city handling: never invent arbitrary tariffs
-        logger.info(
-            f"City '{city}' not in transit tariff cache. Labeling fare as unknown."
-        )
-        fallback = CityTransitFare(
+    def _unknown_fare_fallback(cls, city_key: str) -> CityTransitFare:
+        return CityTransitFare(
             city=city_key,
             country="Unknown",
             currency="UNKNOWN",
@@ -217,6 +187,47 @@ class TransitFareService:
             source="fare_unknown",
             fare_unknown=True,
         )
+
+    @classmethod
+    def get_city_transit_fare(cls, city: str) -> CityTransitFare:
+        city_key = CityTransitFareCache.normalize_city(city)
+        cache = cls.get_cache()
+        cached = cache.get(city_key)
+        if cached is not None:
+            return cached
+
+        # Sync callers cannot safely query the shared asyncpg engine from another
+        # event loop; async callers should use get_city_transit_fare_async().
+        logger.info(
+            f"City '{city}' not in transit tariff cache. Labeling fare as unknown."
+        )
+        fallback = cls._unknown_fare_fallback(city_key)
+        cache.set(city_key, fallback)
+        return fallback
+
+    @classmethod
+    async def get_city_transit_fare_async(
+        cls, city: str, db: AsyncSession | None = None
+    ) -> CityTransitFare:
+        city_key = CityTransitFareCache.normalize_city(city)
+        cache = cls.get_cache()
+        cached = cache.get(city_key)
+        if cached is not None:
+            return cached
+
+        if city_key:
+            try:
+                db_fare = await cls._lookup_db(city_key, db=db)
+                if db_fare:
+                    cache.set(city_key, db_fare)
+                    return db_fare
+            except Exception as e:
+                logger.debug(f"Dynamic DB lookup skipped for '{city_key}': {e}")
+
+        logger.info(
+            f"City '{city}' not in transit tariff cache. Labeling fare as unknown."
+        )
+        fallback = cls._unknown_fare_fallback(city_key)
         cache.set(city_key, fallback)
         return fallback
 

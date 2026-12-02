@@ -366,10 +366,13 @@ async def get_transit_pass_advice(
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
 
-    fare_info = TransitFareService.get_city_transit_fare(trip.destination)
+    fare_info = await TransitFareService.get_city_transit_fare_async(
+        trip.destination, db=u_ctx.session
+    )
     savings = TransitFareService.evaluate_daily_transit_savings(
         itinerary_data=doc.to_dict(),
         city=trip.destination,
+        fare=fare_info,
     )
 
     await log_agent_action(

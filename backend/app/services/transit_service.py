@@ -400,9 +400,11 @@ async def get_detailed_transit_leg(
                 ]
 
             city_name = str(origin.get("city") or destination.get("city") or "").strip()
+            fare_info = await TransitFareService.get_city_transit_fare_async(city_name)
             fare_result = TransitFareService.calculate_transit_leg_fare(
                 city_name,
                 steps,
+                fare=fare_info,
                 is_airport_leg=is_airport_leg,
                 origin=origin,
                 destination=destination,
@@ -1289,6 +1291,9 @@ async def ensure_walking_legs_populated(
     days = itinerary.get("days", [])
     if not isinstance(days, list):
         return itinerary
+
+    if city:
+        await TransitFareService.get_city_transit_fare_async(city)
 
     for d_idx, day_obj in enumerate(days):
         if not isinstance(day_obj, dict):
