@@ -10,6 +10,7 @@ import {
   countWaypoints,
   extractTotalCost,
   extractRouteCorridor,
+  extractTripBudget,
 } from '@/utils/tripParser';
 import { getCountryForDestination } from '@/components/VaultMap';
 import { usePoiPhotos } from '@/hooks/usePoiPhotos';
@@ -199,7 +200,6 @@ export function UpcomingTripCard({ trip, photoUrl: externalPhotoUrl, onAbort }: 
     const itin = trip.itinerary_data as {
       travel_constraints?: {
         pace?: string;
-        budget_usd?: number;
       };
     } | null | undefined;
 
@@ -221,6 +221,7 @@ export function UpcomingTripCard({ trip, photoUrl: externalPhotoUrl, onAbort }: 
 
     // 2. Estimated Cost or Budget
     const cost = extractTotalCost(trip.itinerary_data);
+    const targetBudget = extractTripBudget(itin);
     if (cost && cost > 0) {
       list.push({
         id: 'cost',
@@ -233,10 +234,12 @@ export function UpcomingTripCard({ trip, photoUrl: externalPhotoUrl, onAbort }: 
           </svg>
         ),
       });
-    } else if (itin?.travel_constraints?.budget_usd) {
+    } else if (targetBudget && targetBudget.amount > 0) {
       list.push({
         id: 'budget',
-        label: `$${itin.travel_constraints.budget_usd.toLocaleString(intlLocale)}`,
+        label: targetBudget.amount.toLocaleString(intlLocale, {
+          style: 'currency', currency: targetBudget.currency,
+        }),
         variant: 'pillAmber',
         icon: (
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

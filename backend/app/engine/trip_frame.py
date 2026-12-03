@@ -53,7 +53,6 @@ class TripFrame(BaseModel):
     city: str
     days: list[DayFrame]
     pace: PacePreference = PacePreference.BALANCED
-    total_budget_usd: float = 0.0
     total_budget_eur: float = 0.0
     total_anchor_slots: int = 0
     max_tier1_slots: int = 0
@@ -116,8 +115,7 @@ def build_trip_frame(
     elif hasattr(constraints, "days") and getattr(constraints, "days", None):
         num_days = max(1, int(constraints.days))
 
-    total_budget_usd = float(constraints.budget_usd or 0.0)
-    total_budget_eur = usd_to_eur(total_budget_usd, rate=fx_rate)
+    total_budget_eur = constraints.budget_in_eur(fx_rate)
     daily_budget_eur = round(total_budget_eur / num_days, 2) if num_days > 0 else 0.0
 
     if city_center is None:
@@ -427,7 +425,6 @@ def build_trip_frame(
         city=city,
         days=days,
         pace=pace,
-        total_budget_usd=total_budget_usd,
         total_budget_eur=total_budget_eur,
         total_anchor_slots=total_anchors,
         max_tier1_slots=max_t1_slots,

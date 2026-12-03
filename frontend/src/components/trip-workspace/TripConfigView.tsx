@@ -7,7 +7,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { translate } from '@/stores/localeStore';
 import { Trip, TripRevisionItem, useTrips } from '@/hooks/useTrips';
 import type { RouteItineraryData } from '@/types/domain';
-import { extractTripTitle } from '@/utils/tripParser';
+import { extractTripBudget, extractTripTitle } from '@/utils/tripParser';
 import { apiFetch, resolveApiMediaUrl, sanitizeImageUrl } from '@/utils/api';
 import { SanitizedImage } from '@/components/common/SanitizedImage';
 import { notify } from '@/utils/notify';
@@ -68,7 +68,7 @@ interface ConfigTravelConstraints {
   arrival_hour?: string;
   accommodation?: string;
   hotel?: ConfigHotelData;
-  budget_usd?: number;
+  budget?: number;
   currency?: string;
   pace?: string;
   [key: string]: unknown;
@@ -84,8 +84,6 @@ interface ConfigItineraryData {
   hotel?: ConfigHotelData;
   description?: string;
   notes?: string;
-  budget?: number;
-  currency?: string;
   photos?: unknown[];
   cover_photo?: unknown;
   photo_url?: unknown;
@@ -177,14 +175,11 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
   const [endDate, setEndDate] = useState(trip.end_date || '');
   const [description, setDescription] = useState(itin.description || '');
   const [notes, setNotes] = useState(itin.notes || '');
-  const [budget, setBudget] = useState<string>(
-    travelConstraints.budget_usd !== undefined
-      ? String(travelConstraints.budget_usd)
-      : itin.budget !== undefined
-      ? String(itin.budget)
-      : ''
-  );
-  const [currency, setCurrency] = useState(travelConstraints.currency || itin.currency || 'EUR');
+  const targetBudget = extractTripBudget(itin);
+  const savedBudget = String(targetBudget?.amount ?? '');
+  const savedCurrency = targetBudget?.currency || travelConstraints.currency || 'EUR';
+  const [budget, setBudget] = useState(savedBudget);
+  const [currency, setCurrency] = useState(savedCurrency);
   const [isCurrencyWheelOpen, setIsCurrencyWheelOpen] = useState(false);
   const [pace, setPace] = useState(travelConstraints.pace || 'balanced');
   const [status, setStatus] = useState(trip.status || 'active');
@@ -382,14 +377,8 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
     setShiftStartDate(trip.start_date || '');
     setDescription(itin.description || '');
     setNotes(itin.notes || '');
-    setBudget(
-      travelConstraints.budget_usd !== undefined
-        ? String(travelConstraints.budget_usd)
-        : itin.budget !== undefined
-        ? String(itin.budget)
-        : ''
-    );
-    setCurrency(travelConstraints.currency || itin.currency || 'EUR');
+    setBudget(savedBudget);
+    setCurrency(savedCurrency);
     setPace(travelConstraints.pace || 'balanced');
     setStatus(trip.status || 'active');
     setPhotoUrl(initialPhoto);
@@ -522,7 +511,7 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
         arrival_hour: arrivalHour,
         start_date: startDate,
         end_date: endDate,
-        budget_usd: budget ? Number(budget) : undefined,
+        budget: budget ? Number(budget) : undefined,
         currency: currency,
         pace: pace,
         accommodation: hotelArea.trim() || undefined,
@@ -548,8 +537,6 @@ export function TripConfigView({ trip, onTripUpdated }: TripConfigViewProps) {
         notes: notes.trim(),
         photos: updatedPhotos,
         cover_photo: photoUrl.trim() || undefined,
-        budget: budget ? Number(budget) : undefined,
-        currency: currency,
         travel_constraints: updatedTravelConstraints,
         hotel: hotelArea.trim()
           ? {

@@ -1,5 +1,87 @@
 # Changelog
 
+## [3.1.0](https://github.com/Leandro-Juan/paladio/compare/v3.0.0...v3.1.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **costs:** Trip budget inputs now use budget and currency instead of budget_usd. Re-export older .trip files from a migrated installation to preserve their budgets.
+
+### Features
+
+* add configurable embeddings, non-ASCII city slug transliteration, lint fixes, and docs updates ([#81](https://github.com/Leandro-Juan/paladio/issues/81)) ([ecd2748](https://github.com/Leandro-Juan/paladio/commit/ecd2748e2b5969fcb2a65d76e18f0c007e34126a)), closes [#44](https://github.com/Leandro-Juan/paladio/issues/44)
+* **backend:** add category and lexical scoring to POI retrieval ([b7d88fe](https://github.com/Leandro-Juan/paladio/commit/b7d88fe24dafbd356ca8fc5ec4b5fa8ec57f5759))
+* **backend:** add deal watch alerts migration and dynamic booking links ([3c82abb](https://github.com/Leandro-Juan/paladio/commit/3c82abb129572c3a6b2aa128f540ed70ddc91b3e))
+* **backend:** add Google Flights provider and round-trip verification ([d497c4f](https://github.com/Leandro-Juan/paladio/commit/d497c4fab084b54c7685c21c109721bbeec8bd52))
+* **backend:** add persistent trip generation jobs and manager ([590fe94](https://github.com/Leandro-Juan/paladio/commit/590fe94717853412b8ae39ab1266eeda9bf7898c))
+* **backend:** enhance LLM model discovery and provider config ([2d4f0e4](https://github.com/Leandro-Juan/paladio/commit/2d4f0e4b6beb0e52cf20e51b0d29382eef02540b))
+* **costs:** include priced wallet tickets in trip costs and expense linking ([#61](https://github.com/Leandro-Juan/paladio/issues/61)) ([1cd844c](https://github.com/Leandro-Juan/paladio/commit/1cd844c64bdeb825bb9320a8e83909fb885ddaac)), closes [#51](https://github.com/Leandro-Juan/paladio/issues/51)
+* **frontend:** add motion tokens, view transitions, and animation hooks ([9202f1b](https://github.com/Leandro-Juan/paladio/commit/9202f1bea37b914c5de553d140dcd53f0fff7a24))
+* **frontend:** add persistent trip generation overlay and store ([dea3cb0](https://github.com/Leandro-Juan/paladio/commit/dea3cb0415fde9198f13080af3de558a14cc8b1a))
+* **frontend:** enhance LLM config card and model selector ([55531c1](https://github.com/Leandro-Juan/paladio/commit/55531c1b8d155a32c7efadc0cb90fa8e1231cf0a))
+* **frontend:** format transit durations over 59 minutes in hours ([d094818](https://github.com/Leandro-Juan/paladio/commit/d094818bef26b8873a4d637e55d2cb88df1d43f7))
+* **frontend:** update i18n translations across all 10 locales ([1d41196](https://github.com/Leandro-Juan/paladio/commit/1d411963b4c2a9ece4261ad16f31f161a67dec82))
+* **install:** auto-select free ports when defaults are in use ([a51403a](https://github.com/Leandro-Juan/paladio/commit/a51403a5395419b50487dd826a506afeb368f051))
+* **wallet:** add opt-in LLM wallet document import ([#59](https://github.com/Leandro-Juan/paladio/issues/59)) ([6fabe27](https://github.com/Leandro-Juan/paladio/commit/6fabe27d967372bba3653c271b7515ccad7fb373)), closes [#48](https://github.com/Leandro-Juan/paladio/issues/48)
+* **wallet:** attach scanned files to tickets and parse FlixBus PDFs ([#63](https://github.com/Leandro-Juan/paladio/issues/63)) ([15f2278](https://github.com/Leandro-Juan/paladio/commit/15f22789c1260e4be1fd7862f3eb9d9636f39c5d)), closes [#49](https://github.com/Leandro-Juan/paladio/issues/49)
+* **wallet:** import every selected wallet document into one review ([#67](https://github.com/Leandro-Juan/paladio/issues/67)) ([8890d36](https://github.com/Leandro-Juan/paladio/commit/8890d360644ce916c6322b8c0ffa4a965d1e45e7)), closes [#62](https://github.com/Leandro-Juan/paladio/issues/62)
+* **wallet:** review imported documents against existing wallet tickets ([#76](https://github.com/Leandro-Juan/paladio/issues/76)) ([38f618b](https://github.com/Leandro-Juan/paladio/commit/38f618bdc6c59a1f5440f1a7fe417c41dd28ec35)), closes [#65](https://github.com/Leandro-Juan/paladio/issues/65)
+
+
+### Bug Fixes
+
+* **backend:** harden PBF downloads, Celery memory, and transit service ([22464ea](https://github.com/Leandro-Juan/paladio/commit/22464ea5c7dfbeb633cd80e3a316d2e6b5318009))
+* **backend:** persist wallet key and improve ticket seeding ([1e02e54](https://github.com/Leandro-Juan/paladio/commit/1e02e54e8dc9a2132ccc07e53fa6f074ac7c044e))
+* **ci:** eliminate flight sweep sleep hang and stabilize Playwright E2E specs ([03d794f](https://github.com/Leandro-Juan/paladio/commit/03d794f47143892bf661687de0e2e2483f428fee))
+* **costs:** use the trip currency for its target budget ([#68](https://github.com/Leandro-Juan/paladio/issues/68)) ([a52d0fa](https://github.com/Leandro-Juan/paladio/commit/a52d0fade362c9e4eca858fc676dedd12eba4af2)), closes [#55](https://github.com/Leandro-Juan/paladio/issues/55)
+* **db:** widen transit GTFS identifier columns to Text ([#88](https://github.com/Leandro-Juan/paladio/issues/88)) ([6c2b4c2](https://github.com/Leandro-Juan/paladio/commit/6c2b4c27245eae2ef6ce330b050b59ec053c31d5)), closes [#72](https://github.com/Leandro-Juan/paladio/issues/72)
+* **deps-dev:** resolve cross-spawn and minimatch Dependabot alerts in frontend ([#91](https://github.com/Leandro-Juan/paladio/issues/91)) ([cc7ec24](https://github.com/Leandro-Juan/paladio/commit/cc7ec24a58f5de5bcb78dfb58b10172cd1e4e7ad))
+* **docs:** rebuild smooth 1x promo preview and host watchable tour video on Pages ([35c6369](https://github.com/Leandro-Juan/paladio/commit/35c6369636520991471f58c1941a28d96fd145e3))
+* **engine:** keep locked stop times fixed during trip re-optimization ([#77](https://github.com/Leandro-Juan/paladio/issues/77)) ([83a834e](https://github.com/Leandro-Juan/paladio/commit/83a834ee03ce33de740bc36cc6be5ff4ffbcc3d3)), closes [#54](https://github.com/Leandro-Juan/paladio/issues/54)
+* **frontend:** convert hotel ticket prices to active currency per night and hide airport ticket fallback ([#90](https://github.com/Leandro-Juan/paladio/issues/90)) ([1fb9bb6](https://github.com/Leandro-Juan/paladio/commit/1fb9bb66ecea5d94e5109b6712cb43cdbd69eff2)), closes [#52](https://github.com/Leandro-Juan/paladio/issues/52)
+* **frontend:** keep the hidden Plan panel inert so it stops swallowing clicks ([#46](https://github.com/Leandro-Juan/paladio/issues/46)) ([230dd9a](https://github.com/Leandro-Juan/paladio/commit/230dd9a24e5b9b216df8616453d95d89a885c85f))
+* **frontend:** refine drag preview, media URLs, theme, and monitoring ([b0b028b](https://github.com/Leandro-Juan/paladio/commit/b0b028ba2b4a7851bf1ff8d6d0d6d2071665ca17))
+* **frontend:** restore trip tabs on reload and align wallet heading ([#70](https://github.com/Leandro-Juan/paladio/issues/70)) ([e59ffaa](https://github.com/Leandro-Juan/paladio/commit/e59ffaa93f0a893ccdf91c81cbdeeb6f6f7f8e41))
+* **mcp:** start StreamableHTTP session manager in lifespan and add MCP_ALLOWED_HOSTS ([#89](https://github.com/Leandro-Juan/paladio/issues/89)) ([fb35082](https://github.com/Leandro-Juan/paladio/commit/fb35082bd3a4affdaaa1d5f8b6155e2ca43ffc38)), closes [#47](https://github.com/Leandro-Juan/paladio/issues/47)
+* **security:** apply URI encoding sanitizer in sanitizeImageUrl ([ec11697](https://github.com/Leandro-Juan/paladio/commit/ec116978e5c6861170e68a46950de1e97b504256))
+* **security:** harden auth, updater SSRF/size bounds, wallet storage, and C++ bindings ([0a07b29](https://github.com/Leandro-Juan/paladio/commit/0a07b29b0a3805e42b13ce3ece1b06423ce10749))
+* **security:** harden SSRF, path injection, ReDoS, XSS, and error sanitization ([bc06d88](https://github.com/Leandro-Juan/paladio/commit/bc06d88a22572d9a2c030bf904b664b85ece0acd))
+* **security:** isolate data-image Blob rendering from HTTP URL sanitization ([121164b](https://github.com/Leandro-Juan/paladio/commit/121164bd5207fbe9ce2239fe8130987697814ac5))
+* **security:** isolate sanitized image preview rendering from JSX attribute XSS flows ([928bf65](https://github.com/Leandro-Juan/paladio/commit/928bf6569d89bc92e8adaec25ebc5d05bd07ced8))
+* **tests:** align test_user_system with normalized preference and L2 embedding contracts ([ed598d3](https://github.com/Leandro-Juan/paladio/commit/ed598d3dac305592863389e8c9d8e9c49f46f821))
+* **tests:** update portal CT locators, market defaults, and relative GTFS dates ([c2ab57e](https://github.com/Leandro-Juan/paladio/commit/c2ab57ef66283bf9a1b055aaa05995b73c49dfc5))
+* **tests:** use dynamic future dates in test_scan_hotel_booking_document ([#116](https://github.com/Leandro-Juan/paladio/issues/116)) ([246868e](https://github.com/Leandro-Juan/paladio/commit/246868e82893ff6706fbb26c1e1f8a8fdd093dc2)), closes [#115](https://github.com/Leandro-Juan/paladio/issues/115)
+* **tests:** validate parsed booking URL hostname for CodeQL alert [#29](https://github.com/Leandro-Juan/paladio/issues/29) ([414f7f7](https://github.com/Leandro-Juan/paladio/commit/414f7f759a9c9d077605942ecb5bd42b057b2707))
+* **transit:** avoid cross-loop asyncpg lookup in get_city_transit_fare ([#87](https://github.com/Leandro-Juan/paladio/issues/87)) ([9f1ef71](https://github.com/Leandro-Juan/paladio/commit/9f1ef7147d1b27b770833ac7306e48aeb40329ad)), closes [#71](https://github.com/Leandro-Juan/paladio/issues/71)
+* **trips:** fix blank trip timeout, city ranking, and generic hotel lookup ([f1a586c](https://github.com/Leandro-Juan/paladio/commit/f1a586ceb976271e8ef2d8722f99dea1c47d1932))
+* **wallet:** use canonical ticket fields and preserve timezone wall-clock times ([#64](https://github.com/Leandro-Juan/paladio/issues/64)) ([7dd20a3](https://github.com/Leandro-Juan/paladio/commit/7dd20a3bf78c3e1dbef56cfe111c00bb47788332)), closes [#57](https://github.com/Leandro-Juan/paladio/issues/57)
+
+
+### Code Refactoring
+
+* **backend:** centralize runtime data paths and add docker migrate service ([e6261c5](https://github.com/Leandro-Juan/paladio/commit/e6261c564951a0ae0be58f27cc8569f2758c5b12))
+* **frontend:** move place placeholder illustrations into frontend components ([422bd9b](https://github.com/Leandro-Juan/paladio/commit/422bd9b7f1f747ec48d44a139d84c64a6fd8bb26))
+
+
+### Documentation
+
+* **assets:** rename dark logos to white and add promo media ([ec8f771](https://github.com/Leandro-Juan/paladio/commit/ec8f7710796ec0660c9ac6de250fc4edb5205c8f))
+* document experimental deal scraping and updated install/data paths ([5128aa5](https://github.com/Leandro-Juan/paladio/commit/5128aa55f9324ddb3e2d1c71dd80353c2d6d4ae3))
+* lower minimum and recommended RAM requirements to 4 GB and 8 GB ([2033d75](https://github.com/Leandro-Juan/paladio/commit/2033d75d36d44a9c3446ac238c3d992bdfac3f9e))
+* mention drag-and-drop editing for blank trips in README ([2358348](https://github.com/Leandro-Juan/paladio/commit/2358348f8929a8f2d9628893dc35a8e7be855a9a))
+* polish public-launch docs, templates, wiki sync, and repo hygiene ([6b91d49](https://github.com/Leandro-Juan/paladio/commit/6b91d493471de1d1fab1da3394d27e7137af0c86))
+* **readme:** add badged tech stack section below quick start ([#94](https://github.com/Leandro-Juan/paladio/issues/94)) ([2dc91b3](https://github.com/Leandro-Juan/paladio/commit/2dc91b327fd10ad144b2af1c7f5e74770d9c75fe)), closes [#92](https://github.com/Leandro-Juan/paladio/issues/92)
+* **readme:** add live demo links, refreshed screenshots, and collapsed gallery ([5697b92](https://github.com/Leandro-Juan/paladio/commit/5697b926bd7111a60387fbad5b88582a00dae795))
+* **readme:** embed 1080p product tour video directly ([99042ff](https://github.com/Leandro-Juan/paladio/commit/99042fff1def0e3902475af7c5c8648215f44400))
+* **readme:** update 1080p video user-attachment URL ([2e3eba1](https://github.com/Leandro-Juan/paladio/commit/2e3eba12d1e595455b07d9928f715f9624ad56bb))
+* revise architecture and reference docs to match codebase ([#95](https://github.com/Leandro-Juan/paladio/issues/95)) ([4e5c54a](https://github.com/Leandro-Juan/paladio/commit/4e5c54a2bb86a58fc3a18ff2d7808e6aab53e9e6)), closes [#93](https://github.com/Leandro-Juan/paladio/issues/93)
+* update installation, self-hosting, and developer guides ([2decffe](https://github.com/Leandro-Juan/paladio/commit/2decffe7f3d9352f4c237c95479e9318137c362a))
+
+
+### Chores
+
+* **release:** target v3.1.0 ([#123](https://github.com/Leandro-Juan/paladio/issues/123)) ([9658240](https://github.com/Leandro-Juan/paladio/commit/96582400e4a56a424bc0cc360861f96906d11dd6))
+
 ## [3.0.0](https://github.com/Leandro-Juan/paladio/compare/v2.0.0...v3.0.0) (2026-11-24)
 
 ### Features

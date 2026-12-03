@@ -187,13 +187,15 @@ async def test_scan_flight_with_landing_and_takeoff_hours(async_client: AsyncCli
 
 @pytest.mark.asyncio
 async def test_scan_hotel_booking_document(async_client: AsyncClient):
-    hotel_text = """
+    check_in = (datetime.now(timezone.utc).date() + timedelta(days=10)).isoformat()
+    check_out = (datetime.now(timezone.utc).date() + timedelta(days=17)).isoformat()
+    hotel_text = f"""
     HOTEL RESERVATION CONFIRMATION
     Hotel: Grand Hotel Tokyo Central
     Reservation: BK98765
     City: Tokyo
-    Check-in: 2026-12-01 from 15:00
-    Check-out: 2026-12-08 until 11:00
+    Check-in: {check_in} from 15:00
+    Check-out: {check_out} until 11:00
     Door code: 4589
     """
     res = await async_client.post(
@@ -204,8 +206,8 @@ async def test_scan_hotel_booking_document(async_client: AsyncClient):
     data = res.json()
     assert data["document_type"] == "hotel"
     assert "Tokyo" in data["destination_city"]
-    assert data["departure_date"] == "2026-12-01"
-    assert data["return_date"] == "2026-12-08"
+    assert data["departure_date"] == check_in
+    assert data["return_date"] == check_out
     assert data["check_in_hour"] == "15:00"
     assert data["check_out_hour"] == "11:00"
     assert data["departure_hour"] == "15:00"

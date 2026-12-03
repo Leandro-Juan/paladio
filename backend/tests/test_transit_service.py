@@ -218,10 +218,13 @@ async def test_get_detailed_transit_leg_http_500_raises():
         request=httpx.Request("POST", "http://localhost:8002/route"),
     )
 
-    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post, patch(
-        "app.services.transitous_service.TransitousService.plan_transit_route",
-        new_callable=AsyncMock,
-        return_value=None,
+    with (
+        patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post,
+        patch(
+            "app.services.transitous_service.TransitousService.plan_transit_route",
+            new_callable=AsyncMock,
+            return_value=None,
+        ),
     ):
         mock_post.return_value = mock_resp
 
@@ -240,10 +243,13 @@ async def test_get_detailed_transit_leg_malformed_response_raises():
         request=httpx.Request("POST", "http://localhost:8002/route"),
     )
 
-    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post, patch(
-        "app.services.transitous_service.TransitousService.plan_transit_route",
-        new_callable=AsyncMock,
-        return_value=None,
+    with (
+        patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post,
+        patch(
+            "app.services.transitous_service.TransitousService.plan_transit_route",
+            new_callable=AsyncMock,
+            return_value=None,
+        ),
     ):
         # If trip is missing or structure is not matching expected schema
         mock_post.return_value = mock_resp
@@ -342,15 +348,15 @@ async def test_get_detailed_transit_leg_fallback_costing_no_driving_instructions
 
         # Must NOT contain driving maneuvers
         for step in leg.steps:
-            assert not step.instruction.lower().startswith(
-                "drive"
-            ), f"Driving instruction found: {step.instruction}"
-            assert (
-                "turn left onto" not in step.instruction.lower()
-            ), f"Driving instruction found: {step.instruction}"
-            assert (
-                "turn right onto" not in step.instruction.lower()
-            ), f"Driving instruction found: {step.instruction}"
+            assert not step.instruction.lower().startswith("drive"), (
+                f"Driving instruction found: {step.instruction}"
+            )
+            assert "turn left onto" not in step.instruction.lower(), (
+                f"Driving instruction found: {step.instruction}"
+            )
+            assert "turn right onto" not in step.instruction.lower(), (
+                f"Driving instruction found: {step.instruction}"
+            )
 
         # Must contain passenger transit steps
         step_types = [s.type for s in leg.steps]

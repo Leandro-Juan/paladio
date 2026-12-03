@@ -178,12 +178,12 @@ async def test_database_schema_and_attractions_migration_integrity(db_session):
     existing_columns = {row[0] for row in col_query.fetchall()}
 
     # 1. Assert legacy columns are completely removed
-    assert (
-        "schedule" not in existing_columns
-    ), "Legacy 'schedule' column was not dropped!"
-    assert (
-        "financials" not in existing_columns
-    ), "Legacy 'financials' column was not dropped!"
+    assert "schedule" not in existing_columns, (
+        "Legacy 'schedule' column was not dropped!"
+    )
+    assert "financials" not in existing_columns, (
+        "Legacy 'financials' column was not dropped!"
+    )
 
     # 2. Assert new canonical columns exist
     required_columns = {
@@ -196,9 +196,9 @@ async def test_database_schema_and_attractions_migration_integrity(db_session):
         "osm_opening_hours",
     }
     for col in required_columns:
-        assert (
-            col in existing_columns
-        ), f"Missing required column '{col}' in attractions table!"
+        assert col in existing_columns, (
+            f"Missing required column '{col}' in attractions table!"
+        )
 
     # 3. Assert row count and vector integrity across all attractions
     rows_res = await session.execute(
@@ -218,27 +218,27 @@ async def test_database_schema_and_attractions_migration_integrity(db_session):
     )
     row = rows_res.fetchone()
     if row and row.total_count >= 387:
-        assert (
-            row.total_count >= 387
-        ), f"Expected at least 387 attractions when seeded, found {row.total_count}"
-        assert (
-            row.null_open == 0
-        ), f"Found {row.null_open} attractions with NULL open_time_mins_by_day"
-        assert (
-            row.null_close == 0
-        ), f"Found {row.null_close} attractions with NULL close_time_mins_by_day"
-        assert (
-            row.invalid_open_len == 0
-        ), f"Found {row.invalid_open_len} rows with open vector length != 7"
-        assert (
-            row.invalid_close_len == 0
-        ), f"Found {row.invalid_close_len} rows with close vector length != 7"
-        assert (
-            row.invalid_costs == 0
-        ), f"Found {row.invalid_costs} rows with negative cost_eur"
-        assert (
-            row.invalid_durations == 0
-        ), f"Found {row.invalid_durations} rows with duration <= 0"
+        assert row.total_count >= 387, (
+            f"Expected at least 387 attractions when seeded, found {row.total_count}"
+        )
+        assert row.null_open == 0, (
+            f"Found {row.null_open} attractions with NULL open_time_mins_by_day"
+        )
+        assert row.null_close == 0, (
+            f"Found {row.null_close} attractions with NULL close_time_mins_by_day"
+        )
+        assert row.invalid_open_len == 0, (
+            f"Found {row.invalid_open_len} rows with open vector length != 7"
+        )
+        assert row.invalid_close_len == 0, (
+            f"Found {row.invalid_close_len} rows with close vector length != 7"
+        )
+        assert row.invalid_costs == 0, (
+            f"Found {row.invalid_costs} rows with negative cost_eur"
+        )
+        assert row.invalid_durations == 0, (
+            f"Found {row.invalid_durations} rows with duration <= 0"
+        )
 
 
 # ============================================================================
@@ -400,9 +400,9 @@ def test_solver_day_of_week_filtering_and_struct_mapper():
 
     names = [p["name"] for p in filtered_pois]
     assert "Open Monday Gallery" in names
-    assert (
-        "Closed Monday Museum" not in names
-    ), "Closed Monday Museum should be filtered on Mondays!"
+    assert "Closed Monday Museum" not in names, (
+        "Closed Monday Museum should be filtered on Mondays!"
+    )
 
     # On Tuesday (weekday 1), Closed Monday Museum is open and should NOT be filtered
     tuesday_weekday = 1

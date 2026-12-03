@@ -1,6 +1,6 @@
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,8 +25,9 @@ from app.services.updater_service import get_current_installed_version
 from app.swarm.graph import create_swarm
 
 try:
-    from app.mcp import mount_mcp_app
+    from app.mcp import mcp_lifespan, mount_mcp_app
 except (ImportError, OSError, RuntimeError, ValueError, TypeError):
+    mcp_lifespan = None
     mount_mcp_app = None
 
 logger = logging.getLogger(__name__)
@@ -146,7 +147,10 @@ async def lifespan(app: FastAPI):
     except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         logger.warning(f"Could not reconcile interrupted trip generation jobs: {e}")
 
-    yield
+    async with AsyncExitStack() as exit_stack:
+        if mcp_lifespan is not None:
+            await exit_stack.enter_async_context(mcp_lifespan())
+        yield
     # Cleanup here
     logger.info("Shutting down Semantic Gateway...")
     if (

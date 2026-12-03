@@ -4,12 +4,11 @@ import asyncio
 import json
 import logging
 from contextlib import suppress
-from typing import Annotated, Any
+from typing import Any
 
 import httpx
 from fastapi import (
     APIRouter,
-    Depends,
     HTTPException,
     WebSocket,
     WebSocketDisconnect,
@@ -19,7 +18,6 @@ from mcp.server.fastmcp.exceptions import FastMCPError
 from mcp.shared.exceptions import McpError
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.events import AgentClientMessage, AgentServerEvent
 from app.agent.runner import TripAgentRunner
@@ -31,7 +29,7 @@ from app.agent.session import (
 from app.application.trip_editing.trip_service import TripService
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.core.redis import get_redis
-from app.db.session import get_db
+from app.db.session import async_session
 from app.mcp.auth import resolve_user_from_jwt
 from app.mcp.context import with_user_context
 from app.mcp.proposals import consume_proposal, get_proposal
@@ -46,7 +44,6 @@ router = APIRouter(tags=["Trip Agent"])
 async def trip_agent_websocket(
     websocket: WebSocket,
     trip_id: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
 ):
     # 1. Extract authentication token
     token = (
@@ -60,23 +57,24 @@ async def trip_agent_websocket(
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    user = await resolve_user_from_jwt(token, db)
-    if not user:
-        logger.warning(
-            f"TripAgent WS connection rejected for {trip_id}: invalid or inactive user"
-        )
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
+    async with async_session() as auth_db:
+        user = await resolve_user_from_jwt(token, auth_db)
+        if not user:
+            logger.warning(
+                f"TripAgent WS connection rejected for {trip_id}: invalid or inactive user"
+            )
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
 
-    # 2. Assert trip access
-    try:
-        await assert_trip_access(user, trip_id, TripAccessLevel.VIEWER, db)
-    except (HTTPException, SQLAlchemyError, ValueError, OSError) as e:
-        logger.warning(
-            f"TripAgent WS connection unauthorized for user {user.id} on trip {trip_id}: {e}"
-        )
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
+        # 2. Assert trip access
+        try:
+            await assert_trip_access(user, trip_id, TripAccessLevel.VIEWER, auth_db)
+        except (HTTPException, SQLAlchemyError, ValueError, OSError) as e:
+            logger.warning(
+                f"TripAgent WS connection unauthorized for user {user.id} on trip {trip_id}: {e}"
+            )
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
 
     await websocket.accept()
     logger.info(f"TripAgent WS connected: trip={trip_id}, user={user.id}")
@@ -162,15 +160,16 @@ async def trip_agent_websocket(
                     turn_cancel_event: asyncio.Event | None,
                 ):
                     try:
-                        async for ev in runner.run_turn(
-                            trip_id=trip_id,
-                            user=user,
-                            session=db,
-                            user_message=message_text,
-                            ui_context=ui_ctx,
-                            cancel_event=turn_cancel_event,
-                        ):
-                            await websocket.send_text(ev.model_dump_json())
+                        async with async_session() as turn_db:
+                            async for ev in runner.run_turn(
+                                trip_id=trip_id,
+                                user=user,
+                                session=turn_db,
+                                user_message=message_text,
+                                ui_context=ui_ctx,
+                                cancel_event=turn_cancel_event,
+                            ):
+                                await websocket.send_text(ev.model_dump_json())
                     except Exception as turn_err:
                         logger.exception("Turn error for trip %s", trip_id)
                         err_ev = AgentServerEvent(
@@ -227,10 +226,13 @@ async def trip_agent_websocket(
                 tool_args = prop.get("arguments", {})
                 tool_args["confirmed"] = True
 
-                async with with_user_context(
-                    user=user,
-                    session=db,
-                    auth_mode="trip_agent_ws",
+                async with (
+                    async_session() as op_db,
+                    with_user_context(
+                        user=user,
+                        session=op_db,
+                        auth_mode="trip_agent_ws",
+                    ),
                 ):
                     try:
                         res = await mcp.call_tool(tool_name, tool_args)
@@ -296,12 +298,13 @@ async def trip_agent_websocket(
             elif msg_type == "undo":
                 target_rev = client_msg.revision
                 try:
-                    if target_rev is not None:
-                        await TripService.undo_to_revision(
-                            trip_id, target_rev, user, db
-                        )
-                    else:
-                        await TripService.undo_last_change(trip_id, user, db)
+                    async with async_session() as undo_db:
+                        if target_rev is not None:
+                            await TripService.undo_to_revision(
+                                trip_id, target_rev, user, undo_db
+                            )
+                        else:
+                            await TripService.undo_last_change(trip_id, user, undo_db)
                 except (
                     HTTPException,
                     SQLAlchemyError,

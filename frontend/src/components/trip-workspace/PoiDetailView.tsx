@@ -10,7 +10,13 @@ import { getTransitLineTheme, ActiveTransitLineData, registerTransitLineColor, g
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { translate } from '@/stores/localeStore';
-import { useDestinationCurrency, getCurrencyInfo } from '@/utils/currencyResolver';
+import {
+  BASELINE_EUR_RATES,
+  convertCurrency,
+  fetchEurRates,
+  getCurrencyInfo,
+  useDestinationCurrency,
+} from '@/utils/currencyResolver';
 import {
   IzakayaLanternIllustration,
   TeaCeremonyIllustration,
@@ -408,6 +414,19 @@ export function PoiDetailView({
     const info = getCurrencyInfo(activeCurrencyCode);
     return info?.symbol || destMeta.symbol || '€';
   }, [activeCurrencyCode, destMeta.symbol]);
+  const [eurRates, setEurRates] = useState<Record<string, number>>(BASELINE_EUR_RATES);
+
+  useEffect(() => {
+    let active = true;
+    fetchEurRates()
+      .then((rates) => {
+        if (active) setEurRates(rates);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [poi, setPoi] = useState<PoiDetail | null>(() => {
     if (fallbackPoi && (fallbackPoi.name || fallbackPoi.id)) {
@@ -429,6 +448,7 @@ export function PoiDetailView({
     return null;
   });
   const [loading, setLoading] = useState<boolean>(Boolean(poiId || fallbackPoi));
+  const hasLocalFallback = Boolean(fallbackPoi && (fallbackPoi.name || fallbackPoi.id));
   const [error, setError] = useState<string | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
   const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
@@ -465,7 +485,7 @@ export function PoiDetailView({
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
 
   const startEditing = useCallback(() => {
-    if (!poi) return;
+    if (!poi || loading) return;
     setEditName(poi.name || '');
     setEditCategory(poi.category || 'attraction');
     setEditDuration(poi.duration_mins || 60);
@@ -476,7 +496,7 @@ export function PoiDetailView({
     const currentPhotoUrl = poi.photos?.[0]?.url || poi.photo_url || '';
     setEditPhotoUrl(currentPhotoUrl);
     setIsEditing(true);
-  }, [poi]);
+  }, [poi, loading]);
 
   const handlePhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -1363,6 +1383,8 @@ export function PoiDetailView({
       setError(null);
       setActivePhotoIdx(0);
       setLightboxOpen(false);
+      setStationDetail(null);
+      setStationDepartures([]);
 
       const effectiveId = poiId || fallbackPoi?.id || fallbackPoi?.name || '';
       const effectiveCity = fallbackPoi?.city || city || '';
@@ -1491,6 +1513,7 @@ export function PoiDetailView({
                 },
               ]);
             }
+            setLoadingDepartures(false);
             setLoading(false);
             return;
           }
@@ -1662,19 +1685,64 @@ export function PoiDetailView({
     return null;
   }, [poi, isHotel, isAirport]);
 
-  const effectiveCost = useMemo(() => {
+  const hotelStayNights = useMemo(() => {
+    if (!hotelTicket) return null;
+    const rawNights = Number(hotelTicket.metadata?.nights);
+    if (Number.isFinite(rawNights) && rawNights > 0) {
+      return Math.round(rawNights);
+    }
+    const startDatePart = hotelTicket.start_time?.split('T')[0]?.split(' ')[0];
+    const endDatePart = hotelTicket.end_time?.split('T')[0]?.split(' ')[0];
+    if (startDatePart && endDatePart) {
+      const startMs = Date.parse(`${startDatePart}T00:00:00Z`);
+      const endMs = Date.parse(`${endDatePart}T00:00:00Z`);
+      if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+        return Math.round((endMs - startMs) / 86_400_000);
+      }
+    }
+    return null;
+  }, [hotelTicket]);
+
+  const { effectiveCost, hotelCostIsPerNight } = useMemo(() => {
     if (isHotel) {
-      if (poi?.cost_eur && poi.cost_eur > 0) return poi.cost_eur;
-      if (hotelTicket?.price && hotelTicket.price > 0) return hotelTicket.price;
-      return null;
+      if (poi?.cost_eur && poi.cost_eur > 0) {
+        return {
+          effectiveCost: convertCurrency(poi.cost_eur, 'EUR', activeCurrencyCode, eurRates),
+          hotelCostIsPerNight: true,
+        };
+      }
+      if (hotelTicket?.price && hotelTicket.price > 0) {
+        const ticketCurrency = (hotelTicket.currency || 'EUR').toUpperCase();
+        const convertedTotal = convertCurrency(
+          hotelTicket.price,
+          ticketCurrency,
+          activeCurrencyCode,
+          eurRates,
+        );
+        if (hotelStayNights && hotelStayNights > 0) {
+          return {
+            effectiveCost: convertedTotal / hotelStayNights,
+            hotelCostIsPerNight: true,
+          };
+        }
+        return {
+          effectiveCost: convertedTotal,
+          hotelCostIsPerNight: false,
+        };
+      }
+      return { effectiveCost: null, hotelCostIsPerNight: true };
     }
     if (isAirport) {
-      if (poi?.cost_eur && poi.cost_eur > 0) return poi.cost_eur;
-      if (flightTicket?.price && flightTicket.price > 0) return flightTicket.price;
-      return null;
+      if (poi?.cost_eur && poi.cost_eur > 0) {
+        return {
+          effectiveCost: convertCurrency(poi.cost_eur, 'EUR', activeCurrencyCode, eurRates),
+          hotelCostIsPerNight: false,
+        };
+      }
+      return { effectiveCost: null, hotelCostIsPerNight: false };
     }
-    return poi?.cost_eur ?? 0;
-  }, [poi, isHotel, isAirport, hotelTicket, flightTicket]);
+    return { effectiveCost: poi?.cost_eur ?? 0, hotelCostIsPerNight: false };
+  }, [poi, isHotel, isAirport, hotelTicket, hotelStayNights, activeCurrencyCode, eurRates]);
 
   const showPricingRow = !isTransit && (
     isEditing ||
@@ -1738,7 +1806,7 @@ export function PoiDetailView({
           flexDirection: 'column',
         }}
       >
-        {loading && (
+        {loading && !hasLocalFallback && (
           <div
             style={{
               padding: '64px 24px',
@@ -1798,8 +1866,33 @@ export function PoiDetailView({
           </div>
         )}
 
-        {poi && !loading && (
+        {poi && (!loading || hasLocalFallback) && (
           <>
+            {loading && hasLocalFallback && (
+              <div
+                data-testid="poi-detail-loading-extras"
+                role="status"
+                aria-live="polite"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  margin: '10px 14px 0 14px',
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  background: 'var(--color-surface-raised)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text-muted)',
+                  fontFamily: 'var(--font-code, monospace)',
+                  fontSize: '10.5px',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                <Spinner size={12} color="var(--color-accent-primary)" />
+                <span>{t('poi_detail.loading_comment')}</span>
+              </div>
+            )}
+
             {/* Photo Hero Card (Luxury Reference Inset Design) */}
             <div
               style={{
@@ -2394,7 +2487,7 @@ export function PoiDetailView({
                               fontFamily: 'var(--font-code, monospace)',
                             }}
                           >
-                            {t('poi_detail.per_night')}
+                            {hotelCostIsPerNight ? t('poi_detail.per_night') : t('poi_detail.total_stay')}
                           </span>
                         </div>
                       ) : null
@@ -2527,6 +2620,7 @@ export function PoiDetailView({
                   <button
                     type="button"
                     onClick={isEditing ? () => setIsEditing(false) : startEditing}
+                    disabled={loading}
                     title={isEditing ? t('poi_detail.close_editor') : t('poi_detail.edit_poi_info')}
                     aria-label={t('workspace.edit_poi')}
                     data-testid="edit-poi-btn"
@@ -2540,7 +2634,8 @@ export function PoiDetailView({
                       border: '1px solid var(--color-border)',
                       background: isEditing ? 'rgba(15, 76, 92, 0.1)' : 'var(--color-surface-raised, #F8FAFC)',
                       color: isEditing ? 'var(--color-accent-primary)' : 'var(--color-text-secondary)',
-                      cursor: 'pointer',
+                      cursor: loading ? 'wait' : 'pointer',
+                      opacity: loading ? 0.55 : 1,
                       padding: 0,
                       transition: 'all 0.15s ease',
                       flexShrink: 0,
@@ -3412,6 +3507,7 @@ export function PoiDetailView({
                             <button
                               key={slot.secs}
                               type="button"
+                              disabled={loading}
                               onClick={() => {
                                 setDepartureTimeSeconds(slot.secs);
                                 setLoadingDepartures(true);
@@ -3425,7 +3521,8 @@ export function PoiDetailView({
                                 fontSize: '9.5px',
                                 fontFamily: 'var(--font-code, monospace)',
                                 fontWeight: isSlotActive ? 700 : 500,
-                                cursor: 'pointer',
+                                cursor: loading ? 'wait' : 'pointer',
+                                opacity: loading ? 0.55 : 1,
                               }}
                             >
                               {slot.label}

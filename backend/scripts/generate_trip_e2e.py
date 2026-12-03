@@ -46,7 +46,7 @@ TRIP_SCENARIOS = [
         "origin_city": "London",
         "destination_city": "Madrid",
         "prompt": "Visit the main cultural landmarks and museums. Visit el Prado. Love traditional tapas and relaxed cafes.",
-        "budget_usd": 600.0,
+        "budget": 600.0,
         "days": 2,
     },
     {
@@ -54,7 +54,7 @@ TRIP_SCENARIOS = [
         "origin_city": "Madrid",
         "destination_city": "Paris",
         "prompt": "Explore historic monuments, art museums, and authentic French bistros.",
-        "budget_usd": 1200.0,
+        "budget": 1200.0,
         "days": 3,
     },
     {
@@ -62,7 +62,7 @@ TRIP_SCENARIOS = [
         "origin_city": "Madrid",
         "destination_city": "Sevilla",
         "prompt": "Visit Alcazar, Cathedral, and enjoy tapas and flamenco.",
-        "budget_usd": 800.0,
+        "budget": 800.0,
         "days": 2,
     },
 ]
@@ -148,7 +148,7 @@ async def execute_frontend_trip_e2e(
     destination_city: str = "Sevilla",
     duration_days: int = 2,
     prompt: str = "Visit main cultural attractions, museums, and enjoy local tapas.",
-    budget_usd: float = 1000.0,
+    budget: float = 1000.0,
     meals: list[dict] | None = None,
     ws_url: str = DEFAULT_WS_URL,
     api_url: str = DEFAULT_API_URL,
@@ -159,9 +159,9 @@ async def execute_frontend_trip_e2e(
     """
     Execute full trip generation replicating the frontend flow exactly.
     """
-    assert (
-        origin_city != destination_city
-    ), f"Domain guardrail violation: origin and destination must differ ('{origin_city}' == '{destination_city}')"
+    assert origin_city != destination_city, (
+        f"Domain guardrail violation: origin and destination must differ ('{origin_city}' == '{destination_city}')"
+    )
 
     today = datetime.datetime.now(datetime.timezone.utc).date()
     start_date = (today + datetime.timedelta(days=7)).strftime("%Y-%m-%d")
@@ -173,7 +173,7 @@ async def execute_frontend_trip_e2e(
 
     log_step(
         "SETUP",
-        f"Trip request: {origin_city} -> {destination_city} ({duration_days} days: {start_date} to {end_date}, Budget: ${budget_usd:,.2f})",
+        f"Trip request: {origin_city} -> {destination_city} ({duration_days} days: {start_date} to {end_date}, Budget: {budget:,.2f} USD)",
     )
     log_step("SETUP", f'Prompt: "{prompt}"')
 
@@ -219,7 +219,8 @@ async def execute_frontend_trip_e2e(
         "origin_city": origin_city,
         "start_date": start_date,
         "end_date": end_date,
-        "budget_usd": budget_usd,
+        "budget": budget,
+        "currency": "USD",
         "auto_verify": True,
         "test_mode": True,
         "booking_anchors": {
@@ -233,7 +234,8 @@ async def execute_frontend_trip_e2e(
             "destination_city": destination_city,
             "start_date": start_date,
             "end_date": end_date,
-            "budget_usd": budget_usd,
+            "budget": budget,
+            "currency": "USD",
             "pace": "balanced",
             "flight_cost": 0,
             "tag_affinities": {"art_culture": 0.8, "food_culinary": 0.7},
@@ -256,9 +258,9 @@ async def execute_frontend_trip_e2e(
             json=generate_payload,
             headers=auth_headers,
         )
-        assert (
-            gen_resp.status_code == 202
-        ), f"Failed to start generation job: {gen_resp.status_code} - {gen_resp.text}"
+        assert gen_resp.status_code == 202, (
+            f"Failed to start generation job: {gen_resp.status_code} - {gen_resp.text}"
+        )
         job_data = gen_resp.json()
         job_id = job_data["id"]
         log_step("JOB", f"Started background generation job {job_id}")
@@ -273,9 +275,9 @@ async def execute_frontend_trip_e2e(
                 f"{api_url}/trips/generation-jobs/{job_id}",
                 headers=auth_headers,
             )
-            assert (
-                poll_resp.status_code == 200
-            ), f"Failed to poll job {job_id}: {poll_resp.status_code}"
+            assert poll_resp.status_code == 200, (
+                f"Failed to poll job {job_id}: {poll_resp.status_code}"
+            )
             job = poll_resp.json()
             events_received.append(
                 {"event": job.get("stage"), "status": job.get("status")}
@@ -317,17 +319,17 @@ async def execute_frontend_trip_e2e(
             f"{api_url}/trips/{trip_id}",
             headers=auth_headers,
         )
-        assert (
-            get_resp.status_code == 200
-        ), f"Failed to fetch saved trip: {get_resp.status_code}"
+        assert get_resp.status_code == 200, (
+            f"Failed to fetch saved trip: {get_resp.status_code}"
+        )
         fetched_trip = get_resp.json()
         assert fetched_trip["id"] == trip_id
         assert fetched_trip["destination"] == destination_city
         latest_itinerary = fetched_trip.get("itinerary_data") or {}
         assert "days" in latest_itinerary, "Produced itinerary lacks 'days' array"
-        assert (
-            len(latest_itinerary["days"]) == duration_days
-        ), f"Expected {duration_days} days, got {len(latest_itinerary['days'])}"
+        assert len(latest_itinerary["days"]) == duration_days, (
+            f"Expected {duration_days} days, got {len(latest_itinerary['days'])}"
+        )
 
         await client.post(
             f"{api_url}/trips/generation-jobs/{job_id}/acknowledge",
@@ -400,7 +402,7 @@ def main():
                 destination_city=args.destination,
                 duration_days=args.days,
                 prompt=args.prompt,
-                budget_usd=args.budget,
+                budget=args.budget,
                 ws_url=args.ws_url,
                 api_url=args.api_url,
                 plan_mode=args.plan_mode,
