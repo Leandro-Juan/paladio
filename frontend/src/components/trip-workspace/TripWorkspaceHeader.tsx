@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ChevronLeftIcon, Spinner, CheckIcon } from '@/components/icons';
 import { TripShareModal } from './TripShareModal';
+import styles from './TripWorkspaceHeader.module.css';
 import { isTripPinnedOffline, pinTripOffline } from '@/utils/offlineStore';
 import { notify } from '@/utils/notify';
 
@@ -176,26 +177,15 @@ export function TripWorkspaceHeader({
   ];
 
   return (
-    <header
-      style={{
-        height: '56px',
-        width: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 1.25rem',
-        background: 'var(--color-surface-card)',
-        borderBottom: '1px solid var(--color-border)',
-        boxShadow: 'var(--shadow-sm)',
-        zIndex: 1200,
-        position: 'relative',
-        flexShrink: 0,
-      }}
-    >
+    <header className={styles.header}>
       {/* Left: Back Link & Title */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
+      <div className={styles.left}>
         <Link
           href="/dashboard"
+          className={styles.backLink}
+          data-testid="trip-back-link"
+          aria-label={t('nav.dashboard')}
+          title={t('nav.dashboard')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -204,23 +194,23 @@ export function TripWorkspaceHeader({
             textDecoration: 'none',
             fontSize: '0.8rem',
             fontFamily: 'var(--font-mono)',
-            padding: '4px 10px',
             borderRadius: 'var(--radius-sm)',
             background: 'var(--color-bg-main)',
             border: '1px solid var(--color-border)',
             transition: 'all 0.15s ease',
             whiteSpace: 'nowrap',
             fontWeight: 600,
+            flexShrink: 0,
           }}
         >
-          <ChevronLeftIcon size={14} style={{ marginRight: '2px' }} /> {t('nav.dashboard')}
+          <ChevronLeftIcon size={14} style={{ marginRight: '2px' }} />
+          <span className={styles.backLabel}>{t('nav.dashboard')}</span>
         </Link>
 
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
           <h1
-            className="font-display"
+            className={`font-display ${styles.title}`}
             style={{
-              fontSize: '1.45rem',
               fontWeight: 300,
               color: 'var(--color-text-primary)',
               margin: 0,
@@ -254,17 +244,7 @@ export function TripWorkspaceHeader({
         ref={navRef}
         role="tablist"
         aria-label={t('workspace.trip_views')}
-        style={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          background: 'var(--color-bg-main)',
-          padding: '3px',
-          borderRadius: 'var(--radius-full)',
-          border: '1px solid var(--color-border)',
-          boxShadow: 'var(--shadow-sm)',
-          gap: '2px',
-        }}
+        className={styles.nav}
       >
         {/* Animated Sliding Pill with gold selected underline */}
         <div
@@ -303,13 +283,13 @@ export function TripWorkspaceHeader({
               type="button"
               onClick={() => onTabChange(tab.id)}
               aria-label={tab.label}
+              title={tab.label}
+              className={styles.tab}
               style={{
                 position: 'relative',
                 zIndex: 2,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '5px 10px',
                 borderRadius: 'var(--radius-full)',
                 border: '1px solid transparent',
                 background: 'transparent',
@@ -341,14 +321,14 @@ export function TripWorkspaceHeader({
                   transition: 'color var(--transition-fast)',
                 }}
               />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span className={styles.tabLabel}>{tab.label}</span>
             </button>
           );
         })}
       </nav>
 
       {/* Right: Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div className={styles.actions}>
         {!isOnline && (
           <span
             style={{
@@ -419,11 +399,13 @@ export function TripWorkspaceHeader({
         <button
           type="button"
           onClick={() => setIsShareModalOpen(true)}
+          data-testid="trip-share-button"
+          aria-label={t('workspace.share_expedition')}
+          title={t('workspace.share_expedition')}
+          className={styles.shareButton}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '5px 12px',
             background: 'var(--color-bg-main)',
             color: 'var(--color-text-primary)',
             border: '1px solid var(--color-border)',
@@ -449,7 +431,7 @@ export function TripWorkspaceHeader({
             <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
             <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
           </svg>
-          <span>{t('workspace.share_expedition')}</span>
+          <span className={styles.shareLabel}>{t('workspace.share_expedition')}</span>
         </button>
       </div>
 
