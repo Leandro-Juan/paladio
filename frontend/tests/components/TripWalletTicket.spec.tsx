@@ -86,3 +86,37 @@ test('handles legacy timestamps, the UTC fallback and DST transitions', () => {
   expect(() => ticketDateTimeForSave('2026-03-29T02:30', 'Europe/Madrid')).toThrow(RangeError);
   expect(() => ticketDateTimeForSave('2026-03-29T02:30', 'Invalid/Zone')).toThrow(RangeError);
 });
+
+test('confirms ticket deletion via custom animated Paladio modal', async ({ mount, page }) => {
+  let deleteCalled = false;
+  await page.route(`${ticketsPath}?include=suggestions`, (route) => route.fulfill({ json: [ticket] }));
+  await page.route(`${ticketsPath}/${ticket.id}`, (route) => {
+    if (route.request().method() === 'DELETE') {
+      deleteCalled = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: ticket });
+  });
+
+  await mount(<TripWalletView tripId={tripId} />);
+
+  // Cancel first
+  await page.getByRole('button', { name: 'Ticket options' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveClass(/paladio-modal-panel/);
+  await expect(dialog.getByText('Delete "Flight to Tokyo" from wallet?')).toBeVisible();
+  await dialog.getByRole('button', { name: 'CANCEL' }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(deleteCalled).toBe(false);
+
+  // Confirm deletion
+  await page.getByRole('button', { name: 'Ticket options' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  const deleteReq = page.waitForRequest((request) => request.method() === 'DELETE' && request.url().endsWith(`/${ticket.id}`));
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await deleteReq;
+  expect(deleteCalled).toBe(true);
+});

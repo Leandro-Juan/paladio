@@ -6,6 +6,7 @@ import { TICKET_TYPE_CONFIG, STATUS_BADGE_CONFIG } from '@/lib/wallet/ticketType
 import { LockIcon, SearchIcon, EditIcon, TrashIcon } from '@/components/icons';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAnimatedMount } from '@/hooks/useAnimatedMount';
+import { Modal } from '@/components/Modal';
 import { TicketAttachments } from '../parts/TicketAttachments';
 
 interface TicketShellProps {
@@ -29,6 +30,7 @@ export function TicketShell({
 }: TicketShellProps) {
   const { t } = useTranslation();
   const [showMenu, setShowMenu] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuMount = useAnimatedMount(showMenu, 130);
   const typeConfig = TICKET_TYPE_CONFIG[ticket.ticket_type] || TICKET_TYPE_CONFIG.other;
@@ -254,9 +256,7 @@ export function TicketShell({
                     type="button"
                     onClick={() => {
                       setShowMenu(false);
-                      if (window.confirm(t('wallet.confirm_delete_ticket', { title: ticket.title }))) {
-                        onDelete(ticket.id);
-                      }
+                      setShowDeleteConfirm(true);
                     }}
                     style={{
                       background: 'transparent',
@@ -344,6 +344,21 @@ export function TicketShell({
         {stubContent}
         {onAttachFile && <TicketAttachments ticket={ticket} onAttachFile={onAttachFile} />}
       </div>
+      {onDelete && (
+        <Modal
+          isOpen={showDeleteConfirm}
+          title="wallet.delete_ticket"
+          message={t('wallet.confirm_delete_ticket', { title: ticket.title })}
+          confirmText="common.delete"
+          cancelText="common.cancel_upper"
+          isDanger={true}
+          onConfirm={() => {
+            setShowDeleteConfirm(false);
+            onDelete(ticket.id);
+          }}
+          onCancel={() => setShowDeleteConfirm(false)}
+        />
+      )}
     </article>
   );
 }
