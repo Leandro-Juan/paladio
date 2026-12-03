@@ -10,7 +10,13 @@ import { getTransitLineTheme, ActiveTransitLineData, registerTransitLineColor, g
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { translate } from '@/stores/localeStore';
-import { useDestinationCurrency, getCurrencyInfo } from '@/utils/currencyResolver';
+import {
+  BASELINE_EUR_RATES,
+  convertCurrency,
+  fetchEurRates,
+  getCurrencyInfo,
+  useDestinationCurrency,
+} from '@/utils/currencyResolver';
 import {
   IzakayaLanternIllustration,
   TeaCeremonyIllustration,
@@ -408,6 +414,19 @@ export function PoiDetailView({
     const info = getCurrencyInfo(activeCurrencyCode);
     return info?.symbol || destMeta.symbol || '€';
   }, [activeCurrencyCode, destMeta.symbol]);
+  const [eurRates, setEurRates] = useState<Record<string, number>>(BASELINE_EUR_RATES);
+
+  useEffect(() => {
+    let active = true;
+    fetchEurRates()
+      .then((rates) => {
+        if (active) setEurRates(rates);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [poi, setPoi] = useState<PoiDetail | null>(() => {
     if (fallbackPoi && (fallbackPoi.name || fallbackPoi.id)) {
@@ -1666,19 +1685,64 @@ export function PoiDetailView({
     return null;
   }, [poi, isHotel, isAirport]);
 
-  const effectiveCost = useMemo(() => {
+  const hotelStayNights = useMemo(() => {
+    if (!hotelTicket) return null;
+    const rawNights = Number(hotelTicket.metadata?.nights);
+    if (Number.isFinite(rawNights) && rawNights > 0) {
+      return Math.round(rawNights);
+    }
+    const startDatePart = hotelTicket.start_time?.split('T')[0]?.split(' ')[0];
+    const endDatePart = hotelTicket.end_time?.split('T')[0]?.split(' ')[0];
+    if (startDatePart && endDatePart) {
+      const startMs = Date.parse(`${startDatePart}T00:00:00Z`);
+      const endMs = Date.parse(`${endDatePart}T00:00:00Z`);
+      if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+        return Math.round((endMs - startMs) / 86_400_000);
+      }
+    }
+    return null;
+  }, [hotelTicket]);
+
+  const { effectiveCost, hotelCostIsPerNight } = useMemo(() => {
     if (isHotel) {
-      if (poi?.cost_eur && poi.cost_eur > 0) return poi.cost_eur;
-      if (hotelTicket?.price && hotelTicket.price > 0) return hotelTicket.price;
-      return null;
+      if (poi?.cost_eur && poi.cost_eur > 0) {
+        return {
+          effectiveCost: convertCurrency(poi.cost_eur, 'EUR', activeCurrencyCode, eurRates),
+          hotelCostIsPerNight: true,
+        };
+      }
+      if (hotelTicket?.price && hotelTicket.price > 0) {
+        const ticketCurrency = (hotelTicket.currency || 'EUR').toUpperCase();
+        const convertedTotal = convertCurrency(
+          hotelTicket.price,
+          ticketCurrency,
+          activeCurrencyCode,
+          eurRates,
+        );
+        if (hotelStayNights && hotelStayNights > 0) {
+          return {
+            effectiveCost: convertedTotal / hotelStayNights,
+            hotelCostIsPerNight: true,
+          };
+        }
+        return {
+          effectiveCost: convertedTotal,
+          hotelCostIsPerNight: false,
+        };
+      }
+      return { effectiveCost: null, hotelCostIsPerNight: true };
     }
     if (isAirport) {
-      if (poi?.cost_eur && poi.cost_eur > 0) return poi.cost_eur;
-      if (flightTicket?.price && flightTicket.price > 0) return flightTicket.price;
-      return null;
+      if (poi?.cost_eur && poi.cost_eur > 0) {
+        return {
+          effectiveCost: convertCurrency(poi.cost_eur, 'EUR', activeCurrencyCode, eurRates),
+          hotelCostIsPerNight: false,
+        };
+      }
+      return { effectiveCost: null, hotelCostIsPerNight: false };
     }
-    return poi?.cost_eur ?? 0;
-  }, [poi, isHotel, isAirport, hotelTicket, flightTicket]);
+    return { effectiveCost: poi?.cost_eur ?? 0, hotelCostIsPerNight: false };
+  }, [poi, isHotel, isAirport, hotelTicket, hotelStayNights, activeCurrencyCode, eurRates]);
 
   const showPricingRow = !isTransit && (
     isEditing ||
@@ -2423,7 +2487,7 @@ export function PoiDetailView({
                               fontFamily: 'var(--font-code, monospace)',
                             }}
                           >
-                            {t('poi_detail.per_night')}
+                            {hotelCostIsPerNight ? t('poi_detail.per_night') : t('poi_detail.total_stay')}
                           </span>
                         </div>
                       ) : null

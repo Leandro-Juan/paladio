@@ -25,19 +25,72 @@ def test_time_parsing_and_formatting():
 
 @pytest.mark.asyncio
 async def test_osm_service_resolve_known_cities():
-    url_madrid, file_madrid = await OSMMapService.resolve_osm_pbf_url("Madrid")
-    assert "madrid-latest.osm.pbf" in file_madrid
-    assert "spain/madrid" in url_madrid
+    geofabrik_index = {
+        "features": [
+            {
+                "properties": {
+                    "id": "madrid",
+                    "name": "Madrid",
+                    "urls": {
+                        "pbf": "https://download.geofabrik.de/europe/spain/madrid-latest.osm.pbf"
+                    },
+                },
+                "geometry": {"type": "Polygon", "coordinates": []},
+            },
+            {
+                "properties": {
+                    "id": "ile-de-france",
+                    "name": "Ile-de-France",
+                    "urls": {
+                        "pbf": "https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf"
+                    },
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [1.4, 48.1],
+                            [3.6, 48.1],
+                            [3.6, 49.3],
+                            [1.4, 49.3],
+                            [1.4, 48.1],
+                        ]
+                    ],
+                },
+            },
+        ]
+    }
+    paris_geo = MagicMock(lat=48.8566, lon=2.3522)
 
-    url_paris, file_paris = await OSMMapService.resolve_osm_pbf_url("Paris")
-    assert "ile-de-france-latest.osm.pbf" in file_paris
-    assert "france/ile-de-france" in url_paris
+    with (
+        patch.object(
+            OSMMapService,
+            "_get_geofabrik_index",
+            new=AsyncMock(return_value=geofabrik_index),
+        ),
+        patch(
+            "app.infrastructure.providers.osm_city_ingest.geocode_city",
+            new=AsyncMock(return_value=paris_geo),
+        ),
+    ):
+        url_madrid, file_madrid = await OSMMapService.resolve_osm_pbf_url("Madrid")
+        assert "madrid-latest.osm.pbf" in file_madrid
+        assert "spain/madrid" in url_madrid
+
+        url_paris, file_paris = await OSMMapService.resolve_osm_pbf_url("Paris")
+        assert "ile-de-france-latest.osm.pbf" in file_paris
+        assert "france/ile-de-france" in url_paris
 
 
 @pytest.mark.asyncio
 async def test_osm_service_resolve_unindexed_city_fallback():
-    _url_val, file_val = await OSMMapService.resolve_osm_pbf_url("Valencia")
-    assert "valencia-latest.osm.pbf" in file_val
+    with patch.object(
+        OSMMapService,
+        "_get_geofabrik_index",
+        new=AsyncMock(return_value=None),
+    ):
+        _url_val, file_val = await OSMMapService.resolve_osm_pbf_url("Valencia")
+        assert "valencia-latest.osm.pbf" in file_val
 
 
 @pytest.mark.asyncio
@@ -226,12 +279,15 @@ async def test_upgrade_trip_transit_handles_none_transit_from_previous():
     )
 
     # First leg (Airport) fails with TransitRoutingError, second succeeds
-    with patch(
-        "app.use_cases.upgrade_trip_transit.get_detailed_transit_leg",
-        side_effect=[TransitRoutingError("No route to airport"), leg2],
-    ), patch(
-        "app.use_cases.upgrade_trip_transit.synthesize_fallback_transit_leg",
-        return_value=None,
+    with (
+        patch(
+            "app.use_cases.upgrade_trip_transit.get_detailed_transit_leg",
+            side_effect=[TransitRoutingError("No route to airport"), leg2],
+        ),
+        patch(
+            "app.use_cases.upgrade_trip_transit.synthesize_fallback_transit_leg",
+            return_value=None,
+        ),
     ):
         use_case = UpgradeTripTransitUseCase(mock_session)
         res = await use_case.execute("trip-none-transit")

@@ -135,7 +135,8 @@ export interface OptimizationResult {
         destination_city?: string;
         start_date?: string;
         end_date?: string;
-        budget_usd?: number;
+        budget?: number;
+        currency?: string;
         [key: string]: unknown;
     };
     days: DayOutput[];
@@ -153,7 +154,8 @@ export interface ManualConstraints {
     destination_city?: string;
     start_date?: string;
     end_date?: string;
-    budget_usd: number;
+    budget: number;
+    currency?: string;
     meals: MealRequirement[];
     nodes?: Array<{ poi_id: string; mandatory?: boolean; min_duration_minutes?: number }>;
 }

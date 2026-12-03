@@ -304,18 +304,18 @@ async def test_madrid_itinerary_upgrade_end_to_end(db_session):
     assert path[2]["poi"]["name"] == "Estadio Santiago Bernabéu"
     trans2 = path[2]["transit_from_previous"]
     assert trans2 is not None
-    assert (
-        trans2["mode"] == "transit"
-    ), f"Expected transit for far-apart leg, got {trans2['mode']}"
+    assert trans2["mode"] == "transit", (
+        f"Expected transit for far-apart leg, got {trans2['mode']}"
+    )
     # Verify exact Metro lines were boarded (Line 1, Line 10)
     transit_steps_2 = [s for s in trans2["steps"] if s.get("type") == "transit"]
-    assert (
-        len(transit_steps_2) > 0
-    ), "Expected transit boarding steps for Sol -> Bernabéu"
+    assert len(transit_steps_2) > 0, (
+        "Expected transit boarding steps for Sol -> Bernabéu"
+    )
     metro_lines_2 = [s.get("transit_line") for s in transit_steps_2]
-    assert any(
-        line in ["1", "10", "147"] for line in metro_lines_2
-    ), f"Expected Madrid transit line (Metro 1, 10 or EMT Bus 147), got {metro_lines_2}"
+    assert any(line in ["1", "10", "147"] for line in metro_lines_2), (
+        f"Expected Madrid transit line (Metro 1, 10 or EMT Bus 147), got {metro_lines_2}"
+    )
     assert trans2["cost_eur"] == 1.5
     assert not trans2["cost_is_estimated"]
     assert "crtm" in trans2["price_source"].lower()
@@ -330,17 +330,17 @@ async def test_madrid_itinerary_upgrade_end_to_end(db_session):
     assert path[3]["poi"]["name"] == "Estación de Atocha"
     trans3 = path[3]["transit_from_previous"]
     assert trans3 is not None
-    assert (
-        trans3["mode"] == "transit"
-    ), f"Expected transit for far-apart leg, got {trans3['mode']}"
+    assert trans3["mode"] == "transit", (
+        f"Expected transit for far-apart leg, got {trans3['mode']}"
+    )
     transit_steps_3 = [s for s in trans3["steps"] if s.get("type") == "transit"]
-    assert (
-        len(transit_steps_3) > 0
-    ), "Expected transit boarding steps for Bernabéu -> Atocha"
+    assert len(transit_steps_3) > 0, (
+        "Expected transit boarding steps for Bernabéu -> Atocha"
+    )
     metro_lines_3 = [s.get("transit_line") for s in transit_steps_3]
-    assert any(
-        line in ["1", "6", "10", "5", "203"] for line in metro_lines_3
-    ), f"Expected Madrid transit line (Metro 1, 6, 10 or Bus 5, 203), got {metro_lines_3}"
+    assert any(line in ["1", "6", "10", "5", "203"] for line in metro_lines_3), (
+        f"Expected Madrid transit line (Metro 1, 6, 10 or Bus 5, 203), got {metro_lines_3}"
+    )
     assert trans3["cost_eur"] == 4.5
     assert trans3["airport_surcharge_eur"] == 3.0
     assert not trans3["cost_is_estimated"]

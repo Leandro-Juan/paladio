@@ -87,9 +87,9 @@ async def test_synthetic_ticks_throughput_and_baseline_query(db_session: AsyncSe
     print(
         f"\n[Storage Benchmark] Inserted {n_rows} rows in {insert_duration:.3f}s ({throughput:.1f} rows/sec)"
     )
-    assert (
-        throughput >= 3000.0
-    ), f"Throughput {throughput:.1f} rows/s below minimum threshold"
+    assert throughput >= 3000.0, (
+        f"Throughput {throughput:.1f} rows/s below minimum threshold"
+    )
 
     # Baseline query performance check
     t_q0 = time.perf_counter()

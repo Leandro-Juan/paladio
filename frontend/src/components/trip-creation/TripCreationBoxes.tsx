@@ -696,7 +696,6 @@ export function TripCreationBoxes({
       departure_hour: departureHour,
       arrival_hour: arrivalHour,
       budget: numericBudget,
-      budget_usd: numericBudget,
       currency: currency,
       travelers: travelersCount,
       participants: participants.map((p) => ({
@@ -718,7 +717,6 @@ export function TripCreationBoxes({
         destination_city: destination.trim(),
         destination_iata: destIata.trim().toUpperCase() || undefined,
         budget: numericBudget,
-        budget_usd: numericBudget,
         currency: currency,
         travelers: travelersCount,
         participants: participants.map((p) => ({

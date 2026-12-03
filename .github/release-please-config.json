@@ -39,7 +39,8 @@
         "cpp_core/pyproject.toml",
         "frontend/src/components/UserMenu.tsx",
         "frontend/src/components/help/HelpSidebar.tsx",
-        "frontend/src/components/config/sections/SystemSection.tsx"
+        "frontend/src/components/config/sections/SystemSection.tsx",
+        ".github/SECURITY.md"
       ]
     }
   }

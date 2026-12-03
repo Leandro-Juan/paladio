@@ -248,10 +248,14 @@ class UpgradeTripTransitUseCase:
                 current_clock_mins = departure_mins
 
             # Re-evaluate transit pass advisory with real leg fares
+            fare_info = await TransitFareService.get_city_transit_fare_async(
+                city, db=self.session
+            )
             transit_rec = TransitFareService.evaluate_daily_transit_savings(
                 city=city,
                 leg_costs=transit_leg_costs,
                 has_airport_leg=has_airport_transit,
+                fare=fare_info,
             )
             day_itin["transit_recommendation"] = transit_rec.model_dump(mode="json")
             day_obj["transit_recommendation"] = transit_rec.model_dump(mode="json")

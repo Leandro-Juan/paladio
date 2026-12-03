@@ -116,7 +116,7 @@ npm run test:ct
 npx playwright test tests/e2e/engine.spec.ts
 ```
 
-3. Install pre-commit hooks from the repository root so `ruff`, `ruff-format`, `eslint`, `clang-format`, and `scripts/guard_demo_branch.sh` run before every commit:
+3. Install pre-commit hooks from the repository root so `ruff-check`, `ruff-format`, `eslint`, `clang-format`, `validate-locales`, standard file checks, and `scripts/guard_demo_branch.sh` run before every commit:
 
 ```bash
 pre-commit install

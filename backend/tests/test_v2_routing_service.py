@@ -200,3 +200,51 @@ async def test_routing_service_includes_response_body_on_http_error():
         )
 
     assert 'Body: {"error_code": 140' in str(exc_info.value)
+
+
+def test_get_city_transit_fare_sync_never_spawns_event_loop():
+    """Sync cache miss must not spawn asyncio.new_event_loop() against the shared asyncpg pool (#71)."""
+    import asyncio
+    from unittest.mock import patch
+
+    TransitFareService.get_cache().invalidate("uncachedcity71")
+    with patch.object(asyncio, "new_event_loop") as mock_new_loop:
+        fare = TransitFareService.get_city_transit_fare("UncachedCity71")
+
+    mock_new_loop.assert_not_called()
+    assert fare.fare_unknown is True
+    assert fare.source == "fare_unknown"
+
+
+@pytest.mark.asyncio
+async def test_get_city_transit_fare_async_queries_db_on_current_loop():
+    """Async fare lookup awaits _lookup_db on the active loop and caches DB hits (#71)."""
+    from unittest.mock import AsyncMock, patch
+
+    from app.services.transit_fare_service import CityTransitFare
+
+    TransitFareService.get_cache().invalidate("paris71test")
+    expected = CityTransitFare(
+        city="paris71test",
+        country="France",
+        currency="EUR",
+        single_fare=2.15,
+        pass_24h_price=None,
+        pass_24h_name=None,
+        pass_24h_includes_airport=False,
+        airport_surcharge=0.0,
+        is_estimated=False,
+        source="official_idfm_tariff",
+        fare_unknown=False,
+    )
+
+    with patch.object(
+        TransitFareService, "_lookup_db", new_callable=AsyncMock, return_value=expected
+    ) as mock_lookup:
+        fare = await TransitFareService.get_city_transit_fare_async("Paris71Test")
+
+    mock_lookup.assert_awaited_once()
+    assert fare.single_fare == 2.15
+    assert fare.fare_unknown is False
+    # Subsequent sync lookup hits warm cache
+    assert TransitFareService.get_city_transit_fare("Paris71Test").single_fare == 2.15

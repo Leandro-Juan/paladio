@@ -29,9 +29,9 @@ LEGACY_DEFAULTS = {1.80, 2.0}
 
 async def main(city: str = "tokyo", n_pairs: int = 20) -> int:
     failures: list[str] = []
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print(f"PALADIO REAL-FARE VERIFICATION PROBE: {city.upper()}")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
 
     async with async_session() as db:
         res = FareResolver(db)
@@ -79,16 +79,16 @@ async def main(city: str = "tokyo", n_pairs: int = 20) -> int:
         else:
             print("E: negative control passed (unknown city returned no numbers)")
 
-    print(f"{'-'*70}")
+    print(f"{'-' * 70}")
     if failures:
         print("FAILURES:")
         for f in failures:
             print(f"  - {f}")
-        print(f"{'='*70}\n")
+        print(f"{'=' * 70}\n")
         return 1
     else:
         print("OK: ALL PASS CRITERIA VERIFIED")
-        print(f"{'='*70}\n")
+        print(f"{'=' * 70}\n")
         return 0
 
 

@@ -48,7 +48,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 pip install pre-commit && pre-commit install
 ```
 
-Pre-commit runs `ruff`, `ruff-format`, `eslint`, `clang-format`, and `scripts/guard_demo_branch.sh`. Python 3.12 and Node 22 are used in CI and Docker; Node and a C++20 toolchain are needed only for frontend or `cpp_core/` work. Don't commit directly to the `demo` branch; `.github/workflows/sync-demo.yml` syncs it from `main`.
+Pre-commit runs `ruff-check`, `ruff-format`, `eslint`, `clang-format`, `validate-locales`, standard YAML/JSON/TOML/conflict/private-key checks, and `scripts/guard_demo_branch.sh`. Python 3.12 and Node 22 are used in CI and Docker; Node and a C++20 toolchain are needed only for frontend or `cpp_core/` work. Don't commit directly to the `demo` branch; `.github/workflows/sync-demo.yml` syncs it from `main`.
 
 ## Testing
 
@@ -70,7 +70,7 @@ cmake --build cpp_core/build -j"$(nproc)" && ctest --test-dir cpp_core/build --o
 python3 scripts/i18n/validate_locales.py
 ```
 
-For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](../docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs the C++ CTest, backend pytest, and frontend Playwright (`test:ct` and `test:e2e`) suites on every PR; formatting and linting run locally via `pre-commit`. `npm run test:live` hits real external services and is optional.
+For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](../docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs lint (`ruff`, `clang-format`, `eslint`), 10-locale i18n parity, `mkdocs build --strict`, C++ CTest (plus ASan/UBSan), backend pytest (plus compiled `paladio_core` binding tests), and frontend build + Playwright (`test:ct` and `test:e2e`) suites on every PR; locally, formatting and linting also run via `pre-commit`. `npm run test:live` hits real external services and is optional.
 
 ## Pull requests
 

@@ -317,9 +317,9 @@ def test_property_parsers_never_invent_fields():
     assert obs.depart_date == date(2027, 5, 15)
     assert obs.depart_time is None, "depart_time must NEVER be fabricated if absent!"
     assert obs.arrival_time is None, "arrival_time must NEVER be fabricated if absent!"
-    assert (
-        obs.flight_number is None
-    ), "flight_number must NEVER be fabricated if absent!"
+    assert obs.flight_number is None, (
+        "flight_number must NEVER be fabricated if absent!"
+    )
     assert obs.stops is None, "stops must NEVER be fabricated if absent!"
     assert obs.return_date is None, "return_date must NEVER be fabricated for one_way!"
 
