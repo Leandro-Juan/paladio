@@ -155,6 +155,11 @@ export interface WorkspaceContextData {
   selected_day?: number | 'all';
   selected_stop_id?: string;
   destination?: string;
+  location?: {
+    lat: number;
+    lng: number;
+    accuracy?: number;
+  };
   bounds?: {
     north?: number;
     south?: number;

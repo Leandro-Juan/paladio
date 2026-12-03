@@ -1,0 +1,19 @@
+.toggle {
+  padding: 0 12px;
+}
+
+.label {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .toggle {
+    padding: 0 8px;
+  }
+}
+
+@media (min-width: 641px) {
+  .label {
+    display: inline;
+  }
+}
