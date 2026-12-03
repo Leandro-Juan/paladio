@@ -4,12 +4,12 @@ Paladio is self-hosted software: each operator runs their own instance and holds
 
 ## Supported versions
 
-Security fixes are released for the latest minor release line only. Please reproduce on the latest release or on `main` before reporting.
+Security fixes are released for the latest release only. Please reproduce on the latest release or on `main` before reporting.
 
 | Version | Supported |
 | ------- | --------- |
-| 3.0.x   | ✅        |
-| < 3.0   | ❌        |
+| 3.1.0   | ✅        | <!-- x-release-please-version -->
+| < 3.1.0 | ❌        | <!-- x-release-please-version -->
 
 ## Reporting a vulnerability
 
