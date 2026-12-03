@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.2.0](https://github.com/Leandro-Juan/paladio/compare/v3.1.0...v3.2.0) (2026-12-03)
+
+
+### Features
+
+* **wallet:** remove individual wallet ticket attachments ([#98](https://github.com/Leandro-Juan/paladio/issues/98)) ([3fa0e0f](https://github.com/Leandro-Juan/paladio/commit/3fa0e0f10926cc593a35719e5f9dfa7e33c4912f)), closes [#79](https://github.com/Leandro-Juan/paladio/issues/79)
+* **wallet:** use right arrow on flight cards and custom animated delete modal ([#151](https://github.com/Leandro-Juan/paladio/issues/151)) ([c049433](https://github.com/Leandro-Juan/paladio/commit/c04943326842e2dae197b6b0aa61b01ccd3d3b41)), closes [#150](https://github.com/Leandro-Juan/paladio/issues/150)
+
+
+### Bug Fixes
+
+* **agent:** run trip agent tool calls sequentially ([#138](https://github.com/Leandro-Juan/paladio/issues/138)) ([75d3586](https://github.com/Leandro-Juan/paladio/commit/75d3586995466e08d843194c76acc8e42c4b8dff)), closes [#137](https://github.com/Leandro-Juan/paladio/issues/137)
+* **db:** release pooled connections held during idle and long waits ([#106](https://github.com/Leandro-Juan/paladio/issues/106)) ([2704be2](https://github.com/Leandro-Juan/paladio/commit/2704be27281eee1c1ce72a261538604de222bfcb)), closes [#105](https://github.com/Leandro-Juan/paladio/issues/105)
+* **frontend:** show planned POI details while enrichment loads ([#99](https://github.com/Leandro-Juan/paladio/issues/99)) ([c0e616a](https://github.com/Leandro-Juan/paladio/commit/c0e616abf4279856e5a1c9dced1aaa31b814aceb)), closes [#97](https://github.com/Leandro-Juan/paladio/issues/97)
+
+
+### Documentation
+
+* **security:** auto-update supported version via release-please ([#146](https://github.com/Leandro-Juan/paladio/issues/146)) ([ad95797](https://github.com/Leandro-Juan/paladio/commit/ad95797d7f521c8deaf2f6b50bcb7b2888d49bf0)), closes [#145](https://github.com/Leandro-Juan/paladio/issues/145)
+
 ## [3.1.0](https://github.com/Leandro-Juan/paladio/compare/v3.0.0...v3.1.0) (2026-12-02)
 
 
