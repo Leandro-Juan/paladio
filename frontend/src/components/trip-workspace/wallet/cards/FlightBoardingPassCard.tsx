@@ -6,7 +6,7 @@ import { TripTicket } from '@/hooks/useTripTickets';
 import { TicketShell } from './TicketShell';
 import { CodeRenderer } from '../codes/CodeRenderer';
 import { CopyButton } from '../parts/CopyButton';
-import { PlaneIcon, ChevronRightIcon } from '@/components/icons';
+import { PlaneIcon, ArrowRightIcon } from '@/components/icons';
 import { formatTicketDateTime, calculateDuration } from '@/lib/wallet/format';
 
 interface FlightBoardingPassCardProps {
@@ -140,7 +140,7 @@ export function FlightBoardingPassCard({
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
           <div style={{ color: '#0284C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <ChevronRightIcon size={20} color="#0284C7" />
+            <ArrowRightIcon size={20} color="#0284C7" />
           </div>
           {duration && (
             <span
