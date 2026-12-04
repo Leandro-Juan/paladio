@@ -9,7 +9,10 @@ from typing import Any
 import httpx
 from fastapi import (
     APIRouter,
+    Depends,
+    File,
     HTTPException,
+    UploadFile,
     WebSocket,
     WebSocketDisconnect,
     status,
@@ -18,26 +21,79 @@ from mcp.server.fastmcp.exceptions import FastMCPError
 from mcp.shared.exceptions import McpError
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.events import AgentClientMessage, AgentServerEvent
 from app.agent.runner import TripAgentRunner
 from app.agent.session import (
     cancel_active_turn,
+    clear_session_history,
+    get_session_history,
     register_cancel_token,
     unregister_cancel_token,
 )
+from app.api.deps import get_current_user
 from app.application.trip_editing.trip_service import TripService
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.core.redis import get_redis
-from app.db.session import async_session
+from app.db.models import UserModel
+from app.db.session import async_session, get_db
 from app.mcp.auth import resolve_user_from_jwt
 from app.mcp.context import with_user_context
 from app.mcp.proposals import consume_proposal, get_proposal
 from app.mcp.server import mcp
+from app.services.travel_document_scanner import MAX_FILE_SIZE, detect_magic_type
+from app.services.wallet_storage import save_temp_upload
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Trip Agent"])
+
+_AGENT_ATTACHMENT_TYPES = {
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "application/pdf",
+}
+
+
+@router.post("/api/trip-agent/{trip_id}/attachments", status_code=201)
+async def upload_trip_agent_attachment(
+    trip_id: str,
+    file: UploadFile = File(...),
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stages a receipt photo for the next agent turn. Reading happens when sent."""
+    await assert_trip_access(current_user, trip_id, TripAccessLevel.EDITOR, db)
+
+    content = await file.read(MAX_FILE_SIZE + 1)
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The uploaded photo is empty.",
+        )
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File exceeds maximum size limit of 10 MB.",
+        )
+
+    mime_type = detect_magic_type(content)
+    if mime_type not in _AGENT_ATTACHMENT_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Attach a JPEG, PNG, WebP, or PDF receipt.",
+        )
+
+    upload_id = await save_temp_upload(
+        content,
+        file.filename or "receipt",
+        mime_type,
+        trip_id,
+        current_user.id,
+    )
+    return {"upload_id": upload_id}
 
 
 @router.websocket("/api/ws/trip-agent/{trip_id}")
@@ -78,6 +134,21 @@ async def trip_agent_websocket(
 
     await websocket.accept()
     logger.info(f"TripAgent WS connected: trip={trip_id}, user={user.id}")
+
+    stored = await get_session_history(trip_id, user.id)
+    history_ev = AgentServerEvent(
+        event="history",
+        messages=[
+            {
+                "role": entry["role"],
+                "content": entry.get("content") or "",
+                "timestamp": entry.get("timestamp") or 0,
+            }
+            for entry in stored
+            if entry.get("role") in ("user", "assistant")
+        ],
+    )
+    await websocket.send_text(history_ev.model_dump_json())
 
     runner = TripAgentRunner()
     active_turn_task: asyncio.Task | None = None
@@ -152,11 +223,23 @@ async def trip_agent_websocket(
                     await websocket.send_text(err_ev.model_dump_json())
                     continue
 
+                message_text = client_msg.message or ""
+                attachment_ids = client_msg.attachment_ids or []
+                if not message_text.strip() and not attachment_ids:
+                    err_ev = AgentServerEvent(
+                        event="error",
+                        message="Send a message or attach a receipt photo.",
+                        code="BAD_REQUEST",
+                    )
+                    await websocket.send_text(err_ev.model_dump_json())
+                    continue
+
                 cancel_event = await register_cancel_token(trip_id)
 
                 async def _run_turn_task(
                     message_text: str,
                     ui_ctx: dict[str, Any] | None,
+                    attachment_ids: list[str],
                     turn_cancel_event: asyncio.Event | None,
                 ):
                     try:
@@ -168,6 +251,11 @@ async def trip_agent_websocket(
                                 user_message=message_text,
                                 ui_context=ui_ctx,
                                 cancel_event=turn_cancel_event,
+                                attachment_ids=attachment_ids,
+                                attachment_mode=client_msg.attachment_mode,
+                                vision_provider=client_msg.vision_provider,
+                                vision_model_name=client_msg.vision_model,
+                                vision_destination_id=client_msg.vision_destination_id,
                             ):
                                 await websocket.send_text(ev.model_dump_json())
                     except Exception as turn_err:
@@ -181,8 +269,9 @@ async def trip_agent_websocket(
 
                 active_turn_task = asyncio.create_task(
                     _run_turn_task(
-                        client_msg.message or "",
+                        message_text,
                         client_msg.ui_context,
+                        attachment_ids,
                         cancel_event,
                     )
                 )
@@ -322,6 +411,16 @@ async def trip_agent_websocket(
                         code="UNDO_FAILED",
                     )
                     await websocket.send_text(err_ev.model_dump_json())
+
+            # F) Clear history. Cancel only this socket's turn: the cancel token
+            # is per trip and may belong to another user's active turn.
+            elif msg_type == "clear":
+                if active_turn_task and not active_turn_task.done():
+                    await cancel_active_turn(trip_id)
+                    active_turn_task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await active_turn_task
+                await clear_session_history(trip_id, user.id)
 
     except WebSocketDisconnect:
         logger.info(f"TripAgent WS disconnected: trip={trip_id}, user={user.id}")

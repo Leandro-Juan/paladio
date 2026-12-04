@@ -79,6 +79,7 @@ export function AgentTab({ tripId, uiContext, onTripUpdated, onInspectPoi }: Age
     isConnected,
     lastChange,
     sendMessage,
+    uploadAttachment,
     approveProposal,
     rejectProposal,
     cancelTurn,
@@ -199,9 +200,11 @@ export function AgentTab({ tripId, uiContext, onTripUpdated, onInspectPoi }: Age
       <div className={styles.composerWrap}>
         <AgentComposer
           onSendMessage={sendMessage}
+          uploadAttachment={uploadAttachment}
           onCancel={cancelTurn}
           isWorking={isWorking}
           disabled={!isConnected}
+          llmConfig={llmConfig}
         />
       </div>
     </div>
