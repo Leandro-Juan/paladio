@@ -1,6 +1,7 @@
 import os
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
@@ -56,6 +57,95 @@ def test_hotel_text_scan_does_not_assume_eur_for_an_unlabelled_price():
     assert explicit.currency == "USD"
 
 
+def test_scanner_marks_only_rules_synthesized_times():
+    hotel_date_only = classify_text_document(
+        "Hotel: Synthetic Stay\nBooking confirmation\nGuest: Alice Jones\n"
+        "Check-in: 2026-07-12\nCheck-out: 2026-07-14",
+        2026,
+    )
+    assert hotel_date_only.start_time == "2026-07-12T15:00:00"
+    assert hotel_date_only.end_time == "2026-07-14T11:00:00"
+    assert hotel_date_only.field_confidence["start_time"] == 0
+    assert hotel_date_only.field_confidence["end_time"] == 0
+
+    hotel_times = classify_text_document(
+        "Hotel: Synthetic Stay\nBooking confirmation\nGuest: Alice Jones\n"
+        "Check-in: 2026-07-12 14:00\nCheck-out: 2026-07-14 10:00",
+        2026,
+    )
+    assert hotel_times.start_time == "2026-07-12T14:00:00"
+    assert hotel_times.end_time == "2026-07-14T10:00:00"
+    assert hotel_times.field_confidence.get("start_time", 1) > 0
+    assert hotel_times.field_confidence.get("end_time", 1) > 0
+
+    hotel_midnight = classify_text_document(
+        "Hotel: Synthetic Stay\nBooking confirmation\nGuest: Alice Jones\n"
+        "Check-in: 2026-07-12 00:00\nCheck-out: 2026-07-14 10:00",
+        2026,
+    )
+    assert hotel_midnight.start_time == "2026-07-12T00:00:00"
+    assert hotel_midnight.field_confidence.get("start_time", 1) > 0
+
+    flight_date_only = classify_text_document(
+        "Boarding pass\nFlight: LH 123\nLAX FRA\n11 July 2026\nGate: A15",
+        2026,
+    )
+    assert flight_date_only.start_time == "2026-07-11T10:00:00"
+    assert flight_date_only.field_confidence["start_time"] == 0
+
+    flight_midnight = classify_text_document(
+        "Boarding pass\nFlight: LH 123\nLAX FRA\n11 July 2026\n"
+        "Departure: 00:00\nGate: A15",
+        2026,
+    )
+    assert flight_midnight.start_time == "2026-07-11T00:00:00"
+    assert flight_midnight.field_confidence.get("start_time", 1) > 0
+
+    flight_hyphen_date = classify_text_document(
+        "Boarding pass\nFlight: LH 123\nLAX FRA\n2026-07-11\nGate: A15",
+        2026,
+    )
+    # Preserve the existing scanner time while flagging the date fragment as synthetic.
+    assert flight_hyphen_date.start_time == "2026-07-11T07:11:00"
+    assert flight_hyphen_date.field_confidence["start_time"] == 0
+
+    flight_amount = classify_text_document(
+        "Boarding pass\nFlight: LH 123\nLAX FRA\n2026-07-11\nTotal: 19.50\nGate: A15",
+        2026,
+    )
+    assert flight_amount.start_time == "2026-07-11T07:11:00"
+    assert flight_amount.field_confidence["start_time"] == 0
+
+    flight_arrival = classify_text_document(
+        "Boarding pass\nFlight: LH 123\nLAX FRA\n2026-07-11\nArrival: 18:00\nGate: A15",
+        2026,
+    )
+    assert flight_arrival.start_time == "2026-07-11T07:11:00"
+    assert flight_arrival.field_confidence["start_time"] == 0
+
+    flight_departure = classify_text_document(
+        "Boarding pass\nFlight: LH 123\nLAX FRA\n2026-07-11\n"
+        "Departure: 19:50\nGate: A15",
+        2026,
+    )
+    assert flight_departure.start_time == "2026-07-11T19:50:00"
+    assert flight_departure.field_confidence.get("start_time", 1) > 0
+
+    attraction = classify_text_document(
+        "Museum of Synthetic Art\nTicket\n2026-07-12\nAdmission",
+        2026,
+    )
+    assert attraction.start_time == "2026-07-12T10:00:00"
+    assert attraction.field_confidence["start_time"] == 0
+
+    transit = classify_text_document(
+        "Train ticket\nRenfe\n2026-07-12\nMadrid to Barcelona",
+        2026,
+    )
+    assert transit.start_time == "2026-07-12T08:00:00"
+    assert transit.field_confidence["start_time"] == 0
+
+
 def test_scan_update_price_requires_a_valid_amount_currency_pair():
     base = {"upload_id": "scan", "expected_updated_at": "timestamp"}
     update = TripTicketScanUpdate.model_validate(
@@ -79,6 +169,50 @@ def test_scan_update_price_requires_a_valid_amount_currency_pair():
     ):
         with pytest.raises(ValidationError):
             TripTicketScanUpdate.model_validate({**base, **pair})
+
+
+def test_scan_update_rejects_unsafe_fields_and_incomplete_time_groups():
+    base = {"upload_id": "scan", "expected_updated_at": "timestamp"}
+    for unsafe in (
+        {"status": "cancelled"},
+        {"expense_id": "expense-1"},
+        {"visibility": "private"},
+        {"holder_user_id": "user-1"},
+        {"title": "Replacement title"},
+        {"provider": "Replacement provider"},
+        {"notes": "Replacement notes"},
+        {"metadata": {"wifi_password": "synthetic"}},
+    ):
+        with pytest.raises(ValidationError):
+            TripTicketScanUpdate.model_validate({**base, **unsafe})
+
+    for incomplete in (
+        {"start_tz": "UTC"},
+        {"end_tz": "UTC"},
+        {
+            "start_time": "2026-07-12T10:00:00",
+            "end_time": "2026-07-12T09:00:00",
+        },
+    ):
+        with pytest.raises(ValidationError):
+            TripTicketScanUpdate.model_validate({**base, **incomplete})
+
+    assert (
+        TripTicketScanUpdate.model_validate(
+            {
+                **base,
+                "start_time": "2026-07-12T10:00:00Z",
+                "start_tz": "UTC",
+                "end_time": "2026-07-12T11:00:00Z",
+                "end_tz": "UTC",
+            }
+        ).start_tz
+        == "UTC"
+    )
+    naive = TripTicketScanUpdate.model_validate(
+        {**base, "start_time": "2026-07-12T15:00:00"}
+    )
+    assert naive.start_time == datetime(2026, 7, 12, 15, tzinfo=timezone.utc)
 
 
 @pytest.mark.asyncio
@@ -181,10 +315,6 @@ async def test_apply_ticket_scan_is_atomic_retryable_and_checks_access(
         await async_client.post(update_url, json=update, headers=owner_headers)
     ).status_code == 409
     update["expected_updated_at"] = latest["updated_at"]
-    conflict = {**update, "metadata": {**update["metadata"], "terminal": "T2"}}
-    assert (
-        await async_client.post(update_url, json=conflict, headers=owner_headers)
-    ).status_code == 409
     assert (await async_client.get(ticket_url, headers=owner_headers)).json() == latest
 
     def fail_write(_path, _content):
@@ -345,12 +475,197 @@ async def test_apply_ticket_scan_is_atomic_retryable_and_checks_access(
         },
         headers=owner_headers,
     )
-    assert replacement.status_code == 409
+    assert replacement.status_code == 200
+    replaced = replacement.json()
+    assert replaced["price"] == 80
+    assert replaced["currency"] == "EUR"
+    stale_replacement = await async_client.post(
+        hotel_url,
+        json={
+            "upload_id": replacement_upload,
+            "expected_updated_at": hotel_after["updated_at"],
+            "price": 90,
+            "currency": "EUR",
+        },
+        headers=owner_headers,
+    )
+    assert stale_replacement.status_code == 409
     assert (
         await async_client.get(
             f"{tickets_url}/{hotel_before['id']}", headers=owner_headers
         )
-    ).json() == hotel_after
+    ).json() == replaced
+
+
+@pytest.mark.asyncio
+async def test_scan_update_applies_selected_overwrites_and_protects_linked_prices(
+    async_client: AsyncClient,
+):
+    uid = uuid.uuid4().hex[:8]
+    registered = await async_client.post(
+        "/api/auth/register",
+        json={
+            "email": f"fields_{uid}@paladio.com",
+            "username": f"fields_{uid}",
+            "password": "Password123!",
+        },
+    )
+    assert registered.status_code == 201
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    trip = await async_client.post(
+        "/api/trips/",
+        json={
+            "destination": "Synthetic City",
+            "start_date": "2026-07-11",
+            "end_date": "2026-07-13",
+            "itinerary_data": {},
+        },
+        headers=headers,
+    )
+    assert trip.status_code == 201, trip.text
+    trip_id = trip.json()["id"]
+    tickets_url = f"/api/trips/{trip_id}/tickets"
+    created = await async_client.post(
+        tickets_url,
+        json={
+            "ticket_type": "flight",
+            "title": "Synthetic overwrite flight",
+            "start_time": "2026-07-12T06:30:00Z",
+            "start_tz": "America/Los_Angeles",
+            "end_time": "2026-07-12T09:00:00Z",
+            "end_tz": "America/Los_Angeles",
+            "seat_or_room": "1A",
+            "access_code": "synthetic-old-access-code",
+            "barcode_value": "synthetic-old-barcode",
+            "barcode_format": "qr",
+            "price": 200,
+            "currency": "EUR",
+            "metadata": {
+                "flight_number": "LH123",
+                "origin_iata": "LAX",
+                "destination_iata": "FRA",
+                "terminal": "T1",
+            },
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    before = created.json()
+    ticket_url = f"{tickets_url}/{before['id']}"
+    upload_id = await save_temp_upload(
+        b"Synthetic overwrite boarding pass",
+        "overwrite.txt",
+        "text/plain",
+        trip_id,
+        before["created_by"],
+    )
+    update_url = f"{ticket_url}/scan-update"
+    update = {
+        "upload_id": upload_id,
+        "expected_updated_at": before["updated_at"],
+        "start_time": "2026-07-12T06:45:00Z",
+        "start_tz": "America/Los_Angeles",
+        "seat_or_room": "9C",
+        "access_code": "synthetic-new-access-code",
+        "barcode_value": "synthetic-new-barcode",
+        "barcode_format": "aztec",
+        "metadata": {"gate": "A15", "terminal": "T2"},
+    }
+    saved = await async_client.post(update_url, json=update, headers=headers)
+    assert saved.status_code == 200, saved.text
+    after = saved.json()
+    assert after["seat_or_room"] == "9C"
+    assert after["access_code"] == "synthetic-new-access-code"
+    assert after["barcode_value"] == "synthetic-new-barcode"
+    assert after["barcode_format"] == "aztec"
+    assert after["start_time"].startswith("2026-07-12T06:45:00")
+    assert after["start_tz"] == "America/Los_Angeles"
+    assert after["metadata"]["gate"] == "A15"
+    assert after["metadata"]["terminal"] == "T2"
+    assert after["price"] == 200
+    assert after["expense_id"] is None
+    retry = await async_client.post(update_url, json=update, headers=headers)
+    assert retry.status_code == 200
+    assert retry.json() == after
+
+    naive_ticket = await async_client.post(
+        tickets_url,
+        json={
+            "ticket_type": "hotel",
+            "title": "Synthetic date-only stay",
+        },
+        headers=headers,
+    )
+    assert naive_ticket.status_code == 201, naive_ticket.text
+    naive_before = naive_ticket.json()
+    naive_upload = await save_temp_upload(
+        b"Synthetic date-only confirmation",
+        "date-only.txt",
+        "text/plain",
+        trip_id,
+        naive_before["created_by"],
+    )
+    naive_url = f"{tickets_url}/{naive_before['id']}/scan-update"
+    naive_body = {
+        "upload_id": naive_upload,
+        "expected_updated_at": naive_before["updated_at"],
+        "start_time": "2026-07-12T15:00:00",
+    }
+    naive_saved = await async_client.post(naive_url, json=naive_body, headers=headers)
+    assert naive_saved.status_code == 200, naive_saved.text
+    naive_after = naive_saved.json()
+    assert naive_after["start_time"] == "2026-07-12T15:00:00+00:00"
+    assert naive_after["start_tz"] is None
+    naive_retry = await async_client.post(naive_url, json=naive_body, headers=headers)
+    assert naive_retry.status_code == 200
+    assert naive_retry.json() == naive_after
+
+    trip_view = (
+        await async_client.get(f"/api/trips/{trip_id}", headers=headers)
+    ).json()
+    participant_id = trip_view["participants"][0]["id"]
+    assigned = await async_client.post(
+        f"/api/trips/{trip_id}/expenses",
+        json={
+            "wallet_ticket_id": before["id"],
+            "payer_id": participant_id,
+            "description": "Synthetic overwrite flight",
+            "amount": 200,
+            "currency": "EUR",
+            "category": "transport",
+            "splits": [{"participant_id": participant_id, "amount": 200}],
+        },
+        headers=headers,
+    )
+    assert assigned.status_code == 201, assigned.text
+    linked = (await async_client.get(ticket_url, headers=headers)).json()
+    assert linked["expense_id"] == assigned.json()["id"]
+    price_upload = await save_temp_upload(
+        b"Synthetic replacement receipt",
+        "receipt.txt",
+        "text/plain",
+        trip_id,
+        linked["created_by"],
+    )
+    blocked = await async_client.post(
+        update_url,
+        json={
+            "upload_id": price_upload,
+            "expected_updated_at": linked["updated_at"],
+            "price": 250,
+            "currency": "EUR",
+        },
+        headers=headers,
+    )
+    assert blocked.status_code == 409
+    assert blocked.json() == {
+        "detail": "Ticket price is linked to an expense. Edit that expense instead."
+    }
+    unchanged = (await async_client.get(ticket_url, headers=headers)).json()
+    assert unchanged["price"] == 200
+    assert unchanged["expense_id"] == assigned.json()["id"]
+    expenses = await async_client.get(f"/api/trips/{trip_id}/expenses", headers=headers)
+    assert expenses.json()[0]["amount"] == 200
 
 
 @pytest.mark.asyncio
