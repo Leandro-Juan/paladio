@@ -169,6 +169,7 @@ export interface RouteItineraryData {
   };
   days?: Array<{
     day: number;
+    date?: string;
     theme?: string;
     anchor?: string;
     flight_info?: {
