@@ -15,6 +15,7 @@ export interface MinimalistPoiCardProps {
   category?: string;
   startTime?: string;
   endTime?: string;
+  hotelStopTime?: string;
   durationMins?: number;
   openHours?: string | null;
   costEur?: number;
@@ -57,6 +58,7 @@ export function MinimalistPoiCard({
   category,
   startTime,
   endTime,
+  hotelStopTime,
   durationMins,
   openHours,
   costEur,
@@ -100,9 +102,10 @@ export function MinimalistPoiCard({
     }
   }, [id, name, city, photoUrl, resolvedPhoto, requestPhoto]);
 
-  // Format time strictly as start - end
   let timeDisplay = '';
-  if (startTime && endTime && startTime !== '--:--' && endTime !== '--:--') {
+  if (hotelStopTime !== undefined) {
+    timeDisplay = hotelStopTime || t('workspace.flexible_time');
+  } else if (startTime && endTime && startTime !== '--:--' && endTime !== '--:--') {
     timeDisplay = `${startTime} - ${endTime}`;
   } else if (startTime && startTime !== '--:--') {
     timeDisplay = startTime;
