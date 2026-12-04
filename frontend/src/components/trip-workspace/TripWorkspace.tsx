@@ -1176,6 +1176,7 @@ export function TripWorkspace({ trip, onTripUpdated }: TripWorkspaceProps) {
                 style={{
                   pointerEvents: 'auto',
                   alignSelf: 'flex-start',
+                  flexShrink: 0,
                   marginTop: '16px',
                   marginRight: '-1px',
                   width: '26px',

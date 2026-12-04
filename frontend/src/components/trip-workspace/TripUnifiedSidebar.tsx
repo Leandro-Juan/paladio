@@ -2907,14 +2907,15 @@ export function TripUnifiedSidebar({
           transitionProperty: 'transform, opacity, visibility',
         }}
       >
+        {/* Keep the 26px collapse handle inside the 16px viewport gutters. */}
         <aside
           data-testid="trip-unified-sidebar"
           style={{
             pointerEvents: isOpen ? 'auto' : 'none',
             width:
               activeTab === 'route'
-                ? 'min(380px, calc(100vw - 32px))'
-                : 'min(520px, calc(100vw - 32px))',
+                ? 'min(380px, calc(100vw - 58px))'
+                : 'min(520px, calc(100vw - 58px))',
             height: '100%',
             background: 'var(--color-surface-card, #FFFFFF)',
             borderRadius: '24px',
@@ -4856,6 +4857,7 @@ export function TripUnifiedSidebar({
           style={{
             pointerEvents: 'auto',
             alignSelf: 'flex-start',
+            flexShrink: 0,
             marginTop: '16px',
             marginLeft: '-1px',
             width: '26px',
