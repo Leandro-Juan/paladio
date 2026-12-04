@@ -870,6 +870,7 @@
   color: #1A2B32;
   max-height: 120px;
   min-height: 22px;
+  overflow-y: hidden;
 }
 
 [data-theme="dark"] .composerTextarea {
