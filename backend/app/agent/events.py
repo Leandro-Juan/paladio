@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 # Server-to-Client Event Types
 ServerEventType = Literal[
+    "history",
     "turn_started",
     "token",
     "tool_call",
@@ -25,7 +26,16 @@ ClientMessageType = Literal[
     "reject",
     "cancel",
     "undo",
+    "clear",
 ]
+
+
+class AgentHistoryMessage(BaseModel):
+    """A stored conversation entry, without internal metadata."""
+
+    role: Literal["user", "assistant"]
+    content: str
+    timestamp: float
 
 
 class AgentServerEvent(BaseModel):
@@ -37,6 +47,7 @@ class AgentServerEvent(BaseModel):
 
     # Payload fields depending on event type
     token: str | None = None
+    messages: list[AgentHistoryMessage] | None = None
 
     # tool_call
     call_id: str | None = None
@@ -74,6 +85,7 @@ class AgentClientMessage(BaseModel):
 
     type: ClientMessageType
     message: str | None = None
+    attachment_ids: list[str] | None = None
     proposal_id: str | None = None
     ui_context: dict[str, Any] | None = None
     undo_token: str | None = None
