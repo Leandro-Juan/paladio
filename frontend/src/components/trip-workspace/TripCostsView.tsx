@@ -77,7 +77,7 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
     updateTripExpense,
     deleteTripExpense,
     getTripSettlement,
-  } = useTrips();
+  } = useTrips({ autoLoad: false });
   const { tickets, setTicketExpenseLink } = useTripTickets(trip.id || '');
 
   const [expenses, setExpenses] = useState<TripExpense[]>([]);
