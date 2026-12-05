@@ -143,19 +143,21 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
   const [selectedCurrencyOverride, setSelectedCurrencyOverride] = useState<string | null>(null);
   const activeCurrency = selectedCurrencyOverride ?? userDefaultCurrency;
   const [isWheelPickerOpen, setIsWheelPickerOpen] = useState(false);
-  const [exchangeRate, setExchangeRate] = useState<number>(1.0);
-  const [isLiveRate, setIsLiveRate] = useState<boolean>(true);
+  const [rateEntry, setRateEntry] = useState<{ pair: string; rate: number; isLive: boolean } | null>(null);
   const [eurRates, setEurRates] = useState<Record<string, number>>(BASELINE_EUR_RATES);
+
+  // Converter source is the destination currency; its target is the dial-selected currency.
+  const ratePair = `${destinationCurrency}:${activeCurrency}`;
+  const rateQuote = rateEntry?.pair === ratePair ? rateEntry : null;
 
   // Fetch live exchange rates dynamically
   useEffect(() => {
     let active = true;
 
-    // Rate between active and destination currency
-    fetchLiveExchangeRate(activeCurrency, destinationCurrency).then((res) => {
-      if (active) {
-        setExchangeRate(res.rate);
-        setIsLiveRate(res.isLive);
+    // Same-currency pairs resolve to 1 without I/O; the card owns that display.
+    fetchLiveExchangeRate(destinationCurrency, activeCurrency).then((res) => {
+      if (active && !res.isFallback) {
+        setRateEntry({ pair: ratePair, rate: res.rate, isLive: res.isLive });
       }
     });
 
@@ -169,7 +171,7 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
     return () => {
       active = false;
     };
-  }, [activeCurrency, destinationCurrency]);
+  }, [activeCurrency, destinationCurrency, ratePair]);
 
   // Load backend data
   const loadData = useCallback(async (savedExpense?: TripExpense) => {
@@ -779,8 +781,8 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
         destinationCountryCode={destCurrencyMeta.countryCode}
         destinationCountryName={destCurrencyMeta.country}
         destinationCity={trip.destination}
-        exchangeRate={exchangeRate}
-        isLiveRate={isLiveRate}
+        exchangeRate={rateQuote?.rate}
+        isLiveRate={rateQuote?.isLive ?? false}
         onOpenCurrencyPicker={() => setIsWheelPickerOpen(true)}
         startDate={trip.start_date}
         endDate={trip.end_date}
