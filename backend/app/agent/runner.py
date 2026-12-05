@@ -8,11 +8,15 @@ import uuid
 from collections.abc import AsyncGenerator
 from contextlib import suppress
 from typing import Any
+from urllib.parse import urlsplit
 
+from httpx import Timeout
+from openai import DEFAULT_TIMEOUT, AsyncOpenAI
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.ollama import OllamaModel
+from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.tool_manager import ToolManager
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +42,29 @@ from app.services.hardware_service import HardwareService
 from app.services.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
+
+
+def _trip_agent_connect_timeout(model: Any) -> Timeout | None:
+    """Widen only the SDK's default connect window for HTTPS OpenAI SDK models."""
+    if not isinstance(model, OpenAIChatModel):
+        return None
+    if model.settings and "timeout" in model.settings:
+        return None
+    if urlsplit(model.base_url).scheme != "https":
+        return None
+    client = model.client
+    if not isinstance(client, AsyncOpenAI):
+        return None
+    timeout = client.timeout
+    if timeout != DEFAULT_TIMEOUT or timeout.connect != 5.0:
+        return None
+    # A scalar request timeout is capped at the client's connect default.
+    return Timeout(
+        connect=12.0,
+        read=timeout.read,
+        write=timeout.write,
+        pool=timeout.pool,
+    )
 
 
 def _sum_expenses_in_currency(expenses: list[Any], currency: str) -> float:
@@ -355,6 +382,9 @@ class TripAgentRunner:
             model_settings_kwargs: dict[str, Any] = {
                 "max_tokens": max_tokens,
             }
+            connect_timeout = _trip_agent_connect_timeout(active_model)
+            if connect_timeout is not None:
+                model_settings_kwargs["timeout"] = connect_timeout
             if not isinstance(active_model, GoogleModel):
                 model_settings_kwargs["parallel_tool_calls"] = False
             if (
