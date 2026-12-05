@@ -6,7 +6,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { ChevronLeftIcon, Spinner, CheckIcon } from '@/components/icons';
 import { TripShareModal } from './TripShareModal';
 import { LocationToggle } from '@/components/LocationToggle';
-import { isTripPinnedOffline, pinTripOffline } from '@/utils/offlineStore';
+import { captureOfflineSession, isTripPinnedOffline, pinTripOffline } from '@/utils/offlineStore';
 import { notify } from '@/utils/notify';
 
 export type WorkspaceTab = 'plan' | 'wallet' | 'costs' | 'photos' | 'config';
@@ -70,7 +70,7 @@ export function TripWorkspaceHeader({
 
   useEffect(() => {
     if (!tripId) return;
-    isTripPinnedOffline(tripId).then(setIsOfflinePinned).catch(() => {});
+    isTripPinnedOffline(tripId, captureOfflineSession()).then(setIsOfflinePinned).catch(() => {});
   }, [tripId]);
 
   const handlePinOffline = async () => {
