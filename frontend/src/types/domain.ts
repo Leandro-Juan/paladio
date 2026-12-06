@@ -285,6 +285,8 @@ export interface PoiDetail {
   doc_quality?: string;
   hours_known?: boolean;
   osm_opening_hours?: string | null;
+  hours?: string[] | null;
+  hours_summary?: string | null;
   daily_windows?: Array<Array<{ start: number; end: number }>>;
   photos: PoiPhotoItem[];
   transit_info?: PoiTransitInfo | null;
