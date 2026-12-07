@@ -113,6 +113,7 @@ export interface FlightInfo {
 
 export interface DayOutput {
     day: number;
+    date?: string;
     itinerary: DailyItinerary;
     flight_info?: FlightInfo;
     inbound_flight?: FlightInfo;
@@ -169,6 +170,7 @@ export interface RouteItineraryData {
   };
   days?: Array<{
     day: number;
+    date?: string;
     theme?: string;
     anchor?: string;
     flight_info?: {

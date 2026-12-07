@@ -23,7 +23,12 @@ import { getApiBaseUrl, getAuthToken, downloadCityPoisApi, fetchCityPoisStatusAp
 import { hydrateDayTransitIndices } from '@/utils/transitFetch';
 import { autoFillDayItineraryHours } from '@/utils/itinerarySchedule';
 import { notify } from '@/utils/notify';
-import { formatTransitDuration, getScheduledPoiTimes } from '@/utils/date';
+import {
+  formatTransitDuration,
+  formatTripCalendarDate,
+  getScheduledPoiTimes,
+  getTripDayCalendarDate,
+} from '@/utils/date';
 import { usePoiPhotos } from '@/hooks/usePoiPhotos';
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useDestinationCurrency, getCurrencyInfo } from '@/utils/currencyResolver';
@@ -1411,6 +1416,20 @@ export function TripUnifiedSidebar({
   spatialCircle,
 }: TripUnifiedSidebarProps) {
   const { t, locale } = useTranslation();
+
+  const dayDateLabels = useMemo(() => {
+    const labels = new Map<number, string>();
+    days.forEach((day, index) => {
+      const dayNumber = day.day ?? index + 1;
+      const label = formatTripCalendarDate(
+        getTripDayCalendarDate(tripStartDate, dayNumber, day.date),
+        locale
+      );
+      if (label) labels.set(dayNumber, label);
+    });
+    return labels;
+  }, [days, tripStartDate, locale]);
+
   const auth = useOptionalAuth();
   const user = auth?.user ?? null;
   const destCurrencyMeta = useDestinationCurrency(destinationCity);
@@ -3235,6 +3254,7 @@ export function TripUnifiedSidebar({
                     <button
                       type="button"
                       data-testid="day-tab-all"
+                      aria-current={selectedDay === 'all' ? 'true' : undefined}
                       onClick={() => onSelectDay('all')}
                       onDragOver={(e) => handleDayTabDragOver(e, 'all')}
                       onDragLeave={handleDayTabDragLeave}
@@ -3264,6 +3284,7 @@ export function TripUnifiedSidebar({
                       const isSel = selectedDay === d.day;
                       const isDragOver = dragOverDayTab === d.day && draggedDayTab !== d.day;
                       const isPoiDragHover = dragHoveredDay === d.day;
+                      const dateLabel = dayDateLabels.get(d.day);
                       return (
                         <div
                           key={d.day}
@@ -3327,6 +3348,7 @@ export function TripUnifiedSidebar({
                           <button
                             type="button"
                             data-testid={`day-tab-${d.day}`}
+                            aria-current={isSel ? 'date' : undefined}
                             onClick={() => onSelectDay(d.day)}
                             onDoubleClick={() => {
                               if (isEditMode) {
@@ -3359,6 +3381,17 @@ export function TripUnifiedSidebar({
                             }}
                           >
                             {t('map.day_upper', { day: d.day })}
+                            {dateLabel && (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  letterSpacing: '0.02em',
+                                  opacity: isSel ? 0.85 : 0.7,
+                                }}
+                              >
+                                {` · ${dateLabel}`}
+                              </span>
+                            )}
                           </button>
                           {isEditMode && onRemoveDay && (
                             <button
@@ -3540,6 +3573,7 @@ export function TripUnifiedSidebar({
                       const path = dayObj.itinerary?.path || [];
                       const isHiddenDraggedSourceDay =
                         draggedPoi !== null && selectedDay !== 'all' && dayObj.day !== selectedDay;
+                      const dateLabel = dayDateLabels.get(dayObj.day);
 
                       return (
                         <div
@@ -3631,13 +3665,29 @@ export function TripUnifiedSidebar({
                               <DayNameInlineEditor
                                 dayNumber={dayObj.day}
                                 theme={dayObj.theme || ''}
-                                dayLabel={t('trips.day_label', { number: dayObj.day })}
+                                dayLabel={`${t('trips.day_label', { number: dayObj.day })}${
+                                  dateLabel ? ` · ${dateLabel}` : ''
+                                }`}
                                 placeholder={t('sidebar.day_name_placeholder') || 'Day theme or name...'}
                                 onSave={(newName) => onRenameDay(dayObj.day, newName)}
                               />
                             ) : (
-                              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                                {t('trips.day_label', { number: dayObj.day })}{dayObj.theme ? ` — ${dayObj.theme}` : ''}
+                              <span
+                                style={{
+                                  fontSize: '13px',
+                                  fontWeight: 700,
+                                  color: 'var(--color-text-primary)',
+                                  minWidth: 0,
+                                  overflowWrap: 'anywhere',
+                                }}
+                              >
+                                {t('trips.day_label', { number: dayObj.day })}
+                                {dateLabel && (
+                                  <span style={{ fontWeight: 500, color: 'var(--color-text-muted)' }}>
+                                    {` · ${dateLabel}`}
+                                  </span>
+                                )}
+                                {dayObj.theme ? ` — ${dayObj.theme}` : ''}
                               </span>
                             )}
                             <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--color-text-muted)', flexShrink: 0 }}>
