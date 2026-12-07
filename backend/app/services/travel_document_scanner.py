@@ -2322,7 +2322,7 @@ async def scan_travel_document(
     return drafts, text_str[:400]
 
 
-def _extract_receipt_text(content: bytes, filename: str) -> str:
+def extract_receipt_text(content: bytes, filename: str) -> str:
     """Extracts text from an uploaded receipt image, PDF, or text/EML document."""
     if len(content) > MAX_FILE_SIZE:
         raise ValueError("File exceeds maximum size limit of 10 MB.")
@@ -2387,8 +2387,12 @@ def _parse_receipt_amount(raw_num: str) -> float | None:
         return None
 
 
-def _detect_receipt_currency(text: str, fallback_currency: str) -> str:
-    """Detects ISO-4217 currency code from receipt text."""
+def _detect_receipt_currency(text: str, fallback_currency: str | None) -> str:
+    """Detects ISO-4217 currency code from receipt text.
+
+    A None fallback means the caller only wants a currency actually printed on
+    the receipt; unknown is returned as an empty string.
+    """
     from app.domain.reference.iso_currencies import COUNTRY_TO_CURRENCY
 
     valid_codes = set(COUNTRY_TO_CURRENCY.values())
@@ -2409,11 +2413,16 @@ def _detect_receipt_currency(text: str, fallback_currency: str) -> str:
         if sym in text:
             return code
 
+    if fallback_currency is None:
+        return ""
     fb = (fallback_currency or "EUR").upper().strip()
     return fb if fb in valid_codes else "EUR"
 
 
-def _classify_receipt_category(text_lower: str) -> str:
+_GENERIC_FOOD_TERMS = frozenset({"bar", "pub", "subtotal", "tip", "gratuity"})
+
+
+def _classify_receipt_category(text_lower: str, *, printed_only: bool = False) -> str:
     """Maps receipt keywords onto Paladio cost categories."""
     rules: list[tuple[str, tuple[str, ...]]] = [
         (
@@ -2451,6 +2460,7 @@ def _classify_receipt_category(text_lower: str) -> str:
                 "uber",
                 "lyft",
                 "bolt",
+                "grab",
                 "metro",
                 "subway",
                 "train",
@@ -2555,34 +2565,50 @@ def _classify_receipt_category(text_lower: str) -> str:
         ),
     ]
     for cat, keywords in rules:
+        if printed_only and cat == "food":
+            keywords = tuple(kw for kw in keywords if kw not in _GENERIC_FOOD_TERMS)
         if any(kw in text_lower for kw in keywords):
             return cat
     return "other"
 
 
 def scan_expense_receipt(
-    content: bytes, filename: str, fallback_currency: str = "EUR"
+    content: bytes,
+    filename: str,
+    fallback_currency: str = "EUR",
+    *,
+    raw_text: str | None = None,
+    printed_only: bool = False,
 ) -> dict[str, Any]:
     """
     Deterministically extracts expense fields (description, amount, currency,
     category, expense_date) from an uploaded receipt image, PDF, or text file.
+
+    Pass raw_text when the caller already extracted the OCR text to avoid a
+    second Tesseract run.
+
+    Set printed_only=True to leave fields unknown unless the receipt prints
+    them: no trip-currency fallback, no highest-number fallback, and no
+    category inferred from generic words such as "subtotal" or "bar".
     """
-    raw_text = _extract_receipt_text(content, filename)
+    if raw_text is None:
+        raw_text = extract_receipt_text(content, filename)
     warnings: list[str] = []
+    currency_fallback = None if printed_only else fallback_currency
 
     if not raw_text or len(raw_text.strip()) < 3:
         warnings.append("No readable text could be extracted from the receipt.")
         return {
             "description": Path(filename).stem,
             "amount": None,
-            "currency": _detect_receipt_currency("", fallback_currency),
+            "currency": _detect_receipt_currency("", currency_fallback),
             "category": "other",
             "expense_date": None,
             "raw_text_excerpt": "",
             "warnings": warnings,
         }
 
-    currency = _detect_receipt_currency(raw_text, fallback_currency)
+    currency = _detect_receipt_currency(raw_text, currency_fallback)
     dates = extract_dates_from_text(raw_text, datetime.now(timezone.utc).date().year)
     expense_date = dates[0] if dates else None
 
@@ -2604,7 +2630,7 @@ def scan_expense_receipt(
 
     if total_candidates:
         amount = total_candidates[-1]
-    else:
+    elif not printed_only:
         generic_amounts: list[float] = []
         for m in re.finditer(
             r"(?:[€£¥$]\s*|(?:\b[A-Z]{3}\s+))?(\d{1,6}[.,]\d{2})\b", raw_text
@@ -2637,7 +2663,7 @@ def scan_expense_receipt(
         description = cleaned[:80]
         break
 
-    category = _classify_receipt_category(raw_text.lower())
+    category = _classify_receipt_category(raw_text.lower(), printed_only=printed_only)
 
     return {
         "description": description,

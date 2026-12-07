@@ -1,4 +1,5 @@
 export type ServerEventType =
+  | 'history'
   | 'turn_started'
   | 'token'
   | 'tool_call'
@@ -14,7 +15,17 @@ export type ClientMessageType =
   | 'approve'
   | 'reject'
   | 'cancel'
-  | 'undo';
+  | 'undo'
+  | 'clear';
+
+export type PhotoMode = 'ocr' | 'vision';
+
+export interface AgentAttachmentChoice {
+  mode: PhotoMode;
+  provider?: string;
+  model?: string;
+  destinationId?: string;
+}
 
 export interface AgentChangeSet {
   revision?: number;
@@ -64,11 +75,18 @@ export interface AgentToolData {
   [key: string]: unknown;
 }
 
+export interface AgentHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+}
+
 export interface AgentServerEvent {
   event: ServerEventType;
   turn_id?: string;
   timestamp?: number;
   token?: string;
+  messages?: AgentHistoryMessage[];
   call_id?: string;
   tool?: string;
   args?: Record<string, unknown>;
@@ -92,6 +110,11 @@ export interface AgentServerEvent {
 export interface AgentClientMessage {
   type: ClientMessageType;
   message?: string;
+  attachment_ids?: string[];
+  attachment_mode?: PhotoMode;
+  vision_provider?: string;
+  vision_model?: string;
+  vision_destination_id?: string;
   proposal_id?: string;
   ui_context?: WorkspaceContextData;
   undo_token?: string;
@@ -124,6 +147,7 @@ export type AgentErrorCategory =
   | 'auth_failure'
   | 'context_overflow'
   | 'connection_error'
+  | 'vision'
   | 'internal';
 
 export interface AgentErrorInfo {
