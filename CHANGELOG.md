@@ -1,5 +1,32 @@
 # Changelog
 
+## [3.2.0](https://github.com/Leandro-Juan/paladio/compare/v3.1.0...v3.2.0) (2026-12-08)
+
+
+### Features
+
+* **frontend:** add voice input to the trip agent ([#122](https://github.com/Leandro-Juan/paladio/issues/122)) ([454a9c4](https://github.com/Leandro-Juan/paladio/commit/454a9c4d3fc75f6fe94d98207d8f54173d93b5df)), closes [#120](https://github.com/Leandro-Juan/paladio/issues/120)
+* **wallet:** import dropped and pasted booking text ([#80](https://github.com/Leandro-Juan/paladio/issues/80)) ([034dcf4](https://github.com/Leandro-Juan/paladio/commit/034dcf4f6235f8dbe641cabc43c0708a031a11a3)), closes [#78](https://github.com/Leandro-Juan/paladio/issues/78)
+* **wallet:** remove individual wallet ticket attachments ([#98](https://github.com/Leandro-Juan/paladio/issues/98)) ([3fa0e0f](https://github.com/Leandro-Juan/paladio/commit/3fa0e0f10926cc593a35719e5f9dfa7e33c4912f)), closes [#79](https://github.com/Leandro-Juan/paladio/issues/79)
+* **wallet:** use right arrow on flight cards and custom animated delete modal ([#151](https://github.com/Leandro-Juan/paladio/issues/151)) ([c049433](https://github.com/Leandro-Juan/paladio/commit/c04943326842e2dae197b6b0aa61b01ccd3d3b41)), closes [#150](https://github.com/Leandro-Juan/paladio/issues/150)
+
+
+### Bug Fixes
+
+* **agent:** run trip agent tool calls sequentially ([#138](https://github.com/Leandro-Juan/paladio/issues/138)) ([75d3586](https://github.com/Leandro-Juan/paladio/commit/75d3586995466e08d843194c76acc8e42c4b8dff)), closes [#137](https://github.com/Leandro-Juan/paladio/issues/137)
+* **costs:** convert destination prices to the selected currency ([#155](https://github.com/Leandro-Juan/paladio/issues/155)) ([c83c819](https://github.com/Leandro-Juan/paladio/commit/c83c8190e6f9c3f352d2f69406044bf8db579a14)), closes [#153](https://github.com/Leandro-Juan/paladio/issues/153)
+* **db:** release pooled connections held during idle and long waits ([#106](https://github.com/Leandro-Juan/paladio/issues/106)) ([2704be2](https://github.com/Leandro-Juan/paladio/commit/2704be27281eee1c1ce72a261538604de222bfcb)), closes [#105](https://github.com/Leandro-Juan/paladio/issues/105)
+* **frontend:** preserve percent-encoded sequences in image URL sanitization ([#181](https://github.com/Leandro-Juan/paladio/issues/181)) ([b201873](https://github.com/Leandro-Juan/paladio/commit/b201873bd06c6254a3c125f0bc967b38ecb87b46)), closes [#180](https://github.com/Leandro-Juan/paladio/issues/180)
+* **frontend:** show planned POI details while enrichment loads ([#99](https://github.com/Leandro-Juan/paladio/issues/99)) ([c0e616a](https://github.com/Leandro-Juan/paladio/commit/c0e616abf4279856e5a1c9dced1aaa31b814aceb)), closes [#97](https://github.com/Leandro-Juan/paladio/issues/97)
+* **plan:** clarify hotel arrival and departure in trip timelines ([#66](https://github.com/Leandro-Juan/paladio/issues/66)) ([96c42bc](https://github.com/Leandro-Juan/paladio/commit/96c42bc89fc68d386a6b29e7826fbfe89a83886d)), closes [#58](https://github.com/Leandro-Juan/paladio/issues/58)
+* **scanner:** prevent month-first date regex from matching partial year digits ([#177](https://github.com/Leandro-Juan/paladio/issues/177)) ([95f7458](https://github.com/Leandro-Juan/paladio/commit/95f74582b7160ba5d7481d1323734896812f3a1f)), closes [#176](https://github.com/Leandro-Juan/paladio/issues/176)
+* **scanner:** prevent polynomial ReDoS in Wi-Fi label regexes ([#179](https://github.com/Leandro-Juan/paladio/issues/179)) ([b5757e7](https://github.com/Leandro-Juan/paladio/commit/b5757e7edc0d756bf0a9123ff8ed9b77b492b714)), closes [#178](https://github.com/Leandro-Juan/paladio/issues/178)
+
+
+### Documentation
+
+* **security:** auto-update supported version via release-please ([#146](https://github.com/Leandro-Juan/paladio/issues/146)) ([ad95797](https://github.com/Leandro-Juan/paladio/commit/ad95797d7f521c8deaf2f6b50bcb7b2888d49bf0)), closes [#145](https://github.com/Leandro-Juan/paladio/issues/145)
+
 ## [3.1.0](https://github.com/Leandro-Juan/paladio/compare/v3.0.0...v3.1.0) (2026-12-02)
 
 
