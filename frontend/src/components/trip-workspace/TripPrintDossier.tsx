@@ -2,13 +2,14 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { DayOutput, ScheduledPoi, TransitLeg } from '@/types/domain';
+import type { DayOutput, RouteItineraryData, ScheduledPoi, TransitLeg } from '@/types/domain';
 import { Trip, TripExpense, TripSettlement, useTrips } from '@/hooks/useTrips';
 import { TripTicket } from '@/hooks/useTripTickets';
 import { apiFetch, resolveApiMediaUrl } from '@/utils/api';
 import { extractTripTitle, countWaypoints, extractTotalCost, extractTripBudget } from '@/utils/tripParser';
 import { BASELINE_EUR_RATES, convertCurrency, fetchEurRates } from '@/utils/currencyResolver';
 import { formatTransitDuration, getScheduledPoiTimes } from '@/utils/date';
+import { getHotelDisplayPath, getHotelStayLabels, getHotelStopTime } from '@/utils/hotelTimeline';
 import { BarcodeStripe } from '@/components/past-trip/BarcodeStripe';
 import { CodeRenderer } from '@/components/trip-workspace/wallet/codes/CodeRenderer';
 
@@ -35,13 +36,13 @@ interface DossierDay extends Omit<DayOutput, 'itinerary'> {
   };
 }
 
-interface DossierTravelConstraints {
+interface DossierTravelConstraints extends NonNullable<RouteItineraryData['travel_constraints']> {
   budget?: number | null;
   currency?: string;
   [key: string]: unknown;
 }
 
-interface DossierItineraryData {
+interface DossierItineraryData extends Pick<RouteItineraryData, 'hotel'> {
   photos?: unknown[];
   cover_photo?: unknown;
   photo_url?: unknown;
@@ -230,6 +231,9 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
     }
     return [];
   }, [itineraryData]);
+  const hotelStayLabels = getHotelStayLabels(
+    itineraryData, days, trip.start_date, tickets.filter((ticket) => ticket.trip_id === tripId), t,
+  );
 
   // Calculate budget breakdown by category
   const categoryStats = useMemo(() => {
@@ -916,6 +920,7 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
           const dayTitle = dayObj.theme || dayObj.anchor || t('print.day_highlights', { day: dayNumber });
           const dayDate = calculateDayDate(trip.start_date, dayIdx, locale);
           const path: DossierStop[] = Array.isArray(dayObj.itinerary?.path) ? dayObj.itinerary.path : [];
+          const displayPath = getHotelDisplayPath(path);
 
           return (
             <div
@@ -976,19 +981,23 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
                   }}
                 >
                   {dayDate && <div>{dayDate}</div>}
-                  <div style={{ fontSize: '10px', color: '#94A3B8' }}>{t('print.stops_count_upper', { count: path.length })}</div>
+                  <div style={{ fontSize: '10px', color: '#94A3B8' }}>{t('print.stops_count_upper', { count: displayPath.length })}</div>
                 </div>
               </div>
 
               {/* Waypoint list for this day */}
               <div style={{ padding: '16px' }}>
+                {hotelStayLabels.get(dayNumber)?.map((label) => (
+                  <div key={label} style={{ fontSize: '11px', color: '#475569', marginBottom: '8px' }}>{label}</div>
+                ))}
                 {path.length === 0 ? (
                   <div style={{ color: '#64748B', fontStyle: 'italic', padding: '12px 0' }}>
                     {t('print.rest_day_empty')}
                   </div>
                 ) : (
-                  path.map((stop: DossierStop, stopIdx: number) => {
+                  displayPath.map((stop: DossierStop, stopIdx: number) => {
                     const times = getScheduledPoiTimes(stop);
+                    const hotelStopTime = getHotelStopTime(path, stopIdx, times, t);
                     const poi = stop.poi || {};
                     const transit = stop.transit_from_previous;
 
@@ -1072,11 +1081,13 @@ export function TripPrintDossier({ trip }: TripPrintDossierProps) {
                               color: '#0F172A',
                             }}
                           >
-                            <div>{times.start}</div>
-                            <div style={{ fontSize: '10px', color: '#64748B', fontWeight: 500 }}>
-                              {t('print.to_time', { time: times.end })}
-                            </div>
-                            {poi.duration_mins && (
+                            <div>{hotelStopTime ?? times.start}</div>
+                            {hotelStopTime === undefined && (
+                              <div style={{ fontSize: '10px', color: '#64748B', fontWeight: 500 }}>
+                                {t('print.to_time', { time: times.end })}
+                              </div>
+                            )}
+                            {hotelStopTime === undefined && Boolean(poi.duration_mins) && (
                               <div style={{ fontSize: '9px', color: '#94A3B8', marginTop: '2px' }}>
                                 ({poi.duration_mins}m)
                               </div>

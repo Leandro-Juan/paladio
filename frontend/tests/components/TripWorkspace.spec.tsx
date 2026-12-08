@@ -2,7 +2,299 @@ import { test, expect } from '@playwright/experimental-ct-react';
 import { TripWorkspaceHeader } from '../../src/components/trip-workspace/TripWorkspaceHeader';
 import { TripSpeedDial } from '../../src/components/trip-workspace/TripSpeedDial';
 import { TripUnifiedSidebar } from '../../src/components/trip-workspace/TripUnifiedSidebar';
-import { DayOutput } from '../../src/types/domain';
+import { DayOutput, OptimizationResult, ScheduledPoi } from '../../src/types/domain';
+import type { TripTicket } from '../../src/hooks/useTripTickets';
+import { getHotelStayLabels, isSyntheticHotelAnchorPath } from '../../src/utils/hotelTimeline';
+
+function scheduledStop(id: string, category: string, start: string, end = start): ScheduledPoi {
+  return {
+    poi: { id, name: id, category, city: 'Paris', duration_mins: 0, cost_eur: 0, location: { latitude: 48.85, longitude: 2.35 } },
+    scheduled_start: start,
+    scheduled_end: end,
+  };
+}
+
+test('Plan keeps hotel departure and return separate from the configured stay dates', async ({ mount }) => {
+  const days = Array.from({ length: 4 }, (_, idx) => ({
+    day: idx + 1,
+    itinerary: {
+      path: [
+        scheduledStop('Hotel (Start)', 'hotel', '07:00'),
+        scheduledStop('Gallery', 'museum', '10:00', '11:30'),
+        scheduledStop('Hotel (End)', 'hotel', '17:50', '17:51'),
+      ],
+    },
+  }));
+  const itinerary: OptimizationResult = {
+    days,
+    metadata: { engine: 'test', version: '1', nodes_evaluated: 0 },
+    total_trip_cost: 0,
+    travel_constraints: {
+      booking_anchors: {
+        hotel: { check_in_date: '2028-02-02', check_in_time: '15:30', check_out_date: '2028-02-03', check_out_time: '10:45' },
+      },
+    },
+  };
+
+  const component = await mount(
+    <TripUnifiedSidebar
+      isOpen
+      onToggle={() => {}}
+      tripStartDate="2028-02-01"
+      days={days}
+      selectedDay={2}
+      onSelectDay={() => {}}
+      itinerary={itinerary}
+    />
+  );
+
+  await expect(component.getByText('Leave 07:00', { exact: true })).toBeVisible();
+  await expect(component.getByText('Back 17:50', { exact: true })).toBeVisible();
+  await expect(component.getByText('10:00 - 11:30', { exact: true })).toBeVisible();
+  await expect(component.getByText('07:00 - 07:00', { exact: true })).toHaveCount(0);
+  await expect(component.getByText('Check-in: 15:30', { exact: true })).toBeVisible();
+  await expect(component.getByText('Check-out: 10:45', { exact: true })).toHaveCount(0);
+});
+
+test('Plan collapses generated hotel anchors into one hotel without departure or return times', async ({ mount }) => {
+  const hotelStop = (start: string, id = 'hotel-base', name = 'Grand Hotel'): ScheduledPoi => ({
+    poi: {
+      id,
+      name,
+      category: 'hotel',
+      city: 'Paris',
+      duration_mins: 0,
+      cost_eur: 0,
+      location: { latitude: 48.85, longitude: 2.35 },
+    },
+    scheduled_start: start,
+    scheduled_end: start,
+  });
+  const days: DayOutput[] = [{
+    day: 1,
+    itinerary: { path: [hotelStop('09:00'), hotelStop('09:01')] },
+  }];
+
+  const component = await mount(
+    <TripUnifiedSidebar
+      isOpen
+      onToggle={() => {}}
+      tripStartDate="2028-02-01"
+      days={days}
+      selectedDay={1}
+      onSelectDay={() => {}}
+    />
+  );
+
+  await expect(component.getByTestId('poi-stop-card-hotel-base')).toHaveCount(1);
+  await expect(component.getByTestId('route-poi-connector')).toHaveCount(0);
+  await expect(component.getByText('Grand Hotel', { exact: true })).toHaveCount(1);
+  await expect(component.getByText('Leave 09:00', { exact: true })).toHaveCount(0);
+  await expect(component.getByText('Back 09:01', { exact: true })).toHaveCount(0);
+  await expect(component.getByText('09:00 - 09:01', { exact: true })).toHaveCount(0);
+  expect(isSyntheticHotelAnchorPath([hotelStop('09:00'), hotelStop('21:00')])).toBe(true);
+  expect(isSyntheticHotelAnchorPath([hotelStop('09:00', 'old-start'), hotelStop('09:01', 'old-end')])).toBe(true);
+  expect(isSyntheticHotelAnchorPath([hotelStop('09:00'), hotelStop('09:01', 'hotel-base', 'Airport Inn')])).toBe(false);
+  const lockedStop = { ...hotelStop('09:01'), locked: true };
+  expect(isSyntheticHotelAnchorPath([hotelStop('09:00'), lockedStop])).toBe(false);
+});
+
+test('Plan keeps lower-half drops between collapsed hotel anchors', async ({ mount }) => {
+  let updatedItinerary: OptimizationResult | null = null;
+  const days: DayOutput[] = [{
+    day: 1,
+    itinerary: { path: [scheduledStop('hotel-base', 'hotel', '09:00'), scheduledStop('hotel-base', 'hotel', '09:01')] },
+  }];
+
+  const component = await mount(
+    <TripUnifiedSidebar
+      isOpen
+      onToggle={() => {}}
+      destinationCity="Paris"
+      days={days}
+      selectedDay={1}
+      onSelectDay={() => {}}
+      itinerary={{ days, metadata: { engine: 'test', version: '1', nodes_evaluated: 0 }, total_trip_cost: 0 }}
+      onItineraryUpdate={(updated) => { updatedItinerary = updated; }}
+    />
+  );
+
+  const hotelCard = component.getByTestId('poi-stop-card-hotel-base');
+  await expect(hotelCard).toBeVisible();
+  await expect(component.getByTestId('route-poi-connector')).toHaveCount(0);
+
+  await hotelCard.evaluate((el) => {
+    const payload = JSON.stringify({
+      source: 'search',
+      poi: {
+        id: 'new-poi',
+        name: 'New POI',
+        category: 'attraction',
+        duration_mins: 60,
+        cost_eur: 0,
+        lat: 48.85,
+        lng: 2.35,
+      },
+    });
+    const dt = new DataTransfer();
+    dt.setData('application/paladio-poi', payload);
+    dt.setData('text/plain', payload);
+    const rect = el.getBoundingClientRect();
+    el.dispatchEvent(new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: dt,
+      clientY: rect.bottom - 1,
+    }));
+  });
+
+  await expect.poll(() => updatedItinerary?.days?.[0]?.itinerary?.path?.map((stop) => stop.poi?.id))
+    .toEqual(['hotel-base', 'new-poi', 'hotel-base']);
+});
+
+test('Plan appends a POI dropped on the collapsed hotel day append target', async ({ mount, page }) => {
+  let updatedItinerary: OptimizationResult | null = null;
+  const days: DayOutput[] = [{
+    day: 1,
+    itinerary: { path: [scheduledStop('hotel-base', 'hotel', '09:00'), scheduledStop('hotel-base', 'hotel', '09:01')] },
+  }];
+
+  const component = await mount(
+    <TripUnifiedSidebar
+      isOpen
+      onToggle={() => {}}
+      destinationCity="Paris"
+      days={days}
+      selectedDay={1}
+      onSelectDay={() => {}}
+      itinerary={{ days, metadata: { engine: 'test', version: '1', nodes_evaluated: 0 }, total_trip_cost: 0 }}
+      onItineraryUpdate={(updated) => { updatedItinerary = updated; }}
+    />
+  );
+
+  const appendTarget = component.getByTestId('route-day-append-drop-1');
+  await expect(appendTarget).toBeVisible();
+  await expect(component.getByTestId('route-poi-connector')).toHaveCount(0);
+
+  await appendTarget.evaluate((el) => {
+    const payload = JSON.stringify({
+      source: 'search',
+      poi: {
+        id: 'new-poi',
+        name: 'New POI',
+        category: 'attraction',
+        duration_mins: 60,
+        cost_eur: 0,
+        lat: 48.85,
+        lng: 2.35,
+      },
+    });
+    const dt = new DataTransfer();
+    dt.setData('application/paladio-poi', payload);
+    dt.setData('text/plain', payload);
+    el.dispatchEvent(new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: dt,
+    }));
+  });
+
+  await page.getByRole('button', { name: 'PROCEED' }).click();
+  await expect.poll(() => updatedItinerary?.days?.[0]?.itinerary?.path?.map((stop) => stop.poi?.id))
+    .toEqual(['hotel-base', 'hotel-base', 'new-poi']);
+});
+
+test('Plan shows both booking times once on a single day with an older wallet booking', async ({ mount, page }) => {
+  const tripId = 'legacy-hotel-trip';
+  await page.route(`**/trips/${tripId}/tickets?*`, (route) => route.fulfill({
+    json: [{
+      trip_id: tripId,
+      ticket_type: 'hotel',
+      title: 'Grand Hotel',
+      status: 'confirmed',
+      source: 'manual',
+      start_time: '2028-02-02T05:15:00Z',
+      start_tz: 'America/New_York',
+      end_time: '2028-02-03T02:30:00Z',
+      end_tz: 'America/New_York',
+    }],
+  }));
+  const days = [{ day: 1, itinerary: { path: [scheduledStop('Grand Hotel', 'hotel', '12:00')] } }];
+  const component = await mount(
+    <TripUnifiedSidebar
+      isOpen
+      onToggle={() => {}}
+      tripId={tripId}
+      tripStartDate="2028-02-02"
+      days={days}
+      selectedDay="all"
+      onSelectDay={() => {}}
+    />
+  );
+
+  const hotelCard = component.getByTestId('poi-stop-card-Grand Hotel');
+  await expect(hotelCard.getByText('12:00', { exact: true })).toBeVisible();
+  await expect(component.getByText('Check-in: 00:15', { exact: true })).toHaveCount(1);
+  await expect(component.getByText('Check-out: 21:30', { exact: true })).toHaveCount(1);
+  await expect(hotelCard.getByText(/Leave|Back|12:00 - 12:00/)).toHaveCount(0);
+});
+
+test('Hotel labels ignore a lone ticket for a different named hotel but keep the unknown-hotel fallback', () => {
+  const ticket: TripTicket = {
+    id: 'airport-inn',
+    trip_id: 'test-trip',
+    ticket_type: 'hotel',
+    title: 'Airport Inn',
+    status: 'confirmed',
+    source: 'manual',
+    start_time: '2028-02-02T15:00:00',
+    metadata: {},
+    user_modified: false,
+    visibility: 'trip',
+    pinned: false,
+    drift: false,
+    created_at: '2028-02-01T10:00:00Z',
+    updated_at: '2028-02-01T10:00:00Z',
+  };
+  const labelsFor = (hotelName: string, tickets = [ticket]) => getHotelStayLabels(
+    null,
+    [{ day: 1, itinerary: { path: [scheduledStop(hotelName, 'hotel', '12:00')] } }],
+    '2028-02-02',
+    tickets,
+    (key) => key,
+  );
+
+  expect(labelsFor('Grand Hotel').size).toBe(0);
+  expect(labelsFor('Hotel (Start)').get(1)).toEqual(['poi_detail.checkin_colon 15:00']);
+  expect(labelsFor('Hotel (Start)', [ticket, { ...ticket, id: 'grand-hotel', title: 'Grand Hotel' }]).size).toBe(0);
+});
+
+test('Plan omits unconfigured booking times and keeps a known check-out on the only hotel day', async ({ mount }) => {
+  const days: DayOutput[] = [
+    { day: 1, itinerary: { path: [scheduledStop('Airport', 'airport', '09:00', '10:00')] } },
+    { day: 2, itinerary: { path: [scheduledStop('Grand Hotel', 'hotel', '08:00')] } },
+  ];
+  const itinerary: OptimizationResult = {
+    days,
+    metadata: { engine: 'test', version: '1', nodes_evaluated: 0 },
+    total_trip_cost: 0,
+    hotel: { name: 'Grand Hotel', check_in_date: '2028-02-01', check_out_time: '11:30' },
+  };
+  const component = await mount(
+    <TripUnifiedSidebar
+      isOpen
+      onToggle={() => {}}
+      tripStartDate="2028-02-01"
+      days={days}
+      selectedDay={2}
+      onSelectDay={() => {}}
+      itinerary={itinerary}
+    />
+  );
+
+  await expect(component.getByText('Check-out: 11:30', { exact: true })).toBeVisible();
+  await expect(component.getByText(/Check-in:/)).toHaveCount(0);
+});
 
 test.describe('Trip Workspace Renovated Components', () => {
   test('TripWorkspaceHeader renders destination, tabs, and handles tab switching', async ({ mount }) => {
@@ -992,7 +1284,3 @@ test.describe('Trip Workspace Renovated Components', () => {
     });
   });
 });
-
-
-
-
