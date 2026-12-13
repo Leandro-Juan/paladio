@@ -43,12 +43,15 @@ target_link_options(paladio_engine_static PUBLIC
 
 # Python Module (paladio_core)
 if(PALADIO_BUILD_PYTHON)
-    FetchContent_Declare(
-        pybind11
-        GIT_REPOSITORY https://github.com/pybind/pybind11.git
-        GIT_TAG        v2.11.1
-    )
-    FetchContent_MakeAvailable(pybind11)
+    find_package(pybind11 2.11.1 CONFIG QUIET)
+    if(NOT pybind11_FOUND)
+        FetchContent_Declare(
+            pybind11
+            GIT_REPOSITORY https://github.com/pybind/pybind11.git
+            GIT_TAG        v2.11.1
+        )
+        FetchContent_MakeAvailable(pybind11)
+    endif()
 
     pybind11_add_module(paladio_core src/bindings.cpp)
     target_link_libraries(paladio_core PRIVATE paladio_engine_static)
@@ -62,17 +65,19 @@ if(PALADIO_BUILD_PYTHON)
     install(FILES src/paladio_core.pyi src/py.typed DESTINATION .)
 endif()
 
-# Installation rules for native C++ library and headers
-include(GNUInstallDirs)
-install(TARGETS paladio_engine_static
-    EXPORT paladio_targets
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
-install(DIRECTORY include/paladio
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-)
+# Installation rules for native C++ library and headers (skipped for Python wheel builds)
+if(NOT SKBUILD)
+    include(GNUInstallDirs)
+    install(TARGETS paladio_engine_static
+        EXPORT paladio_targets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+    install(DIRECTORY include/paladio
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+endif()
 
 # C++ Testing with GoogleTest
 if(PALADIO_BUILD_TESTS)

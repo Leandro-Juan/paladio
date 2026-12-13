@@ -61,7 +61,28 @@ cmake.version = ">=3.20"
 cmake.build-type = "Release"
 cmake.define.PALADIO_BUILD_TESTS = "OFF"
 cmake.define.PALADIO_BUILD_PYTHON = "ON"
+cmake.define.PYBIND11_FINDPYTHON = "ON"
 wheel.expand-macos-universal-tags = true
+sdist.exclude = [
+    ".github/**",
+    "assets/**",
+    "build/**",
+    "build_*/**",
+    "docs/**",
+    "mkdocs.yml",
+]
+
+[tool.cibuildwheel]
+skip = "pp* *-win32 *-manylinux_i686 *-musllinux*"
+test-extras = ["test"]
+test-command = "pytest {package}/tests/python -v"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "13.3" }
 
 [tool.pytest.ini_options]
 pythonpath = ["build"]
