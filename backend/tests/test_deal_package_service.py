@@ -6,7 +6,7 @@ Tests for Unified DealPackageService:
 """
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from app.db.models import (
@@ -42,15 +42,21 @@ async def test_deal_package_service_fallback_to_previous_day(db_session):
     db_session.add(user)
     await db_session.flush()
 
-    # 1. Setup alert MAD -> OPO
+    # 1. Setup alert MAD -> OPO with relative future dates
+    today = datetime.now(timezone.utc).date()
+    earliest = today + timedelta(days=1)
+    latest = today + timedelta(days=20)
+    out_date = today + timedelta(days=5)
+    ret_date = today + timedelta(days=8)
+
     alert_id = f"alert_{uid}"
     alert = DealWatchAlertModel(
         id=alert_id,
         user_id=user.id,
         origin_iata="MAD",
         destinations=["OPO"],
-        earliest_date=date(2026, 12, 1),
-        latest_date=date(2026, 12, 20),
+        earliest_date=earliest,
+        latest_date=latest,
         min_nights=2,
         max_nights=4,
         travelers=1,
@@ -90,20 +96,20 @@ async def test_deal_package_service_fallback_to_previous_day(db_session):
         asset_type="flight",
         origin_iata="MAD",
         destination_code="OPO",
-        depart_date=date(2026, 12, 10),
+        depart_date=out_date,
         base_price_cents=1999,
         source="ryanair",
         source_class="direct",
         source_observed_at=yesterday_dt,
         observed_at=yesterday_dt,
-        lead_time_days=28,
+        lead_time_days=5,
         content_hash=b"hash1",
         currency="EUR",
         metadata_json={
             "airline": "Ryanair",
             "flight_number": "FR5432",
-            "depart_local": "2026-12-10T14:30:00",
-            "arrival_local": "2026-12-10T15:45:00",
+            "depart_local": f"{out_date.isoformat()}T14:30:00",
+            "arrival_local": f"{out_date.isoformat()}T15:45:00",
             "deep_link": "https://www.ryanair.com/test-outbound",
         },
     )
@@ -112,20 +118,20 @@ async def test_deal_package_service_fallback_to_previous_day(db_session):
         asset_type="flight",
         origin_iata="OPO",
         destination_code="MAD",
-        depart_date=date(2026, 12, 13),
+        depart_date=ret_date,
         base_price_cents=2199,
         source="ryanair",
         source_class="direct",
         source_observed_at=yesterday_dt,
         observed_at=yesterday_dt,
-        lead_time_days=31,
+        lead_time_days=8,
         content_hash=b"hash2",
         currency="EUR",
         metadata_json={
             "airline": "Ryanair",
             "flight_number": "FR5433",
-            "depart_local": "2026-12-13T10:00:00",
-            "arrival_local": "2026-12-13T12:15:00",
+            "depart_local": f"{ret_date.isoformat()}T10:00:00",
+            "arrival_local": f"{ret_date.isoformat()}T12:15:00",
             "deep_link": "https://www.ryanair.com/test-inbound",
         },
     )
@@ -148,8 +154,8 @@ async def test_deal_package_service_fallback_to_previous_day(db_session):
         destination_code="OPO",
         provider="booking",
         scan_run_id="test-run",
-        check_in=date(2026, 12, 10),
-        check_out=date(2026, 12, 13),
+        check_in=out_date,
+        check_out=ret_date,
         nights=3,
         price_nightly_cents=7500,
         price_total_cents=22500,
@@ -174,8 +180,8 @@ async def test_deal_package_service_fallback_to_previous_day(db_session):
     # Verify origin/destination
     assert top["origin_iata"] == "MAD"
     assert top["destination_code"] == "OPO"
-    assert top["depart_date"] == "2026-12-10"
-    assert top["return_date"] == "2026-12-13"
+    assert top["depart_date"] == out_date.isoformat()
+    assert top["return_date"] == ret_date.isoformat()
     assert top["nights"] == 3
 
     # Verify outbound flight hours and URL
