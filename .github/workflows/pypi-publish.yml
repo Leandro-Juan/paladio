@@ -69,15 +69,10 @@ jobs:
 
   build-wheels:
     name: Build Wheels (${{ matrix.os }})
-    if: github.event_name != 'pull_request' || matrix.os == 'ubuntu-latest'
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - ubuntu-24.04-arm
-          - macos-15
-          - windows-latest
+        os: ${{ github.event_name == 'pull_request' && fromJson('["ubuntu-latest"]') || fromJson('["ubuntu-latest", "ubuntu-24.04-arm", "macos-15", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
