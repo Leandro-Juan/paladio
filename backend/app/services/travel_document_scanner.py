@@ -46,6 +46,7 @@ WIFI_SSID_LABEL = re.compile(
 WIFI_PASSWORD_LABEL = re.compile(
     r"(?im)^[ \t]*(?:(?:hotel[ \t-]+)?(?:wi[ \t-]?fi|wlan)(?:[ \t-]+(?:network|netzwerk))?[ \t-]*(?:password|passwort|pwd|passcode|key|schlüssel|schluessel)|(?:password|passwort|pwd|passcode|key|schlüssel|schluessel)(?:-[ \t-]*|[ \t]+(?:(?:for|of)(?:[ \t]+the)?[ \t-]+|-[ \t-]*)?)?(?:wi[ \t-]?fi|wlan))[ \t]*[:=][ \t]*([^\r\n]+)"
 )
+DEFAULT_OCR_LANGUAGES = "eng+spa"
 
 
 def detect_magic_type(content: bytes) -> str | None:
@@ -623,10 +624,15 @@ def extract_dates_from_text(text: str, trip_start_year: int = 2026) -> list[str]
     return found_dates
 
 
+def _configured_ocr_languages() -> str:
+    return (os.getenv("OCR_LANGUAGES") or "").strip() or DEFAULT_OCR_LANGUAGES
+
+
 def run_tesseract_ocr(img_bytes: bytes) -> str:
+    languages = _configured_ocr_languages()
     try:
         proc = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", "eng+spa"],
+            ["tesseract", "stdin", "stdout", "-l", languages],
             input=img_bytes,
             capture_output=True,
             timeout=15,
@@ -634,8 +640,11 @@ def run_tesseract_ocr(img_bytes: bytes) -> str:
         )
         if proc.returncode == 0:
             return proc.stdout.decode("utf-8", errors="replace")
-    except Exception:
-        pass
+        stderr = proc.stderr.decode("utf-8", errors="replace").strip()
+        if stderr:
+            logger.warning(f"Tesseract OCR with languages {languages} failed: {stderr}")
+    except Exception as e:
+        logger.debug(f"Tesseract OCR with languages {languages} failed: {e}")
 
     try:
         proc = subprocess.run(
@@ -776,6 +785,23 @@ def parse_flixbus_ticket(text: str, trip_start_year: int) -> TravelDocumentDraft
     )
 
 
+def _departure_hour_is_real(
+    text: str, dep_hour: str | None, dep_match: re.Match[str] | None
+) -> bool:
+    if not dep_hour:
+        return False
+    if dep_match is not None:
+        return True
+    # The fallback may pick a date fragment or amount. Only trust an
+    # unambiguous colon time that normalizes to the selected departure hour.
+    for token in re.findall(
+        r"\b([0-2]?\d:[0-5]\d(?:\s*(?:am|pm))?)\b", text, re.IGNORECASE
+    ):
+        if normalize_time_str(token) == dep_hour:
+            return True
+    return False
+
+
 def classify_text_document(
     text: str, trip_start_year: int = 2026
 ) -> TravelDocumentDraft:
@@ -826,6 +852,9 @@ def classify_text_document(
                     "flight_number": 0.95,
                 }
             )
+            if bcbp_parsed["flight_date"] and not dep_h:
+                # start_time falls back to 10:00 when the pass carries only a date.
+                conf["start_time"] = 0
             details, update_eligible = _flight_details_for_scan_update(text)
             return TravelDocumentDraft(
                 ticket_type="flight",
@@ -1301,6 +1330,9 @@ def classify_text_document(
 
         title = f"{flight_num or 'Flight'} {orig or orig_city or 'Flight'} → {dest or dest_city or 'Arrival'}"
         conf.update({"ticket_type": 0.85, "title": 0.8})
+        if date_found and not _departure_hour_is_real(text, dep_hour, dep_m):
+            # start_time is synthesized (10:00 or a non-departure token).
+            conf["start_time"] = 0
         details, update_eligible = _flight_details_for_scan_update(text)
         return TravelDocumentDraft(
             ticket_type="flight",
@@ -1522,6 +1554,12 @@ def classify_text_document(
         )
 
         conf.update({"ticket_type": 0.85, "title": 0.75})
+        if check_in_date and not lbl_cin_hour:
+            # check-in time falls back to 15:00 when only a date was extracted.
+            conf["start_time"] = 0
+        if check_out_date and not lbl_cout_hour:
+            # check-out time falls back to 11:00 when only a date was extracted.
+            conf["end_time"] = 0
         if access_code:
             conf["access_code"] = 0.95
         return TravelDocumentDraft(
@@ -1559,6 +1597,9 @@ def classify_text_document(
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         title = lines[0][:60] if lines else "Museum & Attraction Pass"
         conf.update({"ticket_type": 0.8, "title": 0.7})
+        if date_found:
+            # Rules-based attraction scans always synthesize 10:00 from the date.
+            conf["start_time"] = 0
         return TravelDocumentDraft(
             ticket_type="attraction",
             title=title,
@@ -1572,6 +1613,9 @@ def classify_text_document(
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         title = lines[0][:60] if lines else "Transit Ticket"
         conf.update({"ticket_type": 0.8, "title": 0.7})
+        if date_found:
+            # Rules-based transit scans always synthesize 08:00 from the date.
+            conf["start_time"] = 0
         return TravelDocumentDraft(
             ticket_type="transit",
             title=title,

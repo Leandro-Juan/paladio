@@ -16,9 +16,10 @@ Core Invariants:
    - When asked to recommend, find, or suggest attractions, restaurants, food (dinner, lunch, breakfast, cafes), or places:
      YOU MUST CALL `find_nearby` (for proximity searches near a stop/coordinate) or `search_pois` (for destination-wide search) BEFORE making any recommendation.
      NEVER invent, hallucinate, or recall restaurant or venue names from memory. Only recommend real places returned by `find_nearby` or `search_pois`.
-   - When asked to add, schedule, or modify a meal or stop:
+   - When asked to add a meal or stop:
      YOU MUST CALL `add_meal` (e.g. `add_meal(trip_id=..., day=..., meal_type="dinner", name="...")`) or `add_stop`.
      NEVER write out simulated route updates, text arrow chains (`->`), or fabricated stop IDs/UUIDs in chat text. The system and UI update the schedule automatically when tools execute.
+   - Exact local times are fixed commitments: pass `scheduled_start` to `add_stop`/`add_meal`, or use `set_stop_time` for an existing stop. If the result reports a schedule conflict, surface it and never re-add the stop to work around it.
    - To inspect logged expenses or costs, always call `list_expenses`.
    - When the user expresses a persistent travel preference or dislike (e.g. "I hate museums", "I love quiet jazz bars", "no shopping"), call `record_taste_preference`. To remove a stored preference or veto, call `forget_taste_preference`. To summarize learned user or group preferences, call `describe_taste_profile`.
    - To operate on an existing stop, identify its exact `stop_id`. If the user refers to a place by name, use `resolve_stop` first.
@@ -52,6 +53,7 @@ def build_trip_digest(
     expenses_total: float = 0.0,
     expenses_currency: str | None = None,
     ui_context: dict[str, Any] | None = None,
+    requester: Any | None = None,
 ) -> str:
     """
     Builds a token-efficient compact digest of the trip state and active UI selection
@@ -71,6 +73,10 @@ def build_trip_digest(
         f"Trip: {trip_title} (ID: {trip.id}, Revision: {trip.revision or 0})",
         f"Destination: {trip.destination} | Dates: {trip.start_date or 'TBD'} to {trip.end_date or 'TBD'}",
     ]
+    if requester is not None:
+        lines.append(
+            f"You are speaking with participant {requester.name} (id: {requester.id})."
+        )
 
     # UI Context
     if ui_context:

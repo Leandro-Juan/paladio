@@ -6,12 +6,69 @@ from mcp.server.fastmcp import Context
 
 from app.api.pois import get_poi_details as api_get_poi_details
 from app.application.trip_editing.itinerary_editor import ItineraryEditor
+from app.application.trip_editing.time_utils import (
+    format_clock_minutes,
+    parse_explicit_clock_minutes,
+    parse_legacy_clock_minutes,
+)
 from app.application.trip_editing.trip_service import TripService
 from app.core.access import TripAccessLevel
+from app.domain.schemas.itinerary_document import DayPlan, Stop
 from app.mcp.audit import log_agent_action
 from app.mcp.context import get_user_context
 from app.mcp.proposals import create_proposal
 from app.mcp.schemas import ToolResult
+
+_ANCHOR_CATEGORIES = {"hotel", "lodging", "flight", "airport"}
+
+
+def _stop_poi(stop: Stop) -> dict[str, Any]:
+    return stop.poi if isinstance(stop.poi, dict) else {}
+
+
+def _stop_name(stop: Stop) -> str:
+    """Canonical POI name, with legacy flat stop fields as fallback."""
+    return _stop_poi(stop).get("name") or getattr(stop, "name", None) or "Stop"
+
+
+def _stop_category(stop: Stop) -> str:
+    category = _stop_poi(stop).get("category") or getattr(stop, "category", None)
+    return str(category).strip().lower() if category else ""
+
+
+def _is_stop_locked(stop: Stop, day_plan: DayPlan, stop_id: str) -> bool:
+    poi = _stop_poi(stop)
+    return bool(
+        stop.is_locked
+        or stop.is_fixed
+        or getattr(stop, "locked", False)
+        or poi.get("is_locked")
+        or poi.get("is_fixed")
+        or poi.get("locked")
+        or stop_id in (day_plan.locked_stops or [])
+    )
+
+
+def _stop_window(stop: Any) -> str:
+    start = getattr(stop, "scheduled_start", None)
+    end = getattr(stop, "scheduled_end", None)
+    if start and end:
+        return f"{start}-{end}"
+    return str(start or "TBD")
+
+
+def _persisted_stop(change_set: Any, stop_id: str | None) -> Any:
+    if change_set.document is None or not stop_id:
+        return None
+    _, _, stop = change_set.document.find_stop(stop_id)
+    return stop
+
+
+def _overlap_warning(change_set: Any, day: int | None) -> Any:
+    for warning in change_set.warnings:
+        if warning.code == "SCHEDULE_OVERLAP" and warning.day == day:
+            return warning
+    return None
 
 
 async def add_stop(
@@ -32,9 +89,19 @@ async def add_stop(
     """
     Adds a stop to a specific day in the itinerary.
     Can add an existing catalog POI via poi_id, or a custom stop via name and lat/lon.
+    An explicit scheduled_start pins that exact local time and places the stop
+    chronologically when auto_place is enabled.
     """
     u_ctx = await get_user_context(ctx)
     await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
+
+    requested_mins = parse_explicit_clock_minutes(scheduled_start)
+    if scheduled_start is not None and requested_mins is None:
+        return ToolResult(
+            ok=False,
+            summary="scheduled_start must be a valid HH:MM local time or minute integer.",
+            error=f"Invalid scheduled_start: {scheduled_start!r}",
+        )
 
     poi_dict: dict[str, Any] = {}
     if poi_id:
@@ -71,24 +138,41 @@ async def add_stop(
         }
 
     def _mutation(doc):
-        # Auto-place: if after_stop_id is omitted and auto_place is True, place at end of daytime stops
-        resolved_after = after_stop_id
-        if not resolved_after and auto_place:
-            for d in doc.days:
-                if d.day == day and d.itinerary.path:
-                    resolved_after = d.itinerary.path[-1].stop_id
-                    break
+        # Auto-place: append flexible stops, but insert explicit times chronologically.
+        insert_index = None
+        for d in doc.days:
+            if d.day != day:
+                continue
+            path = d.itinerary.path
+            insert_index = len(path)
+            if after_stop_id:
+                for idx, existing in enumerate(path):
+                    if existing.stop_id == after_stop_id:
+                        insert_index = idx + 1
+                        break
+            elif auto_place and requested_mins is not None:
+                for idx, existing in enumerate(path):
+                    existing_start = parse_legacy_clock_minutes(
+                        existing.scheduled_start
+                    )
+                    if existing_start is not None and existing_start > requested_mins:
+                        insert_index = idx
+                        break
+            break
 
-        return ItineraryEditor.add_stop(
+        change_set, _ = ItineraryEditor.add_stop(
             doc=doc,
             day=day,
             poi=poi_dict,
-            after_stop_id=resolved_after,
             duration_mins=duration_mins,
             custom_stop=bool(not poi_id),
             notes=notes,
-            scheduled_start=scheduled_start,
+            scheduled_start=format_clock_minutes(requested_mins)
+            if requested_mins is not None
+            else None,
+            insert_index=insert_index,
         )
+        return change_set
 
     poi_name = poi_dict.get("name") or "New Stop"
     change_set, _ = await TripService.apply_mutation(
@@ -99,6 +183,14 @@ async def add_stop(
         session=u_ctx.session,
     )
 
+    if not change_set.ok:
+        return ToolResult(
+            ok=False,
+            summary=change_set.summary,
+            error=change_set.summary,
+            change_set=change_set.model_dump(),
+        )
+
     await log_agent_action(
         session=u_ctx.session,
         tool="add_stop",
@@ -108,9 +200,16 @@ async def add_stop(
         args={"trip_id": trip_id, "day": day, "poi_id": poi_id, "name": poi_name},
     )
 
+    new_stop_id = change_set.changes[0].stop_id if change_set.changes else None
+    persisted = _persisted_stop(change_set, new_stop_id)
+    summary = f"Added '{poi_name}' to Day {day} at {_stop_window(persisted)}."
+    overlap = _overlap_warning(change_set, day)
+    if overlap:
+        summary += f" Conflict: {overlap.message}"
+
     return ToolResult(
         ok=True,
-        summary=f"Added '{poi_name}' to Day {day} successfully.",
+        summary=summary,
         change_set=change_set.model_dump(),
     )
 
@@ -129,6 +228,7 @@ async def remove_stop(
     await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
+    checked_revision = trip.revision if trip.revision is not None else 0
     doc = TripService.get_document(trip)
 
     d_idx, _, target_stop = doc.find_stop(stop_id)
@@ -140,15 +240,19 @@ async def remove_stop(
         )
 
     # Check Tier C condition
-    is_anchor = getattr(
-        target_stop, "is_flight_anchor", False
-    ) or target_stop.category in ("hotel", "lodging", "flight", "airport")
-    is_locked = getattr(target_stop, "is_locked", False)
+    poi = _stop_poi(target_stop)
+    is_anchor = bool(
+        getattr(target_stop, "is_flight_anchor", False)
+        or poi.get("is_flight_anchor")
+        or _stop_category(target_stop) in _ANCHOR_CATEGORIES
+    )
+    is_locked = _is_stop_locked(target_stop, doc.days[d_idx], stop_id)
+    stop_name = _stop_name(target_stop)
 
     if (is_anchor or is_locked) and not confirmed:
         reason = "a locked stop" if is_locked else "a flight or lodging anchor"
         summary = (
-            f"Stop '{target_stop.name}' on Day {doc.days[d_idx].day} is {reason}. "
+            f"Stop '{stop_name}' on Day {doc.days[d_idx].day} is {reason}. "
             "Removing it may disrupt dependencies. Please confirm removal."
         )
         proposal = await create_proposal(
@@ -168,10 +272,13 @@ async def remove_stop(
     def _mutation(d):
         return ItineraryEditor.remove_stop(d, stop_id)
 
-    change_set, _ = await TripService.apply_mutation(
+    # Lock the row so expected_revision holds through commit.
+    await u_ctx.session.refresh(trip, with_for_update=True)
+    change_set = await TripService.apply_mutation(
         trip_id=trip_id,
         mutation_fn=_mutation,
-        summary=f"Removed stop '{target_stop.name}'",
+        expected_revision=checked_revision,
+        summary=f"Removed stop '{stop_name}'",
         user=u_ctx.user,
         session=u_ctx.session,
     )
@@ -187,7 +294,7 @@ async def remove_stop(
 
     return ToolResult(
         ok=True,
-        summary=f"Removed stop '{target_stop.name}' from Day {doc.days[d_idx].day}.",
+        summary=f"Removed stop '{stop_name}' from Day {doc.days[d_idx].day}.",
         change_set=change_set.model_dump(),
     )
 
@@ -344,15 +451,41 @@ async def set_stop_time(
 ) -> ToolResult:
     """
     Pins a specific start time for a stop and locks it as a fixed point.
+    An optional scheduled_end preserves the exact time window and its duration.
     """
     u_ctx = await get_user_context(ctx)
     await u_ctx.check_access(trip_id, TripAccessLevel.EDITOR)
+
+    start_mins = parse_explicit_clock_minutes(scheduled_start)
+    if start_mins is None:
+        return ToolResult(
+            ok=False,
+            summary="scheduled_start must be a valid HH:MM local time or minute integer.",
+            error=f"Invalid scheduled_start: {scheduled_start!r}",
+        )
+    end_mins = (
+        parse_explicit_clock_minutes(scheduled_end)
+        if scheduled_end is not None
+        else None
+    )
+    if scheduled_end is not None and end_mins is None:
+        return ToolResult(
+            ok=False,
+            summary="scheduled_end must be a valid HH:MM local time or minute integer.",
+            error=f"Invalid scheduled_end: {scheduled_end!r}",
+        )
+    if end_mins is not None and end_mins <= start_mins:
+        return ToolResult(
+            ok=False,
+            summary="scheduled_end must be after scheduled_start.",
+            error=f"Invalid window: {scheduled_start!r}-{scheduled_end!r}",
+        )
 
     def _mutation(doc):
         return ItineraryEditor.set_stop_time(
             doc=doc,
             stop_id=stop_id,
-            scheduled_start=scheduled_start,
+            scheduled_start=format_clock_minutes(start_mins),
             scheduled_end=scheduled_end,
             lock=lock,
         )
@@ -364,6 +497,14 @@ async def set_stop_time(
         user=u_ctx.user,
         session=u_ctx.session,
     )
+
+    if not change_set.ok:
+        return ToolResult(
+            ok=False,
+            summary=change_set.summary,
+            error=change_set.summary,
+            change_set=change_set.model_dump(),
+        )
 
     await log_agent_action(
         session=u_ctx.session,
@@ -378,9 +519,17 @@ async def set_stop_time(
         },
     )
 
+    persisted = _persisted_stop(change_set, stop_id)
+    stop_name = (persisted.poi or {}).get("name") if persisted else "stop"
+    summary = f"Set '{stop_name}' to {_stop_window(persisted)} (locked={lock})."
+    changed_day = change_set.changes[0].day if change_set.changes else None
+    overlap = _overlap_warning(change_set, changed_day)
+    if overlap:
+        summary += f" Conflict: {overlap.message}"
+
     return ToolResult(
         ok=True,
-        summary=f"Set stop time to {scheduled_start} (locked={lock}).",
+        summary=summary,
         change_set=change_set.model_dump(),
     )
 
