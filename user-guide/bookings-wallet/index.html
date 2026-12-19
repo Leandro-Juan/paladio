@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/logo-white.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../css/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1893,6 +1893,7 @@
 <li>Drag and drop <code>PDF</code>, <code>PNG</code>, <code>JPG</code>, <code>JPEG</code>, <code>WEBP</code>, <code>TXT</code>, or Apple Wallet <code>.pkpass</code> files into <code>WalletDropzone</code>, or click <strong>+ ADD PASS</strong> to enter details manually or paste raw email confirmation text.</li>
 <li>Review every extracted field (flight carrier, route, departure/arrival timestamps, PNR, seat, terminal/gate, venue, and decoded barcode payload) inside <code>ScanReviewModal</code>.</li>
 <li>Confirm the draft to save it to <code>trip_tickets</code> and attach original uploaded files to <code>trip_ticket_attachments</code> (persisted on disk under <code>WALLET_STORAGE_DIR</code>).</li>
+<li>When a document matches an existing ticket, review each field before saving: missing details are preselected, changes to existing values stay unchecked, and confirming with none selected only attaches the file.</li>
 </ol>
 <h2 id="supported-ticket-categories-and-specialized-cards">Supported ticket categories and specialized cards<a class="headerlink" href="#supported-ticket-categories-and-specialized-cards" title="Permanent link">&para;</a></h2>
 <p><code>TripWalletView</code> renders tailored cards per booking category, tracks the next scheduled travel event in <code>WalletUpNext</code>, and surfaces gate or transit advisories automatically.</p>
