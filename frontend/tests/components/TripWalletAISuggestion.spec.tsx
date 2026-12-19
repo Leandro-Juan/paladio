@@ -78,7 +78,7 @@ test('AI ticket suggestion is advisory until the user selects it', async ({ moun
   });
 
   await mount(<TripWalletView tripId="trip-1" itinerary={null} />);
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[type="file"]').first().setInputFiles({
     name: 'hotel.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF hotel'),

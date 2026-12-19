@@ -8,13 +8,18 @@ import uuid
 from collections.abc import AsyncGenerator
 from contextlib import suppress
 from typing import Any
+from urllib.parse import urlsplit
 
+from httpx import Timeout
+from openai import DEFAULT_TIMEOUT, AsyncOpenAI
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.ollama import OllamaModel
+from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.tool_manager import ToolManager
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.events import AgentServerEvent
@@ -25,19 +30,47 @@ from app.agent.session import (
     get_session_history,
     release_turn_lock,
 )
-from app.agent.toolsets import detect_domain_toolsets, get_allowed_tool_names
+from app.agent.toolsets import (
+    detect_domain_toolsets,
+    get_allowed_tool_names,
+    get_domains_for_tools,
+)
 from app.application.trip_editing.expense_service import ExpenseService
 from app.application.trip_editing.trip_service import TripService
 from app.application.trip_editing.validation import ItineraryValidator
-from app.db.models import UserModel
+from app.db.models import TripParticipantModel, UserModel
 from app.domain.schemas.itinerary_document import read_trip_budget
 from app.engine.currency import convert_currency
 from app.mcp.context import with_user_context
 from app.mcp.server import mcp
+from app.mcp.tools.context_info import TOOLSETS
 from app.services.hardware_service import HardwareService
 from app.services.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
+
+
+def _trip_agent_connect_timeout(model: Any) -> Timeout | None:
+    """Widen only the SDK's default connect window for HTTPS OpenAI SDK models."""
+    if not isinstance(model, OpenAIChatModel):
+        return None
+    if model.settings and "timeout" in model.settings:
+        return None
+    if urlsplit(model.base_url).scheme != "https":
+        return None
+    client = model.client
+    if not isinstance(client, AsyncOpenAI):
+        return None
+    timeout = client.timeout
+    if timeout != DEFAULT_TIMEOUT or timeout.connect != 5.0:
+        return None
+    # A scalar request timeout is capped at the client's connect default.
+    return Timeout(
+        connect=12.0,
+        read=timeout.read,
+        write=timeout.write,
+        pool=timeout.pool,
+    )
 
 
 def _sum_expenses_in_currency(expenses: list[Any], currency: str) -> float:
@@ -46,6 +79,13 @@ def _sum_expenses_in_currency(expenses: list[Any], currency: str) -> float:
         convert_currency(float(expense.amount), expense.currency or "EUR", currency)
         for expense in expenses
     )
+
+
+def _carryover_domains(history: list[dict[str, Any]]) -> set[str]:
+    """Returns the domains that were loaded or used in the previous turn."""
+    if not history:
+        return set()
+    return set(history[-1].get("metadata", {}).get("active_domains", []))
 
 
 class InstrumentedMCPToolset(MCPToolset):
@@ -70,6 +110,7 @@ class InstrumentedMCPToolset(MCPToolset):
         self.turn_id = turn_id
         self.tools_called = tools_called
         self.allowed_tool_names = allowed_tool_names
+        self.loaded_toolsets: set[str] = set()
         self.trip_id = trip_id
         self.cancel_event = cancel_event
 
@@ -162,6 +203,15 @@ class InstrumentedMCPToolset(MCPToolset):
         proposal = res_data.get("proposal")
         data = res_data.get("data")
         error_msg = res_data.get("error")
+
+        if (
+            name == "load_toolset"
+            and ok
+            and isinstance(data, dict)
+            and data.get("toolset") in TOOLSETS
+        ):
+            self.allowed_tool_names.update(TOOLSETS[data["toolset"]])
+            self.loaded_toolsets.add(data["toolset"])
 
         # 2. Emit proposal event if Tier C action requires user approval
         if proposal and isinstance(proposal, dict):
@@ -301,6 +351,15 @@ class TripAgentRunner:
             )
 
             # 2. Build system prompt and trip digest
+            requester_result = await session.execute(
+                select(TripParticipantModel)
+                .where(
+                    TripParticipantModel.trip_id == trip_id,
+                    TripParticipantModel.user_id == user.id,
+                )
+                .limit(1)
+            )
+            requester = requester_result.scalars().first()
             system_prompt = build_system_prompt(trip_id=trip_id)
             digest = build_trip_digest(
                 doc=doc,
@@ -309,10 +368,13 @@ class TripAgentRunner:
                 expenses_total=total_spent,
                 expenses_currency=expenses_currency,
                 ui_context=ui_context,
+                requester=requester,
             )
 
-            # 3. Dynamic domain toolset selection
-            detected_domains = detect_domain_toolsets(user_message)
+            # 3. Dynamic domain selection: keywords now, domains used last turn next
+            history = await get_session_history(trip_id, user.id)
+            previous_domains = _carryover_domains(history)
+            detected_domains = detect_domain_toolsets(user_message) | previous_domains
             allowed_tool_names = get_allowed_tool_names(detected_domains)
 
             # 4. Build instrumented MCP toolset
@@ -329,8 +391,7 @@ class TripAgentRunner:
                 lambda ctx, t: t.name in allowed_tool_names
             )
 
-            # 5. Fetch previous session history from Redis
-            history = await get_session_history(trip_id, user.id)
+            # 5. Build recent conversation context
             history_prompt = ""
             if history:
                 prev_lines = ["--- RECENT CONVERSATION ---"]
@@ -355,6 +416,9 @@ class TripAgentRunner:
             model_settings_kwargs: dict[str, Any] = {
                 "max_tokens": max_tokens,
             }
+            connect_timeout = _trip_agent_connect_timeout(active_model)
+            if connect_timeout is not None:
+                model_settings_kwargs["timeout"] = connect_timeout
             if not isinstance(active_model, GoogleModel):
                 model_settings_kwargs["parallel_tool_calls"] = False
             if (
@@ -448,7 +512,16 @@ class TripAgentRunner:
 
             # Save to Redis session thread
             await append_session_message(trip_id, user.id, "user", user_message)
-            await append_session_message(trip_id, user.id, "assistant", final_text)
+            active_domains = toolset.loaded_toolsets | get_domains_for_tools(
+                tools_called
+            )
+            await append_session_message(
+                trip_id,
+                user.id,
+                "assistant",
+                final_text,
+                metadata={"active_domains": sorted(active_domains)},
+            )
 
             yield AgentServerEvent(
                 event="turn_done",
