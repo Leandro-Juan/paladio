@@ -1,8 +1,22 @@
 import { test, expect } from '@playwright/test';
 import { mockPaladioWebSocket } from './test-utils';
 
+function futureDate(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 test.describe('Dashboard Renovation 4-Quadrant Operational Cockpit', () => {
   test('renders top row (Trip + Star) and bottom row (Best Offer Square + 3 Recommended POI Cards)', async ({ page }) => {
+    const tripStart = futureDate(30);
+    const tripEnd = futureDate(35);
+    const dealDepart = futureDate(20);
+    const dealArrival = futureDate(21);
+    const dealReturn = futureDate(25);
+    const dealReturnArrival = futureDate(26);
+
     await mockPaladioWebSocket(page);
 
     await page.addInitScript(() => {
@@ -40,8 +54,8 @@ test.describe('Dashboard Renovation 4-Quadrant Operational Cockpit', () => {
     const mockTripSwissAlps = {
       id: 'trip-swiss-alps',
       destination: 'Zermatt',
-      start_date: '2026-12-10',
-      end_date: '2026-12-15',
+      start_date: tripStart,
+      end_date: tripEnd,
       itinerary_data: {
         photos: ['https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?w=800'],
         days: [
@@ -198,8 +212,8 @@ test.describe('Dashboard Renovation 4-Quadrant Operational Cockpit', () => {
             origin_iata: 'MAD',
             destination_code: 'TYO',
             destination_name: 'Tokyo',
-            earliest_date: '2026-11-15',
-            latest_date: '2026-11-20',
+            earliest_date: dealDepart,
+            latest_date: dealReturn,
             is_active: true,
             status: 'DEAL',
             current_price_eur: 420,
@@ -224,8 +238,8 @@ test.describe('Dashboard Renovation 4-Quadrant Operational Cockpit', () => {
             destination_code: 'TYO',
             origin_name: 'Madrid',
             destination_name: 'Tokyo',
-            depart_date: '2026-11-15',
-            return_date: '2026-11-20',
+            depart_date: dealDepart,
+            return_date: dealReturn,
             nights: 5,
             total_price_eur: 420,
             baseline_median_eur: 650,
@@ -239,15 +253,15 @@ test.describe('Dashboard Renovation 4-Quadrant Operational Cockpit', () => {
               airline: 'Iberia',
               flight_number: 'IB6801',
               landed_price_eur: 160,
-              depart_time: '2026-11-15T10:00:00',
-              arrival_time: '2026-11-16T08:00:00',
+              depart_time: `${dealDepart}T10:00:00`,
+              arrival_time: `${dealArrival}T08:00:00`,
             },
             return_flight: {
               airline: 'Iberia',
               flight_number: 'IB6802',
               landed_price_eur: 120,
-              depart_time: '2026-11-20T14:00:00',
-              arrival_time: '2026-11-21T10:00:00',
+              depart_time: `${dealReturn}T14:00:00`,
+              arrival_time: `${dealReturnArrival}T10:00:00`,
             },
             lodging: {
               property_name: 'Shinjuku Granbell',
@@ -510,8 +524,8 @@ test.describe('Dashboard Renovation 4-Quadrant Operational Cockpit', () => {
     const mockTripSwissAlps = {
       id: 'trip-swiss-alps',
       destination: 'Zermatt',
-      start_date: '2026-12-10',
-      end_date: '2026-12-15',
+      start_date: futureDate(30),
+      end_date: futureDate(35),
       itinerary_data: { days: [] },
     };
 
