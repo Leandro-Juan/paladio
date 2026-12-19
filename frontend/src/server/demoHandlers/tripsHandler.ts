@@ -91,6 +91,269 @@ function appendTripRevision(
   session.revisionsByTrip[tripId] = [revItem, ...list];
 }
 
+const EXCLUDED_DASHBOARD_STATUSES = new Set(['deal_proposal', 'superseded', 'discarded']);
+const TRANSIT_CATEGORY_TOKENS = ['TRANSIT', 'AIRPORT', 'STATION', 'HOTEL'];
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function cleanStr(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function extractPhotoUrl(value: unknown): string | undefined {
+  if (typeof value === 'string') return cleanStr(value);
+  const obj = asRecord(value);
+  return cleanStr(obj.url) ?? cleanStr(obj.thumbnail_url) ?? cleanStr(obj.photo_url);
+}
+
+function extractDays(itineraryData: unknown): Array<Record<string, unknown>> {
+  const days = asRecord(itineraryData).days;
+  return Array.isArray(days) ? days.map(asRecord) : [];
+}
+
+function extractPathPois(itineraryData: unknown): Array<Record<string, unknown>> {
+  const pois: Array<Record<string, unknown>> = [];
+  for (const day of extractDays(itineraryData)) {
+    const path = asRecord(day.itinerary).path;
+    if (!Array.isArray(path)) continue;
+    for (const stop of path) {
+      const poi = asRecord(stop).poi;
+      if (poi && typeof poi === 'object' && !Array.isArray(poi)) {
+        pois.push(poi as Record<string, unknown>);
+      }
+    }
+  }
+  return pois;
+}
+
+function extractPoiCoords(poi: Record<string, unknown>): { lat?: number; lng?: number } {
+  const location = asRecord(poi.location);
+  const lat =
+    finiteNumber(poi.lat) ??
+    finiteNumber(poi.latitude) ??
+    finiteNumber(location.latitude) ??
+    finiteNumber(location.lat);
+  const lng =
+    finiteNumber(poi.lng) ??
+    finiteNumber(poi.longitude) ??
+    finiteNumber(location.longitude) ??
+    finiteNumber(location.lng);
+  return { lat, lng };
+}
+
+function summarizeDemoItinerary(
+  itineraryData: unknown,
+  opts: { includeItineraryPois: boolean; fallbackTitle?: string }
+): Record<string, unknown> {
+  const itin = asRecord(itineraryData);
+  const constraints = asRecord(itin.travel_constraints);
+  const manualConstraints = asRecord(itin.manual_constraints);
+  const days = extractDays(itin);
+
+  let waypointsCount = 0;
+  if (Array.isArray(itineraryData)) {
+    waypointsCount = itineraryData.length;
+  } else {
+    for (const day of days) {
+      const path = asRecord(day.itinerary).path;
+      if (Array.isArray(path)) waypointsCount += path.length;
+    }
+  }
+
+  const title =
+    cleanStr(itin.title) ??
+    cleanStr(manualConstraints.title) ??
+    cleanStr(constraints.title) ??
+    cleanStr(itin.destination) ??
+    cleanStr(opts.fallbackTitle) ??
+    'Expedition';
+
+  const rawTotalCost = finiteNumber(itin.total_trip_cost);
+  const totalTripCost = rawTotalCost !== undefined && rawTotalCost > 0 ? rawTotalCost : undefined;
+  const budgetAmount = finiteNumber(constraints.budget);
+  const rawCurrency = cleanStr(constraints.currency);
+  const budgetCurrency = rawCurrency && /^[A-Za-z]{3}$/.test(rawCurrency) ? rawCurrency.toUpperCase() : undefined;
+
+  let coverPhoto: string | undefined;
+  if (Array.isArray(itin.photos)) {
+    for (const photo of itin.photos) {
+      coverPhoto = extractPhotoUrl(photo);
+      if (coverPhoto) break;
+    }
+  }
+  coverPhoto ??= extractPhotoUrl(itin.cover_photo) ?? extractPhotoUrl(itin.photo_url);
+  if (!coverPhoto) {
+    for (const poi of extractPathPois(itin)) {
+      coverPhoto = extractPhotoUrl(poi.photo_url) ?? extractPhotoUrl(poi.thumbnail_url);
+      if (coverPhoto) break;
+    }
+  }
+
+  let returnTime: string | undefined;
+  if (days.length > 0) {
+    const lastDay = days[days.length - 1];
+    const flightInfo = asRecord(lastDay.flight_info);
+    returnTime = cleanStr(flightInfo.arrival_time) ?? cleanStr(flightInfo.departure_time);
+    if (!returnTime) {
+      const path = asRecord(lastDay.itinerary).path;
+      if (Array.isArray(path) && path.length > 0) {
+        const lastStop = asRecord(path[path.length - 1]);
+        returnTime = cleanStr(lastStop.departure_time) ?? cleanStr(lastStop.arrival_time);
+      }
+    }
+  }
+
+  const summary: Record<string, unknown> = {
+    title,
+    waypoints_count: waypointsCount,
+  };
+  if (totalTripCost !== undefined) summary.total_trip_cost = totalTripCost;
+  if (budgetAmount !== undefined) summary.budget_amount = budgetAmount;
+  if (budgetCurrency !== undefined) summary.budget_currency = budgetCurrency;
+  const pace = cleanStr(constraints.pace);
+  if (pace !== undefined) summary.pace = pace;
+  if (coverPhoto !== undefined) summary.cover_photo = coverPhoto;
+  if (returnTime !== undefined) summary.return_time = returnTime;
+
+  if (opts.includeItineraryPois) {
+    const itineraryPois: Array<Record<string, unknown>> = [];
+    const seen = new Set<string>();
+    for (const poi of extractPathPois(itin)) {
+      const name = cleanStr(poi.name);
+      if (!name) continue;
+      const poiId = cleanStr(poi.id);
+      const key = `${poiId || ''}\0${name.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const location = asRecord(poi.location);
+      const { lat, lng } = extractPoiCoords(poi);
+      const entry: Record<string, unknown> = { name };
+      if (poiId !== undefined) entry.id = poiId;
+      const category = cleanStr(poi.category);
+      if (category !== undefined) entry.category = category;
+      const city = cleanStr(poi.city) ?? cleanStr(location.city);
+      if (city !== undefined) entry.city = city;
+      const country = cleanStr(poi.country) ?? cleanStr(location.country);
+      if (country !== undefined) entry.country = country;
+      const description = cleanStr(poi.description);
+      if (description !== undefined) entry.description = description;
+      const photoUrl = extractPhotoUrl(poi.photo_url) ?? extractPhotoUrl(poi.thumbnail_url);
+      if (photoUrl !== undefined) entry.photo_url = photoUrl;
+      const formattedAddress = cleanStr(poi.formatted_address) ?? cleanStr(poi.address);
+      if (formattedAddress !== undefined) entry.formatted_address = formattedAddress;
+      if (lat !== undefined) entry.lat = lat;
+      if (lng !== undefined) entry.lng = lng;
+      const durationMins = finiteNumber(poi.duration_mins ?? poi.durationMins);
+      if (durationMins !== undefined) entry.duration_mins = durationMins;
+      const costEur = finiteNumber(poi.cost_eur ?? poi.costEur);
+      if (costEur !== undefined) entry.cost_eur = costEur;
+      itineraryPois.push(entry);
+    }
+    summary.itinerary_pois = itineraryPois;
+  }
+
+  return summary;
+}
+
+function buildDemoRecommendationPool(
+  trips: Array<Record<string, unknown>>,
+  limit: number
+): { visited_keys: string[]; recommendations: Array<Record<string, unknown>> } {
+  const visitedKeys = new Set<string>();
+  for (const trip of trips) {
+    for (const poi of extractPathPois(trip.itinerary_data)) {
+      const poiId = cleanStr(poi.id);
+      const name = cleanStr(poi.name);
+      if (poiId) visitedKeys.add(poiId.toLowerCase());
+      if (name) visitedKeys.add(name.toLowerCase());
+    }
+  }
+
+  const recommendations: Array<Record<string, unknown>> = [];
+  const seenNames = new Set<string>();
+  for (const trip of trips) {
+    const itin = asRecord(trip.itinerary_data);
+    const tripId = cleanStr(trip.id);
+    const destination = cleanStr(trip.destination);
+    const pools: unknown[] = [
+      itin.candidates,
+      itin.recommendations,
+      itin.discovered_pois,
+      itin.unselected_pois,
+      itin.dropped_pois,
+    ];
+    for (const day of extractDays(itin)) {
+      pools.push(day.zone_candidates, day.dropped_pois);
+    }
+
+    for (const pool of pools) {
+      if (!Array.isArray(pool)) continue;
+      for (const item of pool) {
+        const itemObj = asRecord(item);
+        const poi = itemObj.poi && typeof itemObj.poi === 'object' && !Array.isArray(itemObj.poi)
+          ? (itemObj.poi as Record<string, unknown>)
+          : itemObj;
+        const name = cleanStr(poi.name);
+        if (!name) continue;
+        const poiId = cleanStr(poi.id);
+        const nameKey = name.toLowerCase();
+        if (visitedKeys.has(nameKey) || (poiId && visitedKeys.has(poiId.toLowerCase()))) continue;
+        const category = cleanStr(poi.category) ?? '';
+        const upperCategory = category.toUpperCase();
+        if (TRANSIT_CATEGORY_TOKENS.some((token) => upperCategory.includes(token))) continue;
+        if (seenNames.has(nameKey)) continue;
+        seenNames.add(nameKey);
+
+        const location = asRecord(poi.location);
+        const scoring = asRecord(poi.scoring);
+        const { lat, lng } = extractPoiCoords(poi);
+        const tasteMatch =
+          finiteNumber(poi.taste_match) ??
+          finiteNumber(poi.similarity) ??
+          finiteNumber(scoring.taste_match) ??
+          finiteNumber(scoring.similarity);
+
+        const entry: Record<string, unknown> = { name };
+        if (poiId !== undefined) entry.id = poiId;
+        const city = cleanStr(poi.city) ?? cleanStr(location.city) ?? destination;
+        if (city !== undefined) entry.city = city;
+        if (category) entry.category = category;
+        const description = cleanStr(poi.description);
+        if (description !== undefined) entry.description = description;
+        const photoUrl = extractPhotoUrl(poi.photo_url) ?? extractPhotoUrl(poi.thumbnail_url);
+        if (photoUrl !== undefined) entry.photo_url = photoUrl;
+        if (lat !== undefined) entry.lat = lat;
+        if (lng !== undefined) entry.lng = lng;
+        if (tasteMatch !== undefined) entry.taste_match = tasteMatch;
+        if (tripId !== undefined) entry.trip_id = tripId;
+        if (destination !== undefined) entry.trip_destination = destination;
+        recommendations.push(entry);
+      }
+    }
+  }
+
+  recommendations.sort((a, b) => {
+    const scoreA = typeof a.taste_match === 'number' ? a.taste_match : -1;
+    const scoreB = typeof b.taste_match === 'number' ? b.taste_match : -1;
+    return scoreB - scoreA;
+  });
+
+  return {
+    visited_keys: Array.from(visitedKeys).sort(),
+    recommendations: recommendations.slice(0, limit),
+  };
+}
+
 function syncTripSummaryCounts(session: DemoSessionState, trip: Record<string, unknown>) {
   const tripId = String(trip.id);
   trip.participants = session.participantsByTrip[tripId] || [];
@@ -279,6 +542,57 @@ export async function handleTripsRoutes(
 
   if (segments[0] === 'pois' && method === 'DELETE') {
     return blockedRes('Deleting city POI databases');
+  }
+
+  // --- Dashboard Projections (/api/trips/dashboard/...) ---
+  if (segments[0] === 'dashboard' && method === 'GET') {
+    if (segments[1] === 'summaries') {
+      const includeProposals = url.searchParams.get('include_proposals') === 'true';
+      const includeItineraryPois = url.searchParams.get('include_itinerary_pois') === 'true';
+      const filteredTrips = [...session.trips]
+        .filter((t) => includeProposals || !EXCLUDED_DASHBOARD_STATUSES.has(String(t.status || 'active')))
+        .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || '')));
+
+      const summaries = filteredTrips.map((t) => {
+        syncTripSummaryCounts(session, t);
+        const summary: Record<string, unknown> = {
+          id: String(t.id),
+          destination: String(t.destination || ''),
+          start_date: String(t.start_date || ''),
+          end_date: String(t.end_date || ''),
+          created_at: cleanStr(t.created_at) ?? new Date().toISOString(),
+          participants: Array.isArray(t.participants) ? t.participants : [],
+          tickets_count: Number(t.tickets_count || 0),
+          status: cleanStr(t.status) ?? 'active',
+          revision: Number(t.revision || 0),
+          ...summarizeDemoItinerary(t.itinerary_data, {
+            includeItineraryPois,
+            fallbackTitle: cleanStr(t.destination),
+          }),
+        };
+        const tz = cleanStr(t.destination_timezone);
+        if (tz !== undefined) summary.destination_timezone = tz;
+        const originIata = cleanStr(t.origin_iata);
+        if (originIata !== undefined) summary.origin_iata = originIata;
+        const destIata = cleanStr(t.destination_iata);
+        if (destIata !== undefined) summary.destination_iata = destIata;
+        const corridor = cleanStr(t.corridor);
+        if (corridor !== undefined) summary.corridor = corridor;
+        return summary;
+      });
+      return jsonRes(summaries);
+    }
+
+    if (segments[1] === 'recommendations') {
+      const parsedLimit = Number.parseInt(url.searchParams.get('limit') || '200', 10);
+      const limit = Number.isFinite(parsedLimit) ? Math.min(1000, Math.max(1, parsedLimit)) : 200;
+      const activeTrips = [...session.trips]
+        .filter((t) => !EXCLUDED_DASHBOARD_STATUSES.has(String(t.status || 'active')))
+        .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || '')));
+      return jsonRes(buildDemoRecommendationPool(activeTrips, limit));
+    }
+
+    return null;
   }
 
   // --- /api/trips/ (list & blocked create) ---
