@@ -372,7 +372,7 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
     for f in (html_file, pdf_file, ics_file, trip_file):
         assert f.is_file() and f.stat().st_size > 200
 
-    # HTML checks: Paladio tokens, views, keyless OSM tiles, SVG fallback, print CSS, XSS safety
+    # HTML checks: authentic Paladio template tokens, floating sidebar, hulls, keyless OSM, live demo CTA, XSS safety
     html_text = html_file.read_text(encoding="utf-8")
     for token in (
         "#F5EFEB",
@@ -380,13 +380,18 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
         "#E2B33C",
         "#081C24",
         "sliding-pill",
+        "floating-sidebar",
+        "border-radius: 9999px",
+        "paladio-hull",
         "offline-map-svg",
         "@media print",
         "leaflet",
         "tile.openstreetmap.org",
+        "paladio-xi.vercel.app",
     ):
-        assert token in html_text
+        assert token in html_text, f"Missing expected token: {token}"
     assert "cartocdn.com" not in html_text
+    assert "__PALADIO_" not in html_text
     assert '<script>alert("xss")</script>' not in html_text
     assert "\\u003cscript\\u003e" in html_text
 
@@ -445,6 +450,7 @@ def test_packager_builds_agensi_compliant_zip(tmp_path: Path) -> None:
     with zipfile.ZipFile(zip_path, "r") as zf:
         names = zf.namelist()
         assert "SKILL.md" in names
+        assert "assets/workspace_template.html" in names
         assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
         skill_md = zf.read("SKILL.md").decode("utf-8")
         assert 'version: "9.9.9"' in skill_md

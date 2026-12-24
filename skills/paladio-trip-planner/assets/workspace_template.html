@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>__PALADIO_TITLE__ — Paladio Trip Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+  :root,
+  [data-theme="light"] {
+    color-scheme: light;
+    --color-bg-main: #F5EFEB;
+    --color-surface-card: #FAF6F0;
+    --color-surface-raised: #FFFFFF;
+    --color-hero-bg: #0F4C5C;
+    --color-text-primary: #1A2B32;
+    --color-text-secondary: #3F535D;
+    --color-text-muted: #566B76;
+    --color-text-on-accent: #FFFFFF;
+    --color-accent-primary: #0F4C5C;
+    --color-accent-teal-deep: #0A3642;
+    --color-accent-teal-mid: #1B8FA6;
+    --color-accent-teal-soft: #7CC4D1;
+    --color-accent-warning: #E2B33C;
+    --color-accent-warning-bg: rgba(226, 179, 60, 0.14);
+    --color-accent-warning-text: #7A5A00;
+    --color-danger: #B3261E;
+    --color-danger-soft: rgba(179, 38, 30, 0.12);
+    --color-success: #1F7A4D;
+    --color-success-soft: rgba(31, 122, 77, 0.12);
+    --color-border: #E2D9CC;
+    --color-border-bold: rgba(15, 76, 92, 0.18);
+    --color-border-subtle: rgba(15, 76, 92, 0.08);
+    --color-surface-hover: rgba(15, 76, 92, 0.05);
+    --shadow-sm: 0 1px 3px rgba(15, 76, 92, 0.06);
+    --shadow-md: 0 4px 12px rgba(15, 76, 92, 0.10);
+    --shadow-lg: 0 8px 30px rgba(15, 76, 92, 0.14);
+    --cat-sight-bg: #EDE7F8; --cat-sight-fg: #5B3FA0;
+    --cat-food-bg: #FCEBD0;  --cat-food-fg: #8A5200;
+    --cat-lodg-bg: #E3ECF9;  --cat-lodg-fg: #1E4F9A;
+    --cat-tran-bg: #DDF0F0;  --cat-tran-fg: #0B5F6B;
+    --cat-othr-bg: #E9ECEF;  --cat-othr-fg: #475569;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --color-bg-main: #081C24;
+    --color-surface-card: #0D2631;
+    --color-surface-raised: #123340;
+    --color-hero-bg: #0F3A47;
+    --color-text-primary: #F0F6F6;
+    --color-text-secondary: #C2D4DC;
+    --color-text-muted: #8FA8B3;
+    --color-text-on-accent: #FFFFFF;
+    --color-accent-primary: #14788D;
+    --color-accent-teal-deep: #0B4D5C;
+    --color-accent-teal-mid: #28A8C2;
+    --color-accent-teal-soft: #7CC4D1;
+    --color-accent-warning: #E2B33C;
+    --color-accent-warning-bg: rgba(226, 179, 60, 0.18);
+    --color-accent-warning-text: #F2D37A;
+    --color-danger: #F28B82;
+    --color-danger-soft: rgba(242, 139, 130, 0.16);
+    --color-success: #6FD19D;
+    --color-success-soft: rgba(111, 209, 157, 0.15);
+    --color-border: rgba(124, 196, 209, 0.18);
+    --color-border-bold: rgba(124, 196, 209, 0.30);
+    --color-border-subtle: rgba(124, 196, 209, 0.10);
+    --color-surface-hover: rgba(124, 196, 209, 0.08);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.36);
+    --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.48);
+    --cat-sight-bg: rgba(147, 112, 219, 0.22); --cat-sight-fg: #D5C6F5;
+    --cat-food-bg: rgba(226, 179, 60, 0.22);   --cat-food-fg: #F6D585;
+    --cat-lodg-bg: rgba(96, 165, 250, 0.22);   --cat-lodg-fg: #B8D7FB;
+    --cat-tran-bg: rgba(27, 143, 166, 0.25);   --cat-tran-fg: #94DCE8;
+    --cat-othr-bg: rgba(148, 163, 184, 0.20);  --cat-othr-fg: #CBD5E1;
+  }
+
+  :root {
+    --font-display: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 20px;
+    --radius-full: 9999px;
+    --transition-snappy: 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    --transition-fast: 150ms cubic-bezier(0.23, 1, 0.32, 1);
+    --header-h: 56px;
+    --sidebar-w: 356px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--color-bg-main);
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+  main { flex: 1 0 auto; }
+
+  /* ===== TripWorkspaceHeader (56px, exact real Paladio layout) ===== */
+  .ws-header {
+    height: var(--header-h);
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 20px;
+    background: var(--color-surface-card);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-sm);
+    position: sticky;
+    top: 0;
+    z-index: 1200;
+    flex-shrink: 0;
+  }
+  .ws-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .ws-back-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 6px;
+    background: var(--color-bg-main);
+    border: 1px solid var(--color-border);
+    white-space: nowrap;
+    transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
+  }
+  .ws-back-pill:hover {
+    color: var(--color-text-primary);
+    border-color: var(--color-border-bold);
+    background: var(--color-surface-raised);
+  }
+  .ws-dest-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    font-weight: 300;
+    letter-spacing: -0.015em;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Sliding Pill Tab Switcher */
+  .pill-nav {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--color-bg-main);
+    padding: 3px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-sm);
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .sliding-pill {
+    position: absolute;
+    left: 0;
+    top: 3px;
+    height: calc(100% - 6px);
+    border-radius: var(--radius-full);
+    background: var(--color-accent-primary);
+    border-bottom: 2px solid var(--color-accent-warning);
+    box-shadow: 0 2px 6px rgba(15, 76, 92, 0.24);
+    transition: transform var(--transition-snappy), width var(--transition-snappy);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .pill-tab {
+    position: relative;
+    z-index: 2;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-family: var(--font-body);
+    font-size: 0.81rem;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: color var(--transition-fast);
+    user-select: none;
+  }
+  .pill-tab.active {
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+  .pill-tab:not(.active):hover { color: var(--color-text-primary); }
+
+  .ws-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-main);
+    color: var(--color-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+  }
+  .icon-btn:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-raised);
+    border-color: var(--color-border-bold);
+  }
+  .ws-demo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-main);
+    color: var(--color-text-primary);
+    padding: 6px 13px;
+    border-radius: var(--radius-md);
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all var(--transition-fast);
+  }
+  .ws-demo-btn:hover {
+    background: var(--color-surface-raised);
+    border-color: var(--color-accent-primary);
+    color: var(--color-accent-primary);
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    border-bottom: 2px solid var(--color-accent-warning);
+    background: var(--color-accent-primary);
+    color: #FFFFFF;
+    padding: 7px 14px;
+    border-radius: var(--radius-md);
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  /* ===== Tab Panels ===== */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ===== PLAN VIEW: Full-Bleed Map + Floating Rounded Sidebar ===== */
+  .plan-stage {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - var(--header-h));
+    overflow: hidden;
+    background: var(--color-bg-main);
+  }
+  #trip-map {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    background: var(--color-bg-main);
+  }
+  [data-theme="light"] .leaflet-tile-pane {
+    filter: saturate(0.76) sepia(0.08) contrast(0.98) brightness(1.02);
+  }
+  [data-theme="dark"] .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(192deg) brightness(0.86) contrast(0.92) saturate(0.70);
+  }
+  .leaflet-control-zoom {
+    border: 1px solid var(--color-border) !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+    box-shadow: var(--shadow-md) !important;
+    margin: 0 18px 18px 0 !important;
+  }
+  .leaflet-control-zoom a {
+    background: var(--color-surface-raised) !important;
+    color: var(--color-text-primary) !important;
+    border-bottom-color: var(--color-border) !important;
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    font-size: 16px !important;
+  }
+  .leaflet-control-zoom a:hover {
+    background: var(--color-surface-card) !important;
+  }
+  .leaflet-popup-content-wrapper {
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    border-radius: 12px;
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+  }
+  .leaflet-popup-tip { background: var(--color-surface-raised); }
+
+  /* Floating Sandstone Sidebar Card */
+  .floating-sidebar {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    bottom: 14px;
+    width: var(--sidebar-w);
+    z-index: 500;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    transition: transform var(--transition-snappy);
+  }
+  .floating-sidebar.collapsed {
+    transform: translateX(calc(-1 * (var(--sidebar-w) + 18px)));
+  }
+  .sidebar-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+  }
+  .sidebar-collapse-btn {
+    position: absolute;
+    top: 28px;
+    right: -26px;
+    width: 26px;
+    height: 44px;
+    border-radius: 0 10px 10px 0;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-left: none;
+    box-shadow: 4px 2px 12px rgba(15, 76, 92, 0.12);
+    color: var(--color-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 501;
+    transition: color var(--transition-fast), background var(--transition-fast);
+  }
+  .sidebar-collapse-btn:hover {
+    color: var(--color-accent-primary);
+    background: var(--color-surface-raised);
+  }
+
+  /* Sub-toolbar inside floating sidebar */
+  .sidebar-toolbar {
+    padding: 14px 16px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .route-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent-primary);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 76, 92, 0.22);
+    flex-shrink: 0;
+  }
+  .tool-icon-btn {
+    width: 31px;
+    height: 31px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+  }
+  .tool-icon-btn:hover,
+  .tool-icon-btn.active {
+    background: var(--color-bg-main);
+    color: var(--color-accent-primary);
+    border-color: var(--color-border);
+  }
+  .score-mini-badge {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-success-soft);
+    color: var(--color-success);
+    border: 1px solid rgba(31, 122, 77, 0.22);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Optional collapsible search & weather drawer */
+  .sidebar-drawer {
+    padding: 0 16px 10px;
+    display: none;
+    flex-shrink: 0;
+  }
+  .sidebar-drawer.open { display: block; }
+  .search-input {
+    width: 100%;
+    padding: 7px 12px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--color-accent-primary); }
+  .weather-chip-row {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .weather-chip {
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .weather-chip strong {
+    font-family: var(--font-mono);
+    color: var(--color-accent-primary);
+    display: block;
+    font-size: 0.64rem;
+  }
+
+  /* Underline Day Tabs */
+  .day-tabs {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 2px 18px 0;
+    border-bottom: 1px solid var(--color-border);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .day-tab {
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-family: var(--font-body);
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 8px 0 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color var(--transition-fast), border-color var(--transition-fast);
+  }
+  .day-tab:hover { color: var(--color-text-primary); }
+  .day-tab.active {
+    color: var(--color-accent-primary);
+    border-bottom-color: var(--color-accent-primary);
+  }
+
+  /* Timeline Scroll Area */
+  .timeline-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 14px 18px;
+  }
+  .timeline-scroll::-webkit-scrollbar { width: 5px; }
+  .timeline-scroll::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 99px;
+  }
+  .day-section-hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 4px 10px;
+    margin-top: 4px;
+  }
+  .day-section-hdr.not-first { margin-top: 18px; }
+  .day-section-title {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .day-section-count {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* MinimalistPoiCard (Full Pill — exact match to real Paladio) */
+  .poi-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px 9px 16px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: 9999px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+  }
+  .poi-pill:hover,
+  .poi-pill.selected {
+    background: var(--color-surface-raised);
+    border-color: var(--color-accent-primary);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+  .poi-pill-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .poi-cat-glyph {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    margin-bottom: 1px;
+  }
+  .poi-pill-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+  }
+  .poi-pill-meta {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .poi-pill-cost {
+    color: var(--color-success);
+    font-weight: 700;
+  }
+  .poi-circle-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--color-bg-main);
+    border: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Minimalist Vertical Dashed Connector */
+  .dashed-connector {
+    margin: 2px 0 2px 24px;
+    padding-left: 12px;
+    border-left: 1.5px dashed rgba(26, 43, 50, 0.35);
+    min-height: 22px;
+    display: flex;
+    align-items: center;
+  }
+  [data-theme="dark"] .dashed-connector {
+    border-left-color: rgba(240, 246, 246, 0.32);
+  }
+  .connector-label {
+    font-family: var(--font-mono);
+    font-size: 0.63rem;
+    color: var(--color-text-muted);
+    letter-spacing: 0.02em;
+  }
+  .connector-label.transit {
+    color: var(--color-accent-primary);
+    font-weight: 600;
+  }
+
+  /* Slide-up Stop Detail Card inside Sidebar */
+  .stop-detail-sheet {
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-raised);
+    padding: 13px 16px;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    box-shadow: 0 -6px 20px rgba(15, 76, 92, 0.08);
+    display: none;
+    flex-shrink: 0;
+  }
+  .stop-detail-sheet.open { display: block; }
+  .detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .detail-title {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+  }
+  .detail-close {
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+    padding: 0 4px;
+  }
+  .detail-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 6px 0;
+  }
+  .detail-addr {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--color-text-muted);
+    margin: 2px 0;
+  }
+  .detail-notes {
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+    margin: 6px 0 0;
+  }
+
+  /* Floating Circular Fit-Route Button (matches '+' button beside sidebar) */
+  .map-fab {
+    position: absolute;
+    bottom: 22px;
+    left: calc(var(--sidebar-w) + 30px);
+    z-index: 490;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: left var(--transition-snappy), transform var(--transition-fast), color var(--transition-fast);
+  }
+  .map-fab:hover {
+    color: var(--color-accent-primary);
+    transform: scale(1.05);
+  }
+  .floating-sidebar.collapsed ~ .map-fab { left: 22px; }
+
+  /* Offline SVG Schematic Fallback */
+  .offline-map-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    padding: 24px 24px 24px calc(var(--sidebar-w) + 36px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--color-surface-card);
+  }
+  .offline-map-svg {
+    width: 100%;
+    max-width: 820px;
+    height: 100%;
+    max-height: 560px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Badges */
+  .cat-badge {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    text-transform: uppercase;
+  }
+  .cat-sightseeing { background: var(--cat-sight-bg); color: var(--cat-sight-fg); }
+  .cat-food { background: var(--cat-food-bg); color: var(--cat-food-fg); }
+  .cat-lodging { background: var(--cat-lodg-bg); color: var(--cat-lodg-fg); }
+  .cat-transit { background: var(--cat-tran-bg); color: var(--cat-tran-fg); }
+  .cat-other { background: var(--cat-othr-bg); color: var(--cat-othr-fg); }
+  .poi-rating {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    color: var(--color-accent-warning-text);
+    background: var(--color-accent-warning-bg);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* ===== Costs / Audit / Dossier Centered Container ===== */
+  .page-wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 24px 20px 44px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-accent-primary);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi-card.hero {
+    background: var(--color-accent-primary);
+    color: #FFFFFF;
+    border-color: var(--color-accent-primary);
+    border-bottom: 3px solid var(--color-accent-warning);
+  }
+  .kpi-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  .kpi-card.hero .kpi-label { color: #A3D9C9; }
+  .kpi-val {
+    margin-top: 6px;
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .kpi-sub {
+    margin-top: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--color-text-muted);
+  }
+  .kpi-card.hero .kpi-sub { color: rgba(255, 255, 255, 0.85); }
+  .card-panel {
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .panel-title {
+    margin: 0 0 12px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  table.data-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    background: var(--color-surface-card);
+    border-bottom: 1px solid var(--color-border);
+    padding: 9px 12px;
+  }
+  table.data-table td { padding: 9px 12px; border-bottom: 1px solid var(--color-border-subtle); }
+  .text-right { text-align: right; }
+  .mono { font-family: var(--font-mono); }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 190px 1fr 78px;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 11px;
+  }
+  .bar-track { height: 10px; background: var(--color-bg-main); border-radius: var(--radius-full); overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--color-accent-primary); border-radius: var(--radius-full); }
+
+  /* Audit Hero */
+  .audit-hero {
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 20px;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow-md);
+  }
+  .score-box {
+    background: var(--color-accent-primary);
+    color: #FFFFFF;
+    border-radius: var(--radius-lg);
+    border-bottom: 4px solid var(--color-accent-warning);
+    padding: 18px 12px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .score-big { font-size: 3rem; font-weight: 800; line-height: 1; }
+  .score-out { font-family: var(--font-mono); font-size: 0.7rem; color: #A3D9C9; margin-top: 4px; }
+  .score-verdict { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--color-accent-warning); margin-top: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .diag-item {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    margin-bottom: 8px;
+    font-size: 0.84rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .diag-item.ok { background: var(--color-success-soft); border-color: var(--color-success); color: var(--color-success); font-weight: 600; }
+  .diag-item.warn { background: var(--color-accent-warning-bg); }
+  .diag-item.high { background: var(--color-danger-soft); }
+
+  /* Editorial Print Dossier Preview */
+  #trip-print-dossier {
+    background: #FFFFFF;
+    color: #1A2B32;
+    border: 1px solid #E2D9CC;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+  .dossier-banner {
+    background: #0F4C5C;
+    color: #FFFFFF;
+    padding: 28px 32px;
+    border-bottom: 4px solid #E2B33C;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+  }
+  .dossier-body { padding: 26px 32px; }
+  .corridor-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    background: #FAF6F0;
+    border: 1px solid #E2D9CC;
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin-bottom: 22px;
+  }
+  .corridor-label { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; color: #566B76; font-weight: 700; }
+  .corridor-val { font-weight: 700; font-size: 0.92rem; color: #1A2B32; margin-top: 3px; }
+  .dossier-footer {
+    border-top: 1px solid #E2D9CC;
+    background: #FAF6F0;
+    padding: 14px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: #566B76;
+  }
+  .dossier-footer a { color: #0F4C5C; font-weight: 700; text-decoration: none; }
+
+  .site-footer {
+    text-align: center;
+    padding: 12px 18px;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-card);
+  }
+  .site-footer a { color: var(--color-accent-primary); font-weight: 700; text-decoration: none; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .ws-header { flex-wrap: wrap; height: auto; padding: 10px 12px; }
+    .ws-dest-title { font-size: 1.15rem; }
+    .plan-stage { height: auto; min-height: 760px; display: flex; flex-direction: column; overflow: visible; }
+    #trip-map { position: relative; height: 380px; }
+    .floating-sidebar {
+      position: relative;
+      top: auto; left: auto; bottom: auto;
+      width: auto;
+      margin: 12px;
+      max-height: 58vh;
+      transform: none !important;
+    }
+    .sidebar-collapse-btn, .map-fab { display: none; }
+    .offline-map-wrap { padding: 16px; position: relative; height: 380px; }
+    .audit-hero { grid-template-columns: 1fr; }
+    .corridor-bar { grid-template-columns: repeat(2, 1fr); }
+    .bar-row { grid-template-columns: 120px 1fr 64px; }
+  }
+
+  /* Print Stylesheet */
+  @media print {
+    @page { size: A4 portrait; margin: 12mm 10mm; }
+    .ws-header, .site-footer, #tab-plan, #tab-costs, #tab-audit, .no-print { display: none !important; }
+    body, html { background: #FFFFFF !important; color: #1A2B32 !important; }
+    .tab-panel#tab-dossier { display: block !important; }
+    .page-wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+    #trip-print-dossier { border: none !important; box-shadow: none !important; border-radius: 0 !important; }
+    .print-avoid-break { page-break-inside: avoid; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="ws-header no-print">
+  <div class="ws-left">
+    <a class="ws-back-pill" href="https://github.com/Leandro-Juan/paladio" target="_blank" rel="noopener noreferrer" title="Paladio on GitHub">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <span>Paladio</span>
+    </a>
+    <h1 class="ws-dest-title">__PALADIO_DESTINATION__</h1>
+  </div>
+
+  <nav class="pill-nav" id="tab-nav" role="tablist" aria-label="Workspace views">
+    <div class="sliding-pill" id="sliding-pill" aria-hidden="true"></div>
+    <button type="button" class="pill-tab active" data-tab="plan" role="tab">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+      <span>Plan</span>
+    </button>
+    <button type="button" class="pill-tab" data-tab="costs" role="tab">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      <span>Costs</span>
+    </button>
+    <button type="button" class="pill-tab" data-tab="audit" role="tab">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      <span>Audit</span>
+    </button>
+    <button type="button" class="pill-tab" data-tab="dossier" role="tab">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Dossier</span>
+    </button>
+  </nav>
+
+  <div class="ws-actions">
+    <button type="button" class="icon-btn" id="theme-toggle" title="Toggle Night Flight dark theme" aria-label="Toggle theme">
+      <svg id="theme-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="print-btn" title="Print / Save PDF Dossier" aria-label="Print PDF">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    </button>
+    <a class="ws-demo-btn" href="https://paladio-xi.vercel.app" target="_blank" rel="noopener noreferrer" title="Try the interactive Paladio live demo">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+      <span>Live Demo</span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <!-- PLAN VIEW: Full-Bleed Map + Floating Rounded Sidebar -->
+  <section id="tab-plan" class="tab-panel active">
+    <div class="plan-stage" id="plan-stage">
+      <div id="trip-map"></div>
+
+      <aside class="floating-sidebar" id="floating-sidebar">
+        <button type="button" class="sidebar-collapse-btn" id="sidebar-toggle" title="Collapse itinerary panel" aria-label="Collapse panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="sidebar-inner">
+          <div class="sidebar-toolbar">
+            <button type="button" class="route-pill" id="route-pill-btn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+              <span>Route</span>
+            </button>
+            <button type="button" class="tool-icon-btn" id="search-toggle" title="Search stops" aria-label="Search stops">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
+            <button type="button" class="tool-icon-btn active" id="legs-toggle" title="Toggle walk/transit legs" aria-label="Toggle transit legs">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/></svg>
+            </button>
+            <button type="button" class="tool-icon-btn" id="weather-toggle" title="Toggle weather forecast" aria-label="Toggle weather">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            </button>
+            <button type="button" class="score-mini-badge" id="score-badge" title="View 0-10 Realism Audit" style="display:none;"></button>
+          </div>
+
+          <div class="sidebar-drawer" id="search-drawer">
+            <input type="search" id="stop-search" class="search-input" placeholder="Filter stops, neighborhoods, food..." />
+          </div>
+          <div class="sidebar-drawer" id="weather-drawer">
+            <div class="weather-chip-row" id="weather-chip-row"></div>
+          </div>
+
+          <div class="day-tabs" id="day-tabs" role="tablist"></div>
+          <div class="timeline-scroll" id="timeline-scroll"></div>
+          <div class="stop-detail-sheet" id="stop-detail-sheet"></div>
+        </div>
+      </aside>
+
+      <button type="button" class="map-fab" id="fit-bounds-btn" title="Fit route to screen" aria-label="Fit route">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- COSTS VIEW -->
+  <section id="tab-costs" class="tab-panel">
+    <div class="page-wrap" id="costs-wrap"></div>
+  </section>
+
+  <!-- AUDIT VIEW -->
+  <section id="tab-audit" class="tab-panel">
+    <div class="page-wrap" id="audit-wrap"></div>
+  </section>
+
+  <!-- DOSSIER VIEW -->
+  <section id="tab-dossier" class="tab-panel">
+    <div class="page-wrap">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px;" class="no-print">
+        <button type="button" class="btn-primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+      <div id="trip-print-dossier"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer no-print">
+  __PALADIO_DATE_RANGE__ &middot; <code>__PALADIO_MISSION_ID__</code> &middot; Built with <strong>Paladio Trip Planner</strong> &middot;
+  <a href="https://paladio-xi.vercel.app" target="_blank" rel="noopener noreferrer">Try Live Demo</a> &middot;
+  Import the companion <code>.trip</code> archive into self-hosted <a href="https://github.com/Leandro-Juan/paladio" target="_blank" rel="noopener noreferrer">Paladio</a>
+</footer>
+
+<script id="paladio-data" type="application/json">__PALADIO_DATA_JSON__</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function() {
+  const DATA = JSON.parse(document.getElementById('paladio-data').textContent);
+  const ITIN = DATA.itinerary || {};
+  const AUDIT = DATA.audit || null;
+  const DAYS = ITIN.days || [];
+  const CURRENCY = ITIN.currency || 'EUR';
+  const SUMMARY = ITIN.summary || {};
+  const DAY_COLORS = ['#147A59', '#0F4C5C', '#C47A00', '#5B3FA0', '#1B8FA6', '#B3261E'];
+
+  let activeDay = 'all';
+  let searchQuery = '';
+  let showLegs = true;
+  let selectedKey = null;
+  let map = null;
+  let tileLayer = null;
+  let routeGroup = null;
+  let markersByKey = {};
+  let tileErrorCount = 0;
+  let tileLoadCount = 0;
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function catBucket(cat, isMeal) {
+    if (isMeal) return 'food';
+    const c = String(cat || '').toLowerCase();
+    if (/restaurant|cafe|café|bakery|boulangerie|food|bistro|bar|market|meal|dinner|lunch|breakfast|trattoria|osteria|pizzeria|ramen/.test(c)) return 'food';
+    if (/hotel|hostel|lodging|stay|accommodation/.test(c)) return 'lodging';
+    if (/airport|station|transit|ferry|train|metro|bus/.test(c)) return 'transit';
+    if (/museum|gallery|landmark|monument|park|garden|viewpoint|cathedral|palace|plaza|square|historic|neighborhood|temple|shrine|shopping|arcade/.test(c)) return 'sightseeing';
+    return 'other';
+  }
+
+  function glyphSvg(cat, isMeal, size, color) {
+    const c = String(cat || '').toLowerCase();
+    const s = size || 16;
+    const stroke = color || 'currentColor';
+    if (catBucket(cat, isMeal) === 'lodging') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>';
+    }
+    if (/cafe|café|bakery|boulangerie|breakfast/.test(c)) {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>';
+    }
+    if (isMeal || /restaurant|bistro|food|dinner|lunch|trattoria|osteria|pizzeria|ramen|market/.test(c)) {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
+    }
+    if (/park|garden|nature|forest|hill/.test(c)) {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M17 15H7l5-13 5 13Z"/></svg>';
+    }
+    if (/museum|gallery|exhibition|palace|cathedral|basilica/.test(c)) {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>';
+    }
+    if (/shop|arcade|covered market/.test(c)) {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
+    }
+    if (catBucket(cat, isMeal) === 'transit') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/></svg>';
+    }
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  }
+
+  function catIconColor(cat, isMeal) {
+    const b = catBucket(cat, isMeal);
+    if (b === 'food') return '#B4690E';
+    if (b === 'lodging') return '#1E4F9A';
+    if (b === 'transit') return '#0B5F6B';
+    if (b === 'sightseeing') return '#5B3FA0';
+    return '#475569';
+  }
+
+  function fmtCostShort(val) {
+    const n = Number(val || 0);
+    return n <= 0 ? 'Free' : (n % 1 === 0 ? n.toFixed(0) : n.toFixed(1)) + ' ' + esc(CURRENCY);
+  }
+
+  function fmtCost(val) {
+    const n = Number(val || 0);
+    return n <= 0 ? 'FREE' : n.toFixed(2) + ' ' + esc(CURRENCY);
+  }
+
+  // ===== Convex Hull (Andrew's Monotone Chain) + Padding =====
+  function computePaddedHull(points, padDeg) {
+    if (points.length < 3) return null;
+    const pts = points.slice().sort((a, b) => a[1] === b[1] ? a[0] - b[0] : a[1] - b[1]);
+    const cross = (o, a, b) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
+    const lower = [];
+    for (const p of pts) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    }
+    const upper = [];
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    const hull = lower.concat(upper);
+    if (hull.length < 3) return null;
+    const cLat = hull.reduce((s, p) => s + p[0], 0) / hull.length;
+    const cLon = hull.reduce((s, p) => s + p[1], 0) / hull.length;
+    const pad = padDeg || 0.0022;
+    return hull.map(p => {
+      const dLat = p[0] - cLat;
+      const dLon = p[1] - cLon;
+      const len = Math.hypot(dLat, dLon) || 1;
+      return [p[0] + (dLat / len) * pad, p[1] + (dLon / len) * pad];
+    });
+  }
+
+  // ===== Sliding Pill Header Tabs =====
+  const nav = document.getElementById('tab-nav');
+  const pill = document.getElementById('sliding-pill');
+  const tabs = Array.from(nav.querySelectorAll('.pill-tab'));
+
+  function movePill(btn) {
+    const navRect = nav.getBoundingClientRect();
+    const bRect = btn.getBoundingClientRect();
+    pill.style.width = bRect.width + 'px';
+    pill.style.transform = 'translate3d(' + (bRect.left - navRect.left) + 'px, 0, 0)';
+  }
+
+  function switchTab(target) {
+    const btn = nav.querySelector('[data-tab="' + target + '"]');
+    if (!btn) return;
+    tabs.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    movePill(btn);
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + target).classList.add('active');
+    if (target === 'plan' && map) {
+      setTimeout(() => map.invalidateSize(), 80);
+    }
+  }
+
+  tabs.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+  window.addEventListener('resize', () => {
+    const cur = nav.querySelector('.pill-tab.active');
+    if (cur) movePill(cur);
+  });
+  requestAnimationFrame(() => movePill(tabs[0]));
+
+  // ===== Theme Toggle (Sandstone & Petrol / Night Flight) =====
+  const themeBtn = document.getElementById('theme-toggle');
+  const themeIcon = document.getElementById('theme-icon');
+  themeBtn.addEventListener('click', () => {
+    const htmlEl = document.documentElement;
+    const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    htmlEl.setAttribute('data-theme', next);
+    themeIcon.innerHTML = next === 'dark'
+      ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  });
+
+  document.getElementById('print-btn').addEventListener('click', () => {
+    switchTab('dossier');
+    setTimeout(() => window.print(), 140);
+  });
+
+  // ===== Floating Sidebar Controls =====
+  const sidebarEl = document.getElementById('floating-sidebar');
+  const collapseBtn = document.getElementById('sidebar-toggle');
+  collapseBtn.addEventListener('click', () => {
+    const isCollapsed = sidebarEl.classList.toggle('collapsed');
+    collapseBtn.innerHTML = isCollapsed
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
+  });
+
+  const searchToggle = document.getElementById('search-toggle');
+  const searchDrawer = document.getElementById('search-drawer');
+  searchToggle.addEventListener('click', () => {
+    const open = searchDrawer.classList.toggle('open');
+    searchToggle.classList.toggle('active', open);
+    if (open) document.getElementById('stop-search').focus();
+  });
+  document.getElementById('stop-search').addEventListener('input', (e) => {
+    searchQuery = String(e.target.value || '').trim().toLowerCase();
+    renderTimeline();
+  });
+
+  const legsToggle = document.getElementById('legs-toggle');
+  legsToggle.addEventListener('click', () => {
+    showLegs = !showLegs;
+    legsToggle.classList.toggle('active', showLegs);
+    renderTimeline();
+  });
+
+  const weatherToggle = document.getElementById('weather-toggle');
+  const weatherDrawer = document.getElementById('weather-drawer');
+  weatherToggle.addEventListener('click', () => {
+    const open = weatherDrawer.classList.toggle('open');
+    weatherToggle.classList.toggle('active', open);
+  });
+
+  const scoreBadge = document.getElementById('score-badge');
+  if (AUDIT && AUDIT.score != null) {
+    scoreBadge.style.display = 'inline-flex';
+    scoreBadge.textContent = Number(AUDIT.score).toFixed(1) + '/10';
+    scoreBadge.addEventListener('click', () => switchTab('audit'));
+  }
+
+  document.getElementById('route-pill-btn').addEventListener('click', () => {
+    searchDrawer.classList.remove('open');
+    searchToggle.classList.remove('active');
+    weatherDrawer.classList.remove('open');
+    weatherToggle.classList.remove('active');
+    renderMap();
+  });
+
+  function renderWeatherChips() {
+    const row = document.getElementById('weather-chip-row');
+    const chips = DAYS.filter(d => d.weather).map(d => {
+      const w = d.weather;
+      const temp = (w.temp_min_c != null && w.temp_max_c != null) ? (esc(w.temp_min_c) + '–' + esc(w.temp_max_c) + '°C') : '';
+      return '<div class="weather-chip"><strong>DAY ' + esc(d.day) + '</strong>' + esc(w.condition || '') + (temp ? ' · ' + temp : '') + '</div>';
+    });
+    row.innerHTML = chips.length ? chips.join('') : '<div class="weather-chip">No forecast attached</div>';
+  }
+
+  // ===== Underline Day Tabs & Timeline =====
+  function renderDayTabs() {
+    const strip = document.getElementById('day-tabs');
+    let out = '<button type="button" class="day-tab ' + (activeDay === 'all' ? 'active' : '') + '" data-day="all">All Days</button>';
+    DAYS.forEach(d => {
+      const isAct = String(activeDay) === String(d.day);
+      out += '<button type="button" class="day-tab ' + (isAct ? 'active' : '') + '" data-day="' + esc(d.day) + '">Day ' + esc(d.day) + '</button>';
+    });
+    strip.innerHTML = out;
+    strip.querySelectorAll('.day-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeDay = btn.dataset.day;
+        renderDayTabs();
+        renderTimeline();
+        renderMap();
+      });
+    });
+  }
+
+  function visibleDays() {
+    return activeDay === 'all' ? DAYS : DAYS.filter(d => String(d.day) === String(activeDay));
+  }
+
+  function openStopDetail(stop, dayNum, color) {
+    const sheet = document.getElementById('stop-detail-sheet');
+    const bucket = catBucket(stop.category, stop.is_meal);
+    sheet.innerHTML = '<div class="detail-head">'
+      + '<h3 class="detail-title">' + esc(stop.name) + '</h3>'
+      + '<button type="button" class="detail-close" id="detail-close" aria-label="Close">&times;</button>'
+      + '</div>'
+      + '<div class="detail-tags">'
+      + '<span class="cat-badge cat-' + bucket + '">' + esc(stop.meal_type || stop.category || 'stop') + '</span>'
+      + '<span class="mono" style="font-size:0.68rem;color:var(--color-text-muted);padding:2px 4px;">Day ' + esc(dayNum) + ' · ' + esc(stop.start_time || '') + (stop.end_time ? '–' + esc(stop.end_time) : '') + '</span>'
+      + (stop.rating != null ? '<span class="poi-rating">★ ' + Number(stop.rating).toFixed(1) + '</span>' : '')
+      + '</div>'
+      + (stop.address ? '<div class="detail-addr">' + esc(stop.address) + '</div>' : '')
+      + (stop.open_time && stop.close_time ? '<div class="detail-addr">Open ' + esc(stop.open_time) + ' – ' + esc(stop.close_time) + '</div>' : '')
+      + (stop.notes ? '<p class="detail-notes">' + esc(stop.notes) + '</p>' : '')
+      + (stop.estimated_cost > 0 ? '<div class="mono" style="font-size:0.72rem;font-weight:700;color:' + color + ';margin-top:6px;">Est. ' + fmtCost(stop.estimated_cost) + '</div>' : '');
+    sheet.classList.add('open');
+    document.getElementById('detail-close').addEventListener('click', () => {
+      sheet.classList.remove('open');
+      selectedKey = null;
+      document.querySelectorAll('.poi-pill').forEach(c => c.classList.remove('selected'));
+    });
+  }
+
+  function renderTimeline() {
+    const box = document.getElementById('timeline-scroll');
+    let out = '';
+    const vDays = visibleDays();
+    const stopLookup = {};
+
+    vDays.forEach((d, dIdx) => {
+      const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
+      const stops = (d.stops || []).filter(s => {
+        if (!searchQuery) return true;
+        const hay = [s.name, s.category, s.neighborhood, s.notes, s.address].join(' ').toLowerCase();
+        return hay.includes(searchQuery);
+      });
+      if (searchQuery && !stops.length) return;
+
+      out += '<div class="day-section-hdr ' + (dIdx > 0 ? 'not-first' : '') + '">'
+        + '<h2 class="day-section-title">Day ' + esc(d.day) + (d.theme ? ' — ' + esc(d.theme) : '') + '</h2>'
+        + '<span class="day-section-count">' + stops.length + (stops.length === 1 ? ' stop' : ' stops') + '</span>'
+        + '</div>';
+
+      if (ITIN.hotel && !searchQuery) {
+        out += '<article class="poi-pill" data-hotel="true">'
+          + '<div class="poi-pill-left">'
+          + '<span class="poi-cat-glyph">' + glyphSvg('hotel', false, 13, '#1E4F9A') + '</span>'
+          + '<span class="poi-pill-name">' + esc(ITIN.hotel.name) + '</span>'
+          + '<span class="poi-pill-meta">Base Camp</span>'
+          + '</div>'
+          + '<div class="poi-circle-badge">' + glyphSvg('hotel', false, 18, '#566B76') + '</div>'
+          + '</article>'
+          + '<div class="dashed-connector"></div>';
+      }
+
+      stops.forEach((s, idx) => {
+        const key = d.day + '-' + (s.order || (idx + 1));
+        stopLookup[key] = { stop: s, day: d.day, color };
+        const leg = s.transit_from_previous;
+        if (idx > 0) {
+          let legLabel = '';
+          if (showLegs && leg) {
+            const isTr = leg.mode === 'transit';
+            legLabel = '<span class="connector-label ' + (isTr ? 'transit' : '') + '">'
+              + (isTr ? 'Transit' : 'Walk') + ' · ' + esc(leg.duration_mins || 0) + ' min · ' + Number(leg.distance_km || 0).toFixed(1) + ' km'
+              + '</span>';
+          }
+          out += '<div class="dashed-connector">' + legLabel + '</div>';
+        }
+        const glyphColor = catIconColor(s.category, s.is_meal);
+        out += '<article class="poi-pill ' + (selectedKey === key ? 'selected' : '') + '" data-key="' + esc(key) + '">'
+          + '<div class="poi-pill-left">'
+          + '<span class="poi-cat-glyph">' + glyphSvg(s.category, s.is_meal, 13, glyphColor) + '</span>'
+          + '<span class="poi-pill-name">' + esc(s.name) + '</span>'
+          + '<span class="poi-pill-meta">' + esc(s.start_time) + ' - ' + esc(s.end_time) + ' &middot; <span class="poi-pill-cost">' + fmtCostShort(s.estimated_cost) + '</span></span>'
+          + '</div>'
+          + '<div class="poi-circle-badge">' + glyphSvg(s.category, s.is_meal, 18, 'currentColor') + '</div>'
+          + '</article>';
+      });
+    });
+
+    box.innerHTML = out || '<p style="padding:18px;font-size:0.82rem;color:var(--color-text-muted);text-align:center;">No stops match your search.</p>';
+
+    box.querySelectorAll('.poi-pill[data-key]').forEach(card => {
+      card.addEventListener('click', () => {
+        const key = card.dataset.key;
+        selectedKey = key;
+        box.querySelectorAll('.poi-pill').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        const info = stopLookup[key];
+        if (info) openStopDetail(info.stop, info.day, info.color);
+        const m = markersByKey[key];
+        if (m && map) {
+          map.setView(m.getLatLng(), Math.max(map.getZoom(), 15), { animate: true });
+          m.openPopup();
+        }
+      });
+    });
+
+    const hotelCard = box.querySelector('.poi-pill[data-hotel="true"]');
+    if (hotelCard && ITIN.hotel) {
+      hotelCard.addEventListener('click', () => {
+        if (map && ITIN.hotel.lat != null && ITIN.hotel.lon != null) {
+          map.setView([ITIN.hotel.lat, ITIN.hotel.lon], Math.max(map.getZoom(), 15), { animate: true });
+        }
+      });
+    }
+  }
+
+  // ===== Teardrop Pin Marker SVG =====
+  function teardropMarker(color, num, cat, isMeal, isHotel) {
+    const inner = glyphSvg(isHotel ? 'hotel' : cat, isMeal, 13, '#FFFFFF');
+    const badge = isHotel
+      ? ''
+      : '<div style="position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 3px;border-radius:999px;background:#0F4C5C;color:#FFFFFF;border:1.5px solid #FFFFFF;font-family:Inter,sans-serif;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.3);">' + num + '</div>';
+    return L.divIcon({
+      className: 'paladio-teardrop',
+      html: '<div style="position:relative;width:32px;height:38px;">'
+        + '<svg width="32" height="38" viewBox="0 0 32 38" style="filter:drop-shadow(0 3px 5px rgba(15,76,92,0.32));">'
+        + '<path d="M16 1C7.7 1 1 7.7 1 16c0 10.2 15 21 15 21s15-10.8 15-21C31 7.7 24.3 1 16 1z" fill="' + color + '" stroke="#FFFFFF" stroke-width="2"/>'
+        + '</svg>'
+        + '<div style="position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;align-items:center;">' + inner + '</div>'
+        + badge
+        + '</div>',
+      iconSize: [32, 38],
+      iconAnchor: [16, 37],
+      popupAnchor: [0, -32],
+    });
+  }
+
+  // ===== Offline SVG Schematic Fallback =====
+  function renderOfflineSvg(daysToShow) {
+    const stage = document.getElementById('plan-stage');
+    const old = stage.querySelector('.offline-map-wrap');
+    if (old) old.remove();
+    const pts = [];
+    daysToShow.forEach(d => (d.stops || []).forEach(s => {
+      if (s.lat != null && s.lon != null) pts.push({ lat: Number(s.lat), lon: Number(s.lon), day: d.day, name: s.name });
+    }));
+    if (!pts.length) return;
+    const minLat = Math.min(...pts.map(p => p.lat)), maxLat = Math.max(...pts.map(p => p.lat));
+    const minLon = Math.min(...pts.map(p => p.lon)), maxLon = Math.max(...pts.map(p => p.lon));
+    const padX = Math.max(0.004, (maxLon - minLon) * 0.16);
+    const padY = Math.max(0.004, (maxLat - minLat) * 0.16);
+    const proj = (lat, lon) => [
+      ((lon - (minLon - padX)) / ((maxLon - minLon) + 2 * padX)) * 680 + 20,
+      440 - (((lat - (minLat - padY)) / ((maxLat - minLat) + 2 * padY)) * 400 + 20),
+    ];
+    let svgInner = '';
+    daysToShow.forEach(d => {
+      const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
+      const stops = (d.stops || []).filter(s => s.lat != null && s.lon != null);
+      const hull = computePaddedHull(stops.map(s => [Number(s.lat), Number(s.lon)]), 0.0018);
+      if (hull) {
+        svgInner += '<polygon fill="' + color + '" fill-opacity="0.14" stroke="' + color + '" stroke-width="1.5" stroke-dasharray="5,5" points="' + hull.map(p => proj(p[0], p[1]).join(',')).join(' ') + '" />';
+      }
+      if (stops.length > 1) {
+        svgInner += '<polyline fill="none" stroke="' + color + '" stroke-width="3" stroke-opacity="0.9" points="' + stops.map(s => proj(Number(s.lat), Number(s.lon)).join(',')).join(' ') + '" />';
+      }
+      stops.forEach((s, idx) => {
+        const [x, y] = proj(Number(s.lat), Number(s.lon));
+        svgInner += '<g><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="11" fill="' + color + '" stroke="#FFFFFF" stroke-width="2" />'
+          + '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700" font-family="Inter,sans-serif">' + (idx + 1) + '</text>'
+          + '<title>' + esc(s.name) + '</title></g>';
+      });
+    });
+    const wrap = document.createElement('div');
+    wrap.className = 'offline-map-wrap';
+    wrap.innerHTML = '<div class="mono" style="font-size:0.72rem;color:var(--color-text-muted);">OFFLINE COORDINATE SCHEMATIC (connect to internet for OpenStreetMap tiles)</div>'
+      + '<svg class="offline-map-svg" viewBox="0 0 720 460">' + svgInner + '</svg>';
+    stage.appendChild(wrap);
+  }
+
+  function initTileLayer() {
+    if (!map || typeof L === 'undefined') return;
+    if (tileLayer) map.removeLayer(tileLayer);
+    tileErrorCount = 0;
+    tileLoadCount = 0;
+    tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      crossOrigin: true,
+    });
+    tileLayer.on('tileload', () => {
+      tileLoadCount += 1;
+      const fallback = document.querySelector('.offline-map-wrap');
+      if (fallback) fallback.remove();
+    });
+    tileLayer.on('tileerror', () => {
+      tileErrorCount += 1;
+      if (tileLoadCount === 0 && tileErrorCount >= 4) {
+        renderOfflineSvg(visibleDays());
+      }
+    });
+    tileLayer.addTo(map);
+  }
+
+  function renderMap() {
+    const daysToShow = visibleDays();
+    if (typeof L === 'undefined') {
+      renderOfflineSvg(daysToShow);
+      return;
+    }
+    if (!map) {
+      map = L.map('trip-map', { zoomControl: false });
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+      initTileLayer();
+      routeGroup = L.layerGroup().addTo(map);
+    }
+    routeGroup.clearLayers();
+    markersByKey = {};
+    const bounds = [];
+
+    if (ITIN.hotel && ITIN.hotel.lat != null && ITIN.hotel.lon != null) {
+      L.marker([ITIN.hotel.lat, ITIN.hotel.lon], {
+        icon: teardropMarker('#0F4C5C', '', 'hotel', false, true),
+        zIndexOffset: 200,
+      })
+        .bindPopup('<div style="font-family:Inter,sans-serif;"><strong>' + esc(ITIN.hotel.name) + '</strong><br/><span style="font-size:11px;color:#566B76;">Base Camp</span></div>')
+        .addTo(routeGroup);
+      bounds.push([ITIN.hotel.lat, ITIN.hotel.lon]);
+    }
+
+    daysToShow.forEach(d => {
+      const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
+      const latlngs = [];
+      (d.stops || []).forEach((s, idx) => {
+        if (s.lat == null || s.lon == null) return;
+        const ll = [Number(s.lat), Number(s.lon)];
+        latlngs.push(ll);
+        bounds.push(ll);
+        const key = d.day + '-' + (s.order || (idx + 1));
+        const m = L.marker(ll, {
+          icon: teardropMarker(color, idx + 1, s.category, s.is_meal, false),
+        }).bindPopup(
+          '<div style="font-family:Inter,sans-serif;min-width:170px;">'
+          + '<div style="font-family:JetBrains Mono,monospace;font-size:10px;color:#566B76;">DAY ' + esc(d.day) + ' &middot; ' + esc(s.start_time) + '-' + esc(s.end_time) + '</div>'
+          + '<div style="font-weight:700;font-size:13px;margin:3px 0;">' + esc(s.name) + '</div>'
+          + '<div style="font-size:11px;color:#0F4C5C;font-weight:600;">' + fmtCostShort(s.estimated_cost) + (s.rating != null ? ' &middot; ★ ' + Number(s.rating).toFixed(1) : '') + '</div>'
+          + '</div>'
+        ).addTo(routeGroup);
+        m.on('click', () => {
+          selectedKey = key;
+          openStopDetail(s, d.day, color);
+          document.querySelectorAll('.poi-pill').forEach(c => c.classList.toggle('selected', c.dataset.key === key));
+        });
+        markersByKey[key] = m;
+      });
+
+      const hull = computePaddedHull(latlngs, 0.0020);
+      if (hull) {
+        L.polygon(hull, {
+          className: 'paladio-hull',
+          color,
+          weight: 1.8,
+          dashArray: '5,5',
+          fillColor: color,
+          fillOpacity: 0.14,
+          interactive: false,
+        }).addTo(routeGroup);
+      }
+      if (latlngs.length > 1) {
+        L.polyline(latlngs, {
+          color,
+          weight: 3,
+          opacity: 0.9,
+          lineJoin: 'round',
+          lineCap: 'round',
+        }).addTo(routeGroup);
+      }
+    });
+
+    if (bounds.length) {
+      const leftPad = window.innerWidth > 900 && !sidebarEl.classList.contains('collapsed') ? 390 : 48;
+      map.fitBounds(bounds, {
+        paddingTopLeft: [leftPad, 56],
+        paddingBottomRight: [60, 56],
+        maxZoom: 15,
+      });
+    }
+  }
+
+  document.getElementById('fit-bounds-btn').addEventListener('click', renderMap);
+
+  // ===== Costs View =====
+  function renderCosts() {
+    const wrap = document.getElementById('costs-wrap');
+    const total = Number(SUMMARY.estimated_cost || 0);
+    const budget = ITIN.budget != null ? Number(ITIN.budget) : null;
+    const variance = budget != null ? (budget - total) : null;
+    const breakdown = SUMMARY.category_breakdown || {};
+
+    let bars = '';
+    Object.entries(breakdown).sort((a, b) => Number(b[1].total) - Number(a[1].total)).forEach(([k, info]) => {
+      const pct = total > 0 ? (Number(info.total) / total * 100) : 0;
+      bars += '<div class="bar-row">'
+        + '<span style="font-weight:600;text-transform:capitalize;">' + esc(k) + ' (' + esc(info.count) + ')</span>'
+        + '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;"></div></div>'
+        + '<span class="mono text-right" style="font-size:0.78rem;font-weight:700;">' + Number(info.total).toFixed(2) + '</span>'
+        + '</div>';
+    });
+
+    let rows = '';
+    DAYS.forEach(d => (d.stops || []).forEach(s => {
+      rows += '<tr>'
+        + '<td class="mono">Day ' + esc(d.day) + '</td>'
+        + '<td style="font-weight:600;">' + esc(s.name) + '</td>'
+        + '<td><span class="cat-badge cat-' + catBucket(s.category, s.is_meal) + '">' + esc(s.meal_type || s.category) + '</span></td>'
+        + '<td class="mono text-right" style="font-weight:700;">' + fmtCost(s.estimated_cost) + '</td>'
+        + '</tr>';
+    }));
+
+    wrap.innerHTML = '<div class="kpi-grid">'
+      + '<div class="kpi-card hero"><div class="kpi-label">Estimated Itinerary</div><div class="kpi-val">' + total.toFixed(2) + ' ' + esc(CURRENCY) + '</div><div class="kpi-sub">' + esc(SUMMARY.total_stops || 0) + ' stops across ' + DAYS.length + ' days</div></div>'
+      + '<div class="kpi-card"><div class="kpi-label">Target Budget</div><div class="kpi-val">' + (budget != null ? budget.toFixed(2) + ' ' + esc(CURRENCY) : 'Flexible') + '</div><div class="kpi-sub">Currency: ' + esc(CURRENCY) + '</div></div>'
+      + '<div class="kpi-card" style="border-left-color:' + (variance != null && variance < 0 ? 'var(--color-danger)' : 'var(--color-success)') + ';"><div class="kpi-label">Variance</div><div class="kpi-val">' + (variance != null ? (variance >= 0 ? '+' : '') + variance.toFixed(2) + ' ' + esc(CURRENCY) : Number(SUMMARY.total_walking_km || 0).toFixed(1) + ' km walk') + '</div><div class="kpi-sub">Avg zigzag: ' + Number(SUMMARY.avg_zigzag_ratio || 1).toFixed(2) + '</div></div>'
+      + '</div>'
+      + '<div class="card-panel"><h2 class="panel-title">Spending by Category (' + esc(CURRENCY) + ')</h2>' + (bars || '<p style="color:var(--color-text-muted);">No cost data recorded.</p>') + '</div>'
+      + '<div class="card-panel"><h2 class="panel-title">Itemized Stop Ledger</h2><table class="data-table"><thead><tr><th>Day</th><th>Stop</th><th>Category</th><th class="text-right">Estimated</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  // ===== Audit View =====
+  function renderAudit() {
+    const wrap = document.getElementById('audit-wrap');
+    if (!AUDIT) {
+      wrap.innerHTML = '<div class="card-panel"><h2 class="panel-title">Realism Audit</h2><p>No audit.json was supplied. Run <code>scripts/validate_itinerary.py</code> to attach a 0–10 Realism Scorecard.</p></div>';
+      return;
+    }
+    const dims = AUDIT.dimension_scores || {};
+    const spec = [
+      ['Route Efficiency & Walking', Number(dims.route_walking || 0), 3.5],
+      ['User Prompt Alignment', Number(dims.prompt_intent || 0), 2.0],
+      ['3-Meal Biology & Cadence', Number(dims.meals || 0), 2.0],
+      ['Diversity & Anti-Fatigue', Number(dims.diversity_fatigue || 0), 1.5],
+      ['Hours & Pacing Feasibility', Number(dims.hours_pacing || 0), 1.0],
+    ];
+    const bars = spec.map(([lbl, val, maxV]) => {
+      const pct = Math.max(0, Math.min(100, (val / maxV) * 100));
+      return '<div class="bar-row"><span>' + esc(lbl) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;background:' + (pct >= 85 ? 'var(--color-success)' : (pct >= 65 ? 'var(--color-accent-teal-mid)' : 'var(--color-accent-warning)')) + ';"></div></div><span class="mono text-right" style="font-size:0.78rem;font-weight:700;">' + val.toFixed(1) + ' / ' + maxV.toFixed(1) + '</span></div>';
+    }).join('');
+    const strengths = (AUDIT.strengths || []).map(s => '<div class="diag-item ok"><span>✓</span><span>' + esc(s) + '</span></div>').join('');
+    const flaws = (AUDIT.flaws || []).length
+      ? AUDIT.flaws.map(f => '<div class="diag-item ' + ((f.severity === 'CRITICAL' || f.severity === 'HIGH') ? 'high' : 'warn') + '"><span class="cat-badge cat-food">' + esc(f.severity) + '</span><span><strong>' + esc(f.dimension) + ':</strong> ' + esc(f.issue) + '</span></div>').join('')
+      : '<div class="diag-item ok"><span>✓</span><span>No realism flaws detected! Route is physically feasible and well-paced.</span></div>';
+
+    wrap.innerHTML = '<div class="audit-hero">'
+      + '<div class="score-box"><div class="score-big">' + Number(AUDIT.score || 0).toFixed(1) + '</div><div class="score-out">OUT OF 10.0</div><div class="score-verdict">' + esc(AUDIT.verdict || '') + '</div></div>'
+      + '<div><h2 class="panel-title">5-Dimension Breakdown</h2>' + bars + '</div></div>'
+      + '<div class="card-panel"><h2 class="panel-title">Top Strongest Points</h2>' + (strengths || '<p>No standout points listed.</p>') + '</div>'
+      + '<div class="card-panel"><h2 class="panel-title">Diagnostics</h2>' + flaws + '</div>';
+  }
+
+  // ===== Editorial Dossier Preview =====
+  function renderDossier() {
+    const el = document.getElementById('trip-print-dossier');
+    let dayHtml = '';
+    DAYS.forEach(d => {
+      const st = d.stats || {};
+      let rows = '';
+      (d.stops || []).forEach((s, i) => {
+        rows += '<tr><td class="mono" style="width:92px;">' + esc(s.start_time) + '-' + esc(s.end_time) + '</td>'
+          + '<td><strong>' + (i + 1) + '. ' + esc(s.name) + '</strong>' + (s.address ? '<div class="mono" style="font-size:0.68rem;color:#566B76;">' + esc(s.address) + '</div>' : '') + '</td>'
+          + '<td style="width:110px;"><span class="cat-badge cat-' + catBucket(s.category, s.is_meal) + '">' + esc(s.meal_type || s.category) + '</span></td>'
+          + '<td class="mono text-right" style="width:88px;font-weight:700;">' + fmtCost(s.estimated_cost) + '</td></tr>';
+      });
+      dayHtml += '<div class="print-avoid-break" style="margin-bottom:22px;">'
+        + '<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #0F4C5C;padding-bottom:6px;margin-bottom:10px;">'
+        + '<div style="font-weight:800;font-size:1.05rem;color:#0F4C5C;">DAY ' + esc(d.day) + ' &mdash; ' + esc(d.theme || '') + '</div>'
+        + '<div class="mono" style="font-size:0.7rem;color:#566B76;">' + esc(d.date || '') + ' &middot; ' + Number(st.walking_km || 0).toFixed(1) + ' km walk &middot; ' + fmtCost(st.estimated_cost || 0) + '</div>'
+        + '</div><table class="data-table"><thead><tr><th>Window</th><th>Waypoint</th><th>Category</th><th class="text-right">Est. Cost</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    });
+
+    el.innerHTML = '<div class="dossier-banner">'
+      + '<div><div class="mono" style="font-size:0.68rem;letter-spacing:0.16em;color:#7CC4D1;">PALADIO // EXPEDITION DOSSIER</div>'
+      + '<div style="font-size:1.85rem;font-weight:800;letter-spacing:-0.02em;margin-top:4px;">' + esc(ITIN.title || ITIN.destination) + '</div></div>'
+      + '<div class="mono" style="text-align:right;"><div style="font-size:0.66rem;color:#7CC4D1;">MISSION IDENTIFIER</div><div style="font-size:0.95rem;font-weight:700;margin-top:2px;">' + esc(ITIN.mission_id || 'PLD') + '</div></div>'
+      + '</div>'
+      + '<div class="dossier-body">'
+      + '<div class="corridor-bar">'
+      + '<div><div class="corridor-label">DESTINATION</div><div class="corridor-val">' + esc(ITIN.destination || '') + '</div></div>'
+      + '<div><div class="corridor-label">DATES</div><div class="corridor-val mono" style="font-size:0.78rem;">' + esc(ITIN.start_date || 'Flexible') + (ITIN.end_date ? ' &rarr; ' + esc(ITIN.end_date) : '') + '</div></div>'
+      + '<div><div class="corridor-label">WAYPOINTS</div><div class="corridor-val">' + esc(SUMMARY.total_stops || 0) + ' stops / ' + DAYS.length + ' days</div></div>'
+      + '<div><div class="corridor-label">REALISM SCORE</div><div class="corridor-val">' + (AUDIT ? esc(Number(AUDIT.score).toFixed(1) + ' / 10.0') : 'Pending audit') + '</div></div>'
+      + '</div>'
+      + (ITIN.prompt ? '<p style="font-size:0.88rem;color:#3F535D;line-height:1.6;margin:0 0 22px;"><strong>Brief:</strong> ' + esc(ITIN.prompt) + '</p>' : '')
+      + dayHtml
+      + '</div>'
+      + '<div class="dossier-footer"><span>PALADIO // ' + esc(ITIN.mission_id || '') + '</span><span><a href="https://paladio-xi.vercel.app" target="_blank" rel="noopener noreferrer">paladio-xi.vercel.app</a> &middot; <a href="https://github.com/Leandro-Juan/paladio" target="_blank" rel="noopener noreferrer">github.com/Leandro-Juan/paladio</a></span></div>';
+  }
+
+  renderWeatherChips();
+  renderDayTabs();
+  renderTimeline();
+  renderMap();
+  renderCosts();
+  renderAudit();
+  renderDossier();
+})();
+</script>
+</body>
+</html>
