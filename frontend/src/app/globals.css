@@ -1793,13 +1793,6 @@ details::details-content {
 }
 
 /* Demo Reset Timer: Always bottom-right without status dot */
-[data-testid="demo-reset-timer"] {
-  position: fixed !important;
-  top: auto !important;
-  bottom: 16px !important;
-  right: 16px !important;
-}
-
 [data-testid="demo-reset-timer"] > span[aria-hidden="true"]:first-child {
   display: none !important;
 }
