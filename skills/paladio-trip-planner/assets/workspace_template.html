@@ -965,71 +965,43 @@
     return n <= 0 ? 'FREE' : n.toFixed(2) + ' ' + esc(CURRENCY);
   }
 
-  // ===== Convex Hull (Andrew's Monotone Chain) + Padding + Chaikin Smoothing (returns [lon, lat]) =====
-  function chaikinSmooth(closedRing, iterations) {
-    let ring = closedRing.slice(0, -1);
-    for (let it = 0; it < iterations; it++) {
-      const next = [];
-      for (let i = 0; i < ring.length; i++) {
-        const p0 = ring[i];
-        const p1 = ring[(i + 1) % ring.length];
-        next.push([0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1]]);
-        next.push([0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1]]);
-      }
-      ring = next;
-    }
-    ring.push(ring[0]);
-    return ring;
-  }
-
+  // ===== Minkowski-Sum Disk Convex Hull (returns closed [lon, lat] ring) =====
+  // Guarantees every stop pin sits strictly inside the smooth rounded envelope with zero corner shrinkage.
   function computePaddedHull(lonLatPts, padDeg) {
-    const pad = padDeg || 0.0028;
-    if (lonLatPts.length < 2) return null;
-    let hull;
-    if (lonLatPts.length === 2) {
-      const [a, b] = lonLatPts;
-      const dx = b[0] - a[0];
-      const dy = b[1] - a[1];
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = (-dy / len) * pad;
-      const ny = (dx / len) * pad;
-      const tx = (dx / len) * pad;
-      const ty = (dy / len) * pad;
-      hull = [
-        [a[0] - tx + nx, a[1] - ty + ny],
-        [b[0] + tx + nx, b[1] + ty + ny],
-        [b[0] + tx - nx, b[1] + ty - ny],
-        [a[0] - tx - nx, a[1] - ty - ny],
-      ];
-    } else {
-      const pts = lonLatPts.slice().sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
-      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-      const lower = [];
-      for (const p of pts) {
-        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-        lower.push(p);
+    const pad = padDeg || 0.0026;
+    if (!lonLatPts.length) return null;
+    const samples = [];
+    const segments = 16;
+    for (const pt of lonLatPts) {
+      const lon = pt[0];
+      const lat = pt[1];
+      const cosLat = Math.max(0.2, Math.cos(lat * Math.PI / 180));
+      const rLon = pad / cosLat;
+      const rLat = pad;
+      for (let k = 0; k < segments; k++) {
+        const theta = (2 * Math.PI * k) / segments;
+        samples.push([lon + Math.cos(theta) * rLon, lat + Math.sin(theta) * rLat]);
       }
-      const upper = [];
-      for (let i = pts.length - 1; i >= 0; i--) {
-        const p = pts[i];
-        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-        upper.push(p);
-      }
-      lower.pop();
-      upper.pop();
-      hull = lower.concat(upper);
-      if (hull.length < 3) return null;
-      const cLon = hull.reduce((s, p) => s + p[0], 0) / hull.length;
-      const cLat = hull.reduce((s, p) => s + p[1], 0) / hull.length;
-      hull = hull.map(p => {
-        const dLon = p[0] - cLon;
-        const dLat = p[1] - cLat;
-        const len = Math.hypot(dLon, dLat) || 1;
-        return [p[0] + (dLon / len) * pad, p[1] + (dLat / len) * pad];
-      });
     }
+    samples.sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    for (const p of samples) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    }
+    const upper = [];
+    for (let i = samples.length - 1; i >= 0; i--) {
+      const p = samples[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    const hull = lower.concat(upper);
+    if (hull.length < 3) return null;
     hull.push(hull[0]);
-    return chaikinSmooth(hull, 2);
+    return hull;
   }
 
   // ===== Sliding Pill Header Tabs (Plan + Costs) =====
@@ -1248,7 +1220,7 @@
     daysToShow.forEach(d => {
       const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
       const stops = (d.stops || []).filter(s => s.lat != null && s.lon != null);
-      const hull = computePaddedHull(stops.map(s => [Number(s.lon), Number(s.lat)]), 0.0018);
+      const hull = computePaddedHull(stops.map(s => [Number(s.lon), Number(s.lat)]), 0.0022);
       if (hull) {
         svgInner += '<polygon class="paladio-hull" fill="' + color + '" fill-opacity="0.14" stroke="' + color + '" stroke-width="1.5" stroke-dasharray="5,5" points="' + hull.map(p => proj(p[1], p[0]).join(',')).join(' ') + '" />';
       }
@@ -1380,7 +1352,7 @@
         markersByKey[key] = marker;
       });
 
-      const hullRing = computePaddedHull(coords, 0.0028);
+      const hullRing = computePaddedHull(coords, 0.0026);
       if (hullRing) {
         const hullSrcId = 'paladio-hull-src-' + dnum;
         const hullFillId = 'paladio-hull-fill-' + dnum;

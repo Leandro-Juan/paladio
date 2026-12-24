@@ -706,34 +706,6 @@ def _separate_heavy_indoor(stops: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def _pick_meal(
-    slot: str,
-    meal_pool: list[dict[str, Any]],
-    used_ids: set[str],
-    ref_lat: float,
-    ref_lon: float,
-) -> dict[str, Any] | None:
-    """Picks closest unused grounded meal candidate for breakfast/lunch/dinner."""
-    exact = [
-        m
-        for m in meal_pool
-        if m["id"] not in used_ids and m.get("inferred_meal_type") == slot
-    ]
-    candidates = exact or [m for m in meal_pool if m["id"] not in used_ids]
-    if not candidates:
-        return None
-    chosen = min(
-        candidates,
-        key=lambda m: (
-            haversine_km(ref_lat, ref_lon, m["lat"], m["lon"]),
-            -(m["rating"] or 0.0),
-            m["name"],
-        ),
-    )
-    used_ids.add(chosen["id"])
-    return chosen
-
-
 def _has_consecutive_heavy(seq: list[tuple[dict[str, Any], str | None]]) -> bool:
     for i in range(len(seq) - 1):
         if seq[i][0]["heavy_indoor"] and seq[i + 1][0]["heavy_indoor"]:
@@ -804,12 +776,99 @@ def _refine_sequence_with_meals(
     return best
 
 
+def _assign_meals_globally(
+    day_clusters: list[list[dict[str, Any]]],
+    meal_pool: list[dict[str, Any]],
+    hotel: dict[str, Any] | None,
+) -> list[dict[str, dict[str, Any] | None]]:
+    """
+    Pre-assigns breakfast, lunch, and dinner across ALL days simultaneously
+    by greedily matching shortest (day_reference, meal_candidate) pairs.
+    Prevents early days from stealing nearby meals and forcing later days
+    across town.
+    """
+    num_days = len(day_clusters)
+    assigned: list[dict[str, dict[str, Any] | None]] = [
+        {"breakfast": None, "lunch": None, "dinner": None} for _ in range(num_days)
+    ]
+    if not meal_pool:
+        return assigned
+
+    def _centroid(group: list[dict[str, Any]]) -> tuple[float, float]:
+        if group:
+            return (
+                sum(p["lat"] for p in group) / len(group),
+                sum(p["lon"] for p in group) / len(group),
+            )
+        if hotel is not None:
+            return hotel["lat"], hotel["lon"]
+        return 0.0, 0.0
+
+    refs: list[dict[str, tuple[float, float]]] = []
+    for cluster in day_clusters:
+        ordered = _separate_heavy_indoor(_two_opt_order(cluster, hotel))
+        split_idx = math.ceil(len(ordered) / 2)
+        morning = ordered[:split_idx]
+        afternoon = ordered[split_idx:]
+        m_lat, m_lon = _centroid(morning)
+        d_lat, d_lon = _centroid(ordered)
+        a_lat, a_lon = _centroid(afternoon) if afternoon else (d_lat, d_lon)
+        if hotel is not None and morning:
+            b_ref = ((hotel["lat"] + m_lat) / 2.0, (hotel["lon"] + m_lon) / 2.0)
+        elif hotel is not None:
+            b_ref = (hotel["lat"], hotel["lon"])
+        else:
+            b_ref = (m_lat, m_lon)
+        refs.append(
+            {
+                "breakfast": b_ref,
+                "lunch": (d_lat, d_lon),
+                "dinner": (a_lat, a_lon),
+            }
+        )
+
+    used_ids: set[str] = set()
+    # Pass 1: exact meal_type matches sorted globally by distance
+    for slot in ("breakfast", "lunch", "dinner"):
+        slot_meals = [m for m in meal_pool if m.get("inferred_meal_type") == slot]
+        pairs: list[tuple[float, float, int, dict[str, Any]]] = []
+        for d_idx in range(num_days):
+            rlat, rlon = refs[d_idx][slot]
+            for m in slot_meals:
+                dist = haversine_km(rlat, rlon, m["lat"], m["lon"])
+                pairs.append((dist, -(m["rating"] or 0.0), d_idx, m))
+        pairs.sort(key=lambda t: (t[0], t[1], t[2], t[3]["name"]))
+        for _, _, d_idx, m in pairs:
+            if assigned[d_idx][slot] is None and m["id"] not in used_ids:
+                assigned[d_idx][slot] = m
+                used_ids.add(m["id"])
+
+    # Pass 2: fill any remaining open slots with closest unused meal
+    open_slots: list[tuple[float, float, int, str, dict[str, Any]]] = []
+    for d_idx in range(num_days):
+        for slot in ("breakfast", "lunch", "dinner"):
+            if assigned[d_idx][slot] is not None:
+                continue
+            rlat, rlon = refs[d_idx][slot]
+            for m in meal_pool:
+                if m["id"] in used_ids:
+                    continue
+                dist = haversine_km(rlat, rlon, m["lat"], m["lon"])
+                open_slots.append((dist, -(m["rating"] or 0.0), d_idx, slot, m))
+    open_slots.sort(key=lambda t: (t[0], t[1], t[2], t[3], t[4]["name"]))
+    for _, _, d_idx, slot, m in open_slots:
+        if assigned[d_idx][slot] is None and m["id"] not in used_ids:
+            assigned[d_idx][slot] = m
+            used_ids.add(m["id"])
+
+    return assigned
+
+
 def _build_day_schedule(
     day_num: int,
     day_date: str | None,
     day_sights: list[dict[str, Any]],
-    meal_pool: list[dict[str, Any]],
-    used_meal_ids: set[str],
+    assigned_meals: dict[str, dict[str, Any] | None],
     hotel: dict[str, Any] | None,
     weather: dict[str, Any] | None,
     warnings: list[str],
@@ -821,28 +880,9 @@ def _build_day_schedule(
     morning_sights = ordered_sights[:split_idx]
     afternoon_sights = ordered_sights[split_idx:]
 
-    def _centroid(group: list[dict[str, Any]]) -> tuple[float, float]:
-        if group:
-            return (
-                sum(p["lat"] for p in group) / len(group),
-                sum(p["lon"] for p in group) / len(group),
-            )
-        if hotel is not None:
-            return hotel["lat"], hotel["lon"]
-        if ordered_sights:
-            return ordered_sights[0]["lat"], ordered_sights[0]["lon"]
-        return 0.0, 0.0
-
-    m_lat, m_lon = _centroid(morning_sights)
-    a_lat, a_lon = _centroid(afternoon_sights)
-
-    b_ref = (hotel["lat"], hotel["lon"]) if hotel is not None else (m_lat, m_lon)
-    l_ref = ((m_lat + a_lat) / 2.0, (m_lon + a_lon) / 2.0)
-    d_ref = (a_lat, a_lon) if afternoon_sights else (m_lat, m_lon)
-
-    breakfast = _pick_meal("breakfast", meal_pool, used_meal_ids, b_ref[0], b_ref[1])
-    lunch = _pick_meal("lunch", meal_pool, used_meal_ids, l_ref[0], l_ref[1])
-    dinner = _pick_meal("dinner", meal_pool, used_meal_ids, d_ref[0], d_ref[1])
+    breakfast = assigned_meals.get("breakfast")
+    lunch = assigned_meals.get("lunch")
+    dinner = assigned_meals.get("dinner")
 
     raw_sequence: list[tuple[dict[str, Any], str | None]] = []
     if breakfast:
@@ -1031,7 +1071,7 @@ def optimize_trip(raw_input: dict[str, Any]) -> dict[str, Any]:
     day_clusters = _cluster_sights_into_days(selected_sights, num_days, weather_by_day)
 
     warnings: list[str] = []
-    used_meal_ids: set[str] = set()
+    assigned_meals_by_day = _assign_meals_globally(day_clusters, meals, data["hotel"])
     days_out: list[dict[str, Any]] = []
 
     for day_idx in range(1, num_days + 1):
@@ -1045,8 +1085,7 @@ def optimize_trip(raw_input: dict[str, Any]) -> dict[str, Any]:
             day_num=day_idx,
             day_date=day_date,
             day_sights=day_clusters[day_idx - 1],
-            meal_pool=meals,
-            used_meal_ids=used_meal_ids,
+            assigned_meals=assigned_meals_by_day[day_idx - 1],
             hotel=data["hotel"],
             weather=weather,
             warnings=warnings,
