@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,11 +7,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="" />
 <style>
-  :root,
-  [data-theme="light"] {
+  :root {
     color-scheme: light;
+    /* Paladio Sandstone & Petrol Tokens */
     --color-bg-main: #F5EFEB;
     --color-surface-card: #FAF6F0;
     --color-surface-raised: #FFFFFF;
@@ -43,44 +43,6 @@
     --cat-lodg-bg: #E3ECF9;  --cat-lodg-fg: #1E4F9A;
     --cat-tran-bg: #DDF0F0;  --cat-tran-fg: #0B5F6B;
     --cat-othr-bg: #E9ECEF;  --cat-othr-fg: #475569;
-  }
-
-  [data-theme="dark"] {
-    color-scheme: dark;
-    --color-bg-main: #081C24;
-    --color-surface-card: #0D2631;
-    --color-surface-raised: #123340;
-    --color-hero-bg: #0F3A47;
-    --color-text-primary: #F0F6F6;
-    --color-text-secondary: #C2D4DC;
-    --color-text-muted: #8FA8B3;
-    --color-text-on-accent: #FFFFFF;
-    --color-accent-primary: #14788D;
-    --color-accent-teal-deep: #0B4D5C;
-    --color-accent-teal-mid: #28A8C2;
-    --color-accent-teal-soft: #7CC4D1;
-    --color-accent-warning: #E2B33C;
-    --color-accent-warning-bg: rgba(226, 179, 60, 0.18);
-    --color-accent-warning-text: #F2D37A;
-    --color-danger: #F28B82;
-    --color-danger-soft: rgba(242, 139, 130, 0.16);
-    --color-success: #6FD19D;
-    --color-success-soft: rgba(111, 209, 157, 0.15);
-    --color-border: rgba(124, 196, 209, 0.18);
-    --color-border-bold: rgba(124, 196, 209, 0.30);
-    --color-border-subtle: rgba(124, 196, 209, 0.10);
-    --color-surface-hover: rgba(124, 196, 209, 0.08);
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
-    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.36);
-    --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.48);
-    --cat-sight-bg: rgba(147, 112, 219, 0.22); --cat-sight-fg: #D5C6F5;
-    --cat-food-bg: rgba(226, 179, 60, 0.22);   --cat-food-fg: #F6D585;
-    --cat-lodg-bg: rgba(96, 165, 250, 0.22);   --cat-lodg-fg: #B8D7FB;
-    --cat-tran-bg: rgba(27, 143, 166, 0.25);   --cat-tran-fg: #94DCE8;
-    --cat-othr-bg: rgba(148, 163, 184, 0.20);  --cat-othr-fg: #CBD5E1;
-  }
-
-  :root {
     --font-display: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -105,11 +67,6 @@
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
   }
-  body {
-    display: flex;
-    flex-direction: column;
-  }
-  main { flex: 1 0 auto; }
 
   /* ===== TripWorkspaceHeader (56px, exact real Paladio layout) ===== */
   .ws-header {
@@ -126,7 +83,6 @@
     position: sticky;
     top: 0;
     z-index: 1200;
-    flex-shrink: 0;
   }
   .ws-left {
     display: flex;
@@ -167,7 +123,7 @@
     text-overflow: ellipsis;
   }
 
-  /* Sliding Pill Tab Switcher */
+  /* Sliding Pill Tab Switcher (Plan + Costs) */
   .pill-nav {
     position: relative;
     display: flex;
@@ -202,7 +158,7 @@
     font-family: var(--font-body);
     font-size: 0.81rem;
     font-weight: 500;
-    padding: 5px 12px;
+    padding: 5px 14px;
     border-radius: var(--radius-full);
     cursor: pointer;
     display: inline-flex;
@@ -263,28 +219,12 @@
     border-color: var(--color-accent-primary);
     color: var(--color-accent-primary);
   }
-  .btn-primary {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border: none;
-    border-bottom: 2px solid var(--color-accent-warning);
-    background: var(--color-accent-primary);
-    color: #FFFFFF;
-    padding: 7px 14px;
-    border-radius: var(--radius-md);
-    font-family: var(--font-body);
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-  }
 
   /* ===== Tab Panels ===== */
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
 
-  /* ===== PLAN VIEW: Full-Bleed Map + Floating Rounded Sidebar ===== */
+  /* ===== PLAN VIEW: Full-Bleed MapLibre Vector Map + Floating Sidebar ===== */
   .plan-stage {
     position: relative;
     width: 100%;
@@ -300,39 +240,35 @@
     z-index: 1;
     background: var(--color-bg-main);
   }
-  [data-theme="light"] .leaflet-tile-pane {
-    filter: saturate(0.76) sepia(0.08) contrast(0.98) brightness(1.02);
+  .maplibregl-ctrl-attrib { display: none !important; }
+  .maplibregl-ctrl-bottom-right {
+    margin: 0 18px 18px 0 !important;
   }
-  [data-theme="dark"] .leaflet-tile-pane {
-    filter: invert(100%) hue-rotate(192deg) brightness(0.86) contrast(0.92) saturate(0.70);
-  }
-  .leaflet-control-zoom {
+  .maplibregl-ctrl-group {
+    background: var(--color-surface-raised) !important;
     border: 1px solid var(--color-border) !important;
     border-radius: 12px !important;
     overflow: hidden;
     box-shadow: var(--shadow-md) !important;
-    margin: 0 18px 18px 0 !important;
   }
-  .leaflet-control-zoom a {
-    background: var(--color-surface-raised) !important;
-    color: var(--color-text-primary) !important;
-    border-bottom-color: var(--color-border) !important;
+  .maplibregl-ctrl-group button {
     width: 34px !important;
     height: 34px !important;
-    line-height: 34px !important;
-    font-size: 16px !important;
+    border-bottom-color: var(--color-border) !important;
   }
-  .leaflet-control-zoom a:hover {
+  .maplibregl-ctrl-group button:hover {
     background: var(--color-surface-card) !important;
   }
-  .leaflet-popup-content-wrapper {
+  .maplibregl-popup-content {
     background: var(--color-surface-raised);
     color: var(--color-text-primary);
     border-radius: 12px;
     border: 1px solid var(--color-border);
     box-shadow: var(--shadow-lg);
+    padding: 10px 12px;
+    font-family: var(--font-body);
   }
-  .leaflet-popup-tip { background: var(--color-surface-raised); }
+  .maplibregl-popup-tip { border-top-color: var(--color-surface-raised); }
 
   /* Floating Sandstone Sidebar Card */
   .floating-sidebar {
@@ -385,12 +321,11 @@
     background: var(--color-surface-raised);
   }
 
-  /* Sub-toolbar inside floating sidebar */
+  /* Minimalist Sub-toolbar: Route pill only */
   .sidebar-toolbar {
     padding: 14px 16px 10px;
     display: flex;
     align-items: center;
-    gap: 6px;
     flex-shrink: 0;
   }
   .route-pill {
@@ -407,79 +342,6 @@
     cursor: pointer;
     box-shadow: 0 2px 6px rgba(15, 76, 92, 0.22);
     flex-shrink: 0;
-  }
-  .tool-icon-btn {
-    width: 31px;
-    height: 31px;
-    border-radius: 50%;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-text-muted);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all var(--transition-fast);
-  }
-  .tool-icon-btn:hover,
-  .tool-icon-btn.active {
-    background: var(--color-bg-main);
-    color: var(--color-accent-primary);
-    border-color: var(--color-border);
-  }
-  .score-mini-badge {
-    margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: var(--radius-full);
-    background: var(--color-success-soft);
-    color: var(--color-success);
-    border: 1px solid rgba(31, 122, 77, 0.22);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  /* Optional collapsible search & weather drawer */
-  .sidebar-drawer {
-    padding: 0 16px 10px;
-    display: none;
-    flex-shrink: 0;
-  }
-  .sidebar-drawer.open { display: block; }
-  .search-input {
-    width: 100%;
-    padding: 7px 12px;
-    border-radius: var(--radius-full);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface-raised);
-    color: var(--color-text-primary);
-    font-family: var(--font-body);
-    font-size: 0.8rem;
-    outline: none;
-  }
-  .search-input:focus { border-color: var(--color-accent-primary); }
-  .weather-chip-row {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-  .weather-chip {
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
-    padding: 6px 10px;
-    font-size: 0.72rem;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .weather-chip strong {
-    font-family: var(--font-mono);
-    color: var(--color-accent-primary);
-    display: block;
-    font-size: 0.64rem;
   }
 
   /* Underline Day Tabs */
@@ -629,9 +491,6 @@
     display: flex;
     align-items: center;
   }
-  [data-theme="dark"] .dashed-connector {
-    border-left-color: rgba(240, 246, 246, 0.32);
-  }
   .connector-label {
     font-family: var(--font-mono);
     font-size: 0.63rem;
@@ -694,7 +553,7 @@
     margin: 6px 0 0;
   }
 
-  /* Floating Circular Fit-Route Button (matches '+' button beside sidebar) */
+  /* Floating Circular Fit-Route Button */
   .map-fab {
     position: absolute;
     bottom: 22px;
@@ -768,7 +627,7 @@
     border-radius: var(--radius-sm);
   }
 
-  /* ===== Costs / Audit / Dossier Centered Container ===== */
+  /* ===== Costs View ===== */
   .page-wrap {
     max-width: 1040px;
     margin: 0 auto;
@@ -857,55 +716,21 @@
   }
   .bar-track { height: 10px; background: var(--color-bg-main); border-radius: var(--radius-full); overflow: hidden; }
   .bar-fill { height: 100%; background: var(--color-accent-primary); border-radius: var(--radius-full); }
-
-  /* Audit Hero */
-  .audit-hero {
-    display: grid;
-    grid-template-columns: 190px 1fr;
-    gap: 20px;
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: 20px;
-    margin-bottom: 18px;
-    box-shadow: var(--shadow-md);
-  }
-  .score-box {
-    background: var(--color-accent-primary);
-    color: #FFFFFF;
-    border-radius: var(--radius-lg);
-    border-bottom: 4px solid var(--color-accent-warning);
-    padding: 18px 12px;
+  .costs-footer {
     text-align: center;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    padding: 14px 18px;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-card);
   }
-  .score-big { font-size: 3rem; font-weight: 800; line-height: 1; }
-  .score-out { font-family: var(--font-mono); font-size: 0.7rem; color: #A3D9C9; margin-top: 4px; }
-  .score-verdict { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--color-accent-warning); margin-top: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
-  .diag-item {
-    padding: 10px 12px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-    margin-bottom: 8px;
-    font-size: 0.84rem;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .diag-item.ok { background: var(--color-success-soft); border-color: var(--color-success); color: var(--color-success); font-weight: 600; }
-  .diag-item.warn { background: var(--color-accent-warning-bg); }
-  .diag-item.high { background: var(--color-danger-soft); }
+  .costs-footer a { color: var(--color-accent-primary); font-weight: 700; text-decoration: none; }
 
-  /* Editorial Print Dossier Preview */
+  /* Hidden Print-Only Editorial Dossier */
+  .print-only-dossier { display: none; }
   #trip-print-dossier {
     background: #FFFFFF;
     color: #1A2B32;
-    border: 1px solid #E2D9CC;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    box-shadow: var(--shadow-lg);
   }
   .dossier-banner {
     background: #0F4C5C;
@@ -937,23 +762,11 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
     font-family: var(--font-mono);
     font-size: 0.72rem;
     color: #566B76;
   }
   .dossier-footer a { color: #0F4C5C; font-weight: 700; text-decoration: none; }
-
-  .site-footer {
-    text-align: center;
-    padding: 12px 18px;
-    font-size: 0.76rem;
-    color: var(--color-text-muted);
-    border-top: 1px solid var(--color-border);
-    background: var(--color-surface-card);
-  }
-  .site-footer a { color: var(--color-accent-primary); font-weight: 700; text-decoration: none; }
 
   /* Responsive */
   @media (max-width: 900px) {
@@ -971,7 +784,6 @@
     }
     .sidebar-collapse-btn, .map-fab { display: none; }
     .offline-map-wrap { padding: 16px; position: relative; height: 380px; }
-    .audit-hero { grid-template-columns: 1fr; }
     .corridor-bar { grid-template-columns: repeat(2, 1fr); }
     .bar-row { grid-template-columns: 120px 1fr 64px; }
   }
@@ -979,11 +791,9 @@
   /* Print Stylesheet */
   @media print {
     @page { size: A4 portrait; margin: 12mm 10mm; }
-    .ws-header, .site-footer, #tab-plan, #tab-costs, #tab-audit, .no-print { display: none !important; }
+    .ws-header, #tab-plan, #tab-costs, .no-print { display: none !important; }
     body, html { background: #FFFFFF !important; color: #1A2B32 !important; }
-    .tab-panel#tab-dossier { display: block !important; }
-    .page-wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
-    #trip-print-dossier { border: none !important; box-shadow: none !important; border-radius: 0 !important; }
+    .print-only-dossier { display: block !important; }
     .print-avoid-break { page-break-inside: avoid; break-inside: avoid; }
   }
 </style>
@@ -1009,20 +819,9 @@
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
       <span>Costs</span>
     </button>
-    <button type="button" class="pill-tab" data-tab="audit" role="tab">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-      <span>Audit</span>
-    </button>
-    <button type="button" class="pill-tab" data-tab="dossier" role="tab">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-      <span>Dossier</span>
-    </button>
   </nav>
 
   <div class="ws-actions">
-    <button type="button" class="icon-btn" id="theme-toggle" title="Toggle Night Flight dark theme" aria-label="Toggle theme">
-      <svg id="theme-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </button>
     <button type="button" class="icon-btn" id="print-btn" title="Print / Save PDF Dossier" aria-label="Print PDF">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
     </button>
@@ -1034,7 +833,7 @@
 </header>
 
 <main>
-  <!-- PLAN VIEW: Full-Bleed Map + Floating Rounded Sidebar -->
+  <!-- PLAN VIEW: Full-Bleed OpenFreeMap Vector Map + Floating Rounded Sidebar -->
   <section id="tab-plan" class="tab-panel active">
     <div class="plan-stage" id="plan-stage">
       <div id="trip-map"></div>
@@ -1049,25 +848,7 @@
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
               <span>Route</span>
             </button>
-            <button type="button" class="tool-icon-btn" id="search-toggle" title="Search stops" aria-label="Search stops">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </button>
-            <button type="button" class="tool-icon-btn active" id="legs-toggle" title="Toggle walk/transit legs" aria-label="Toggle transit legs">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/></svg>
-            </button>
-            <button type="button" class="tool-icon-btn" id="weather-toggle" title="Toggle weather forecast" aria-label="Toggle weather">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-            </button>
-            <button type="button" class="score-mini-badge" id="score-badge" title="View 0-10 Realism Audit" style="display:none;"></button>
           </div>
-
-          <div class="sidebar-drawer" id="search-drawer">
-            <input type="search" id="stop-search" class="search-input" placeholder="Filter stops, neighborhoods, food..." />
-          </div>
-          <div class="sidebar-drawer" id="weather-drawer">
-            <div class="weather-chip-row" id="weather-chip-row"></div>
-          </div>
-
           <div class="day-tabs" id="day-tabs" role="tablist"></div>
           <div class="timeline-scroll" id="timeline-scroll"></div>
           <div class="stop-detail-sheet" id="stop-detail-sheet"></div>
@@ -1083,32 +864,21 @@
   <!-- COSTS VIEW -->
   <section id="tab-costs" class="tab-panel">
     <div class="page-wrap" id="costs-wrap"></div>
-  </section>
-
-  <!-- AUDIT VIEW -->
-  <section id="tab-audit" class="tab-panel">
-    <div class="page-wrap" id="audit-wrap"></div>
-  </section>
-
-  <!-- DOSSIER VIEW -->
-  <section id="tab-dossier" class="tab-panel">
-    <div class="page-wrap">
-      <div style="display:flex;justify-content:flex-end;margin-bottom:12px;" class="no-print">
-        <button type="button" class="btn-primary" onclick="window.print()">Print / Save as PDF</button>
-      </div>
-      <div id="trip-print-dossier"></div>
-    </div>
+    <footer class="costs-footer no-print">
+      __PALADIO_DATE_RANGE__ &middot; <code>__PALADIO_MISSION_ID__</code> &middot; Built with <strong>Paladio Trip Planner</strong> &middot;
+      <a href="https://paladio-xi.vercel.app" target="_blank" rel="noopener noreferrer">Try Live Demo</a> &middot;
+      <a href="https://github.com/Leandro-Juan/paladio" target="_blank" rel="noopener noreferrer">Self-Host Paladio</a>
+    </footer>
   </section>
 </main>
 
-<footer class="site-footer no-print">
-  __PALADIO_DATE_RANGE__ &middot; <code>__PALADIO_MISSION_ID__</code> &middot; Built with <strong>Paladio Trip Planner</strong> &middot;
-  <a href="https://paladio-xi.vercel.app" target="_blank" rel="noopener noreferrer">Try Live Demo</a> &middot;
-  Import the companion <code>.trip</code> archive into self-hosted <a href="https://github.com/Leandro-Juan/paladio" target="_blank" rel="noopener noreferrer">Paladio</a>
-</footer>
+<!-- Hidden Print-Only Editorial Dossier (revealed by window.print()) -->
+<div class="print-only-dossier">
+  <div id="trip-print-dossier"></div>
+</div>
 
 <script id="paladio-data" type="application/json">__PALADIO_DATA_JSON__</script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
 <script>
 (function() {
   const DATA = JSON.parse(document.getElementById('paladio-data').textContent);
@@ -1118,17 +888,16 @@
   const CURRENCY = ITIN.currency || 'EUR';
   const SUMMARY = ITIN.summary || {};
   const DAY_COLORS = ['#147A59', '#0F4C5C', '#C47A00', '#5B3FA0', '#1B8FA6', '#B3261E'];
+  const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
   let activeDay = 'all';
-  let searchQuery = '';
-  let showLegs = true;
   let selectedKey = null;
   let map = null;
-  let tileLayer = null;
-  let routeGroup = null;
+  let mapReady = false;
+  let activeMarkers = [];
   let markersByKey = {};
-  let tileErrorCount = 0;
-  let tileLoadCount = 0;
+  let dynamicLayerIds = [];
+  let dynamicSourceIds = [];
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -1196,11 +965,11 @@
     return n <= 0 ? 'FREE' : n.toFixed(2) + ' ' + esc(CURRENCY);
   }
 
-  // ===== Convex Hull (Andrew's Monotone Chain) + Padding =====
-  function computePaddedHull(points, padDeg) {
-    if (points.length < 3) return null;
-    const pts = points.slice().sort((a, b) => a[1] === b[1] ? a[0] - b[0] : a[1] - b[1]);
-    const cross = (o, a, b) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
+  // ===== Convex Hull (Andrew's Monotone Chain) + Padding (returns [lon, lat]) =====
+  function computePaddedHull(lonLatPts, padDeg) {
+    if (lonLatPts.length < 3) return null;
+    const pts = lonLatPts.slice().sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
     const lower = [];
     for (const p of pts) {
       while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
@@ -1216,18 +985,20 @@
     upper.pop();
     const hull = lower.concat(upper);
     if (hull.length < 3) return null;
-    const cLat = hull.reduce((s, p) => s + p[0], 0) / hull.length;
-    const cLon = hull.reduce((s, p) => s + p[1], 0) / hull.length;
-    const pad = padDeg || 0.0022;
-    return hull.map(p => {
-      const dLat = p[0] - cLat;
-      const dLon = p[1] - cLon;
-      const len = Math.hypot(dLat, dLon) || 1;
-      return [p[0] + (dLat / len) * pad, p[1] + (dLon / len) * pad];
+    const cLon = hull.reduce((s, p) => s + p[0], 0) / hull.length;
+    const cLat = hull.reduce((s, p) => s + p[1], 0) / hull.length;
+    const pad = padDeg || 0.0020;
+    const ring = hull.map(p => {
+      const dLon = p[0] - cLon;
+      const dLat = p[1] - cLat;
+      const len = Math.hypot(dLon, dLat) || 1;
+      return [p[0] + (dLon / len) * pad, p[1] + (dLat / len) * pad];
     });
+    ring.push(ring[0]);
+    return ring;
   }
 
-  // ===== Sliding Pill Header Tabs =====
+  // ===== Sliding Pill Header Tabs (Plan + Costs) =====
   const nav = document.getElementById('tab-nav');
   const pill = document.getElementById('sliding-pill');
   const tabs = Array.from(nav.querySelectorAll('.pill-tab'));
@@ -1248,7 +1019,7 @@
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     document.getElementById('tab-' + target).classList.add('active');
     if (target === 'plan' && map) {
-      setTimeout(() => map.invalidateSize(), 80);
+      setTimeout(() => map.resize(), 80);
     }
   }
 
@@ -1259,24 +1030,9 @@
   });
   requestAnimationFrame(() => movePill(tabs[0]));
 
-  // ===== Theme Toggle (Sandstone & Petrol / Night Flight) =====
-  const themeBtn = document.getElementById('theme-toggle');
-  const themeIcon = document.getElementById('theme-icon');
-  themeBtn.addEventListener('click', () => {
-    const htmlEl = document.documentElement;
-    const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    htmlEl.setAttribute('data-theme', next);
-    themeIcon.innerHTML = next === 'dark'
-      ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
-      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
-  });
+  document.getElementById('print-btn').addEventListener('click', () => window.print());
 
-  document.getElementById('print-btn').addEventListener('click', () => {
-    switchTab('dossier');
-    setTimeout(() => window.print(), 140);
-  });
-
-  // ===== Floating Sidebar Controls =====
+  // ===== Floating Sidebar Collapse =====
   const sidebarEl = document.getElementById('floating-sidebar');
   const collapseBtn = document.getElementById('sidebar-toggle');
   collapseBtn.addEventListener('click', () => {
@@ -1286,56 +1042,7 @@
       : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
   });
 
-  const searchToggle = document.getElementById('search-toggle');
-  const searchDrawer = document.getElementById('search-drawer');
-  searchToggle.addEventListener('click', () => {
-    const open = searchDrawer.classList.toggle('open');
-    searchToggle.classList.toggle('active', open);
-    if (open) document.getElementById('stop-search').focus();
-  });
-  document.getElementById('stop-search').addEventListener('input', (e) => {
-    searchQuery = String(e.target.value || '').trim().toLowerCase();
-    renderTimeline();
-  });
-
-  const legsToggle = document.getElementById('legs-toggle');
-  legsToggle.addEventListener('click', () => {
-    showLegs = !showLegs;
-    legsToggle.classList.toggle('active', showLegs);
-    renderTimeline();
-  });
-
-  const weatherToggle = document.getElementById('weather-toggle');
-  const weatherDrawer = document.getElementById('weather-drawer');
-  weatherToggle.addEventListener('click', () => {
-    const open = weatherDrawer.classList.toggle('open');
-    weatherToggle.classList.toggle('active', open);
-  });
-
-  const scoreBadge = document.getElementById('score-badge');
-  if (AUDIT && AUDIT.score != null) {
-    scoreBadge.style.display = 'inline-flex';
-    scoreBadge.textContent = Number(AUDIT.score).toFixed(1) + '/10';
-    scoreBadge.addEventListener('click', () => switchTab('audit'));
-  }
-
-  document.getElementById('route-pill-btn').addEventListener('click', () => {
-    searchDrawer.classList.remove('open');
-    searchToggle.classList.remove('active');
-    weatherDrawer.classList.remove('open');
-    weatherToggle.classList.remove('active');
-    renderMap();
-  });
-
-  function renderWeatherChips() {
-    const row = document.getElementById('weather-chip-row');
-    const chips = DAYS.filter(d => d.weather).map(d => {
-      const w = d.weather;
-      const temp = (w.temp_min_c != null && w.temp_max_c != null) ? (esc(w.temp_min_c) + '–' + esc(w.temp_max_c) + '°C') : '';
-      return '<div class="weather-chip"><strong>DAY ' + esc(d.day) + '</strong>' + esc(w.condition || '') + (temp ? ' · ' + temp : '') + '</div>';
-    });
-    row.innerHTML = chips.length ? chips.join('') : '<div class="weather-chip">No forecast attached</div>';
-  }
+  document.getElementById('route-pill-btn').addEventListener('click', () => drawRouteOverlays());
 
   // ===== Underline Day Tabs & Timeline =====
   function renderDayTabs() {
@@ -1351,7 +1058,7 @@
         activeDay = btn.dataset.day;
         renderDayTabs();
         renderTimeline();
-        renderMap();
+        drawRouteOverlays();
       });
     });
   }
@@ -1392,19 +1099,14 @@
 
     vDays.forEach((d, dIdx) => {
       const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
-      const stops = (d.stops || []).filter(s => {
-        if (!searchQuery) return true;
-        const hay = [s.name, s.category, s.neighborhood, s.notes, s.address].join(' ').toLowerCase();
-        return hay.includes(searchQuery);
-      });
-      if (searchQuery && !stops.length) return;
+      const stops = d.stops || [];
 
       out += '<div class="day-section-hdr ' + (dIdx > 0 ? 'not-first' : '') + '">'
         + '<h2 class="day-section-title">Day ' + esc(d.day) + (d.theme ? ' — ' + esc(d.theme) : '') + '</h2>'
         + '<span class="day-section-count">' + stops.length + (stops.length === 1 ? ' stop' : ' stops') + '</span>'
         + '</div>';
 
-      if (ITIN.hotel && !searchQuery) {
+      if (ITIN.hotel) {
         out += '<article class="poi-pill" data-hotel="true">'
           + '<div class="poi-pill-left">'
           + '<span class="poi-cat-glyph">' + glyphSvg('hotel', false, 13, '#1E4F9A') + '</span>'
@@ -1422,7 +1124,7 @@
         const leg = s.transit_from_previous;
         if (idx > 0) {
           let legLabel = '';
-          if (showLegs && leg) {
+          if (leg) {
             const isTr = leg.mode === 'transit';
             legLabel = '<span class="connector-label ' + (isTr ? 'transit' : '') + '">'
               + (isTr ? 'Transit' : 'Walk') + ' · ' + esc(leg.duration_mins || 0) + ' min · ' + Number(leg.distance_km || 0).toFixed(1) + ' km'
@@ -1442,7 +1144,7 @@
       });
     });
 
-    box.innerHTML = out || '<p style="padding:18px;font-size:0.82rem;color:var(--color-text-muted);text-align:center;">No stops match your search.</p>';
+    box.innerHTML = out;
 
     box.querySelectorAll('.poi-pill[data-key]').forEach(card => {
       card.addEventListener('click', () => {
@@ -1454,8 +1156,8 @@
         if (info) openStopDetail(info.stop, info.day, info.color);
         const m = markersByKey[key];
         if (m && map) {
-          map.setView(m.getLatLng(), Math.max(map.getZoom(), 15), { animate: true });
-          m.openPopup();
+          map.flyTo(m.getLngLat(), Math.max(map.getZoom(), 15), { duration: 450 });
+          if (!m.getPopup().isOpen()) m.togglePopup();
         }
       });
     });
@@ -1464,31 +1166,29 @@
     if (hotelCard && ITIN.hotel) {
       hotelCard.addEventListener('click', () => {
         if (map && ITIN.hotel.lat != null && ITIN.hotel.lon != null) {
-          map.setView([ITIN.hotel.lat, ITIN.hotel.lon], Math.max(map.getZoom(), 15), { animate: true });
+          map.flyTo([Number(ITIN.hotel.lon), Number(ITIN.hotel.lat)], Math.max(map.getZoom(), 15), { duration: 450 });
         }
       });
     }
   }
 
-  // ===== Teardrop Pin Marker SVG =====
-  function teardropMarker(color, num, cat, isMeal, isHotel) {
+  // ===== Teardrop Pin DOM Element for MapLibre =====
+  function createTeardropEl(color, num, cat, isMeal, isHotel) {
+    const el = document.createElement('div');
+    el.style.position = 'relative';
+    el.style.width = '32px';
+    el.style.height = '38px';
+    el.style.cursor = 'pointer';
     const inner = glyphSvg(isHotel ? 'hotel' : cat, isMeal, 13, '#FFFFFF');
     const badge = isHotel
       ? ''
       : '<div style="position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 3px;border-radius:999px;background:#0F4C5C;color:#FFFFFF;border:1.5px solid #FFFFFF;font-family:Inter,sans-serif;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.3);">' + num + '</div>';
-    return L.divIcon({
-      className: 'paladio-teardrop',
-      html: '<div style="position:relative;width:32px;height:38px;">'
-        + '<svg width="32" height="38" viewBox="0 0 32 38" style="filter:drop-shadow(0 3px 5px rgba(15,76,92,0.32));">'
-        + '<path d="M16 1C7.7 1 1 7.7 1 16c0 10.2 15 21 15 21s15-10.8 15-21C31 7.7 24.3 1 16 1z" fill="' + color + '" stroke="#FFFFFF" stroke-width="2"/>'
-        + '</svg>'
-        + '<div style="position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;align-items:center;">' + inner + '</div>'
-        + badge
-        + '</div>',
-      iconSize: [32, 38],
-      iconAnchor: [16, 37],
-      popupAnchor: [0, -32],
-    });
+    el.innerHTML = '<svg width="32" height="38" viewBox="0 0 32 38" style="filter:drop-shadow(0 3px 5px rgba(15,76,92,0.32));display:block;">'
+      + '<path d="M16 1C7.7 1 1 7.7 1 16c0 10.2 15 21 15 21s15-10.8 15-21C31 7.7 24.3 1 16 1z" fill="' + color + '" stroke="#FFFFFF" stroke-width="2"/>'
+      + '</svg>'
+      + '<div style="position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;align-items:center;">' + inner + '</div>'
+      + badge;
+    return el;
   }
 
   // ===== Offline SVG Schematic Fallback =====
@@ -1513,9 +1213,9 @@
     daysToShow.forEach(d => {
       const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
       const stops = (d.stops || []).filter(s => s.lat != null && s.lon != null);
-      const hull = computePaddedHull(stops.map(s => [Number(s.lat), Number(s.lon)]), 0.0018);
+      const hull = computePaddedHull(stops.map(s => [Number(s.lon), Number(s.lat)]), 0.0018);
       if (hull) {
-        svgInner += '<polygon fill="' + color + '" fill-opacity="0.14" stroke="' + color + '" stroke-width="1.5" stroke-dasharray="5,5" points="' + hull.map(p => proj(p[0], p[1]).join(',')).join(' ') + '" />';
+        svgInner += '<polygon class="paladio-hull" fill="' + color + '" fill-opacity="0.14" stroke="' + color + '" stroke-width="1.5" stroke-dasharray="5,5" points="' + hull.map(p => proj(p[1], p[0]).join(',')).join(' ') + '" />';
       }
       if (stops.length > 1) {
         svgInner += '<polyline fill="none" stroke="' + color + '" stroke-width="3" stroke-opacity="0.9" points="' + stops.map(s => proj(Number(s.lat), Number(s.lon)).join(',')).join(' ') + '" />';
@@ -1529,121 +1229,214 @@
     });
     const wrap = document.createElement('div');
     wrap.className = 'offline-map-wrap';
-    wrap.innerHTML = '<div class="mono" style="font-size:0.72rem;color:var(--color-text-muted);">OFFLINE COORDINATE SCHEMATIC (connect to internet for OpenStreetMap tiles)</div>'
+    wrap.innerHTML = '<div class="mono" style="font-size:0.72rem;color:var(--color-text-muted);">OFFLINE COORDINATE SCHEMATIC</div>'
       + '<svg class="offline-map-svg" viewBox="0 0 720 460">' + svgInner + '</svg>';
     stage.appendChild(wrap);
   }
 
-  function initTileLayer() {
-    if (!map || typeof L === 'undefined') return;
-    if (tileLayer) map.removeLayer(tileLayer);
-    tileErrorCount = 0;
-    tileLoadCount = 0;
-    tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-      crossOrigin: true,
-    });
-    tileLayer.on('tileload', () => {
-      tileLoadCount += 1;
-      const fallback = document.querySelector('.offline-map-wrap');
-      if (fallback) fallback.remove();
-    });
-    tileLayer.on('tileerror', () => {
-      tileErrorCount += 1;
-      if (tileLoadCount === 0 && tileErrorCount >= 4) {
-        renderOfflineSvg(visibleDays());
-      }
-    });
-    tileLayer.addTo(map);
+  // ===== Paladio 2D Architectural Vector Basemap Filter (mirrors VectorBasemap.tsx) =====
+  function filterPaladioStyle(style) {
+    if (Array.isArray(style.layers)) {
+      style.layers = style.layers.filter(l => {
+        const id = l.id || '';
+        if (
+          l.type === 'symbol' &&
+          (
+            (l.layout && l.layout['icon-image']) ||
+            id.includes('poi') ||
+            id.includes('transit') ||
+            id.includes('bus') ||
+            id.includes('station')
+          )
+        ) {
+          return false;
+        }
+        if (
+          id === 'building-3d' ||
+          l.type === 'fill-extrusion' ||
+          id.includes('3d') ||
+          id.includes('extrusion')
+        ) {
+          return false;
+        }
+        return true;
+      });
+      const flatBuilding = style.layers.find(l => l.id === 'building');
+      if (flatBuilding) delete flatBuilding.maxzoom;
+    }
+    return style;
   }
 
-  function renderMap() {
+  function clearRouteOverlays() {
+    activeMarkers.forEach(m => m.remove());
+    activeMarkers = [];
+    markersByKey = {};
+    if (map && mapReady) {
+      dynamicLayerIds.forEach(id => {
+        if (map.getLayer(id)) map.removeLayer(id);
+      });
+      dynamicSourceIds.forEach(id => {
+        if (map.getSource(id)) map.removeSource(id);
+      });
+    }
+    dynamicLayerIds = [];
+    dynamicSourceIds = [];
+  }
+
+  function drawRouteOverlays() {
     const daysToShow = visibleDays();
-    if (typeof L === 'undefined') {
-      renderOfflineSvg(daysToShow);
+    if (!map || !mapReady) {
+      if (typeof maplibregl === 'undefined') renderOfflineSvg(daysToShow);
       return;
     }
-    if (!map) {
-      map = L.map('trip-map', { zoomControl: false });
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-      initTileLayer();
-      routeGroup = L.layerGroup().addTo(map);
-    }
-    routeGroup.clearLayers();
-    markersByKey = {};
-    const bounds = [];
+    clearRouteOverlays();
+
+    const bounds = new maplibregl.LngLatBounds();
+    let hasCoords = false;
 
     if (ITIN.hotel && ITIN.hotel.lat != null && ITIN.hotel.lon != null) {
-      L.marker([ITIN.hotel.lat, ITIN.hotel.lon], {
-        icon: teardropMarker('#0F4C5C', '', 'hotel', false, true),
-        zIndexOffset: 200,
+      const hLngLat = [Number(ITIN.hotel.lon), Number(ITIN.hotel.lat)];
+      const hPopup = new maplibregl.Popup({ offset: 30, closeButton: false }).setHTML(
+        '<div><strong>' + esc(ITIN.hotel.name) + '</strong><br/><span style="font-size:11px;color:#566B76;">Base Camp</span></div>'
+      );
+      const hm = new maplibregl.Marker({
+        element: createTeardropEl('#0F4C5C', '', 'hotel', false, true),
+        anchor: 'bottom',
       })
-        .bindPopup('<div style="font-family:Inter,sans-serif;"><strong>' + esc(ITIN.hotel.name) + '</strong><br/><span style="font-size:11px;color:#566B76;">Base Camp</span></div>')
-        .addTo(routeGroup);
-      bounds.push([ITIN.hotel.lat, ITIN.hotel.lon]);
+        .setLngLat(hLngLat)
+        .setPopup(hPopup)
+        .addTo(map);
+      activeMarkers.push(hm);
+      bounds.extend(hLngLat);
+      hasCoords = true;
     }
 
     daysToShow.forEach(d => {
-      const color = DAY_COLORS[(Number(d.day) - 1) % DAY_COLORS.length];
-      const latlngs = [];
+      const dnum = Number(d.day);
+      const color = DAY_COLORS[(dnum - 1) % DAY_COLORS.length];
+      const coords = [];
+
       (d.stops || []).forEach((s, idx) => {
         if (s.lat == null || s.lon == null) return;
-        const ll = [Number(s.lat), Number(s.lon)];
-        latlngs.push(ll);
-        bounds.push(ll);
+        const lngLat = [Number(s.lon), Number(s.lat)];
+        coords.push(lngLat);
+        bounds.extend(lngLat);
+        hasCoords = true;
         const key = d.day + '-' + (s.order || (idx + 1));
-        const m = L.marker(ll, {
-          icon: teardropMarker(color, idx + 1, s.category, s.is_meal, false),
-        }).bindPopup(
-          '<div style="font-family:Inter,sans-serif;min-width:170px;">'
+
+        const popup = new maplibregl.Popup({ offset: 30, closeButton: false }).setHTML(
+          '<div style="min-width:170px;">'
           + '<div style="font-family:JetBrains Mono,monospace;font-size:10px;color:#566B76;">DAY ' + esc(d.day) + ' &middot; ' + esc(s.start_time) + '-' + esc(s.end_time) + '</div>'
           + '<div style="font-weight:700;font-size:13px;margin:3px 0;">' + esc(s.name) + '</div>'
           + '<div style="font-size:11px;color:#0F4C5C;font-weight:600;">' + fmtCostShort(s.estimated_cost) + (s.rating != null ? ' &middot; ★ ' + Number(s.rating).toFixed(1) : '') + '</div>'
           + '</div>'
-        ).addTo(routeGroup);
-        m.on('click', () => {
+        );
+        const el = createTeardropEl(color, idx + 1, s.category, s.is_meal, false);
+        const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+          .setLngLat(lngLat)
+          .setPopup(popup)
+          .addTo(map);
+        el.addEventListener('click', () => {
           selectedKey = key;
           openStopDetail(s, d.day, color);
           document.querySelectorAll('.poi-pill').forEach(c => c.classList.toggle('selected', c.dataset.key === key));
         });
-        markersByKey[key] = m;
+        activeMarkers.push(marker);
+        markersByKey[key] = marker;
       });
 
-      const hull = computePaddedHull(latlngs, 0.0020);
-      if (hull) {
-        L.polygon(hull, {
-          className: 'paladio-hull',
-          color,
-          weight: 1.8,
-          dashArray: '5,5',
-          fillColor: color,
-          fillOpacity: 0.14,
-          interactive: false,
-        }).addTo(routeGroup);
+      const hullRing = computePaddedHull(coords, 0.0020);
+      if (hullRing) {
+        const hullSrcId = 'paladio-hull-src-' + dnum;
+        const hullFillId = 'paladio-hull-fill-' + dnum;
+        const hullLineId = 'paladio-hull-line-' + dnum;
+        map.addSource(hullSrcId, {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [hullRing] } },
+        });
+        map.addLayer({
+          id: hullFillId,
+          type: 'fill',
+          source: hullSrcId,
+          paint: { 'fill-color': color, 'fill-opacity': 0.14 },
+        });
+        map.addLayer({
+          id: hullLineId,
+          type: 'line',
+          source: hullSrcId,
+          paint: { 'line-color': color, 'line-width': 1.8, 'line-dasharray': [3, 3] },
+        });
+        dynamicSourceIds.push(hullSrcId);
+        dynamicLayerIds.push(hullFillId, hullLineId);
       }
-      if (latlngs.length > 1) {
-        L.polyline(latlngs, {
-          color,
-          weight: 3,
-          opacity: 0.9,
-          lineJoin: 'round',
-          lineCap: 'round',
-        }).addTo(routeGroup);
+
+      if (coords.length > 1) {
+        const lineSrcId = 'paladio-route-src-' + dnum;
+        const lineId = 'paladio-route-line-' + dnum;
+        map.addSource(lineSrcId, {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } },
+        });
+        map.addLayer({
+          id: lineId,
+          type: 'line',
+          source: lineSrcId,
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': color, 'line-width': 3.2, 'line-opacity': 0.92 },
+        });
+        dynamicSourceIds.push(lineSrcId);
+        dynamicLayerIds.push(lineId);
       }
     });
 
-    if (bounds.length) {
+    if (hasCoords) {
       const leftPad = window.innerWidth > 900 && !sidebarEl.classList.contains('collapsed') ? 390 : 48;
       map.fitBounds(bounds, {
-        paddingTopLeft: [leftPad, 56],
-        paddingBottomRight: [60, 56],
+        padding: { top: 56, right: 64, bottom: 56, left: leftPad },
         maxZoom: 15,
+        duration: 450,
       });
     }
   }
 
-  document.getElementById('fit-bounds-btn').addEventListener('click', renderMap);
+  async function initMap() {
+    const daysToShow = visibleDays();
+    if (typeof maplibregl === 'undefined') {
+      renderOfflineSvg(daysToShow);
+      return;
+    }
+    try {
+      const res = await fetch(STYLE_URL);
+      if (!res.ok) throw new Error('Failed to load OpenFreeMap style');
+      const style = filterPaladioStyle(await res.json());
+
+      const firstStop = (DAYS[0] && DAYS[0].stops && DAYS[0].stops[0]) || ITIN.hotel;
+      const center = firstStop && firstStop.lon != null && firstStop.lat != null
+        ? [Number(firstStop.lon), Number(firstStop.lat)]
+        : [0, 20];
+
+      map = new maplibregl.Map({
+        container: 'trip-map',
+        style,
+        center,
+        zoom: 12,
+        maxZoom: 19,
+        attributionControl: false,
+      });
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+      map.on('load', () => {
+        mapReady = true;
+        drawRouteOverlays();
+      });
+      map.on('error', () => {
+        if (!mapReady) renderOfflineSvg(visibleDays());
+      });
+    } catch (_err) {
+      renderOfflineSvg(daysToShow);
+    }
+  }
+
+  document.getElementById('fit-bounds-btn').addEventListener('click', drawRouteOverlays);
 
   // ===== Costs View =====
   function renderCosts() {
@@ -1682,38 +1475,7 @@
       + '<div class="card-panel"><h2 class="panel-title">Itemized Stop Ledger</h2><table class="data-table"><thead><tr><th>Day</th><th>Stop</th><th>Category</th><th class="text-right">Estimated</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
-  // ===== Audit View =====
-  function renderAudit() {
-    const wrap = document.getElementById('audit-wrap');
-    if (!AUDIT) {
-      wrap.innerHTML = '<div class="card-panel"><h2 class="panel-title">Realism Audit</h2><p>No audit.json was supplied. Run <code>scripts/validate_itinerary.py</code> to attach a 0–10 Realism Scorecard.</p></div>';
-      return;
-    }
-    const dims = AUDIT.dimension_scores || {};
-    const spec = [
-      ['Route Efficiency & Walking', Number(dims.route_walking || 0), 3.5],
-      ['User Prompt Alignment', Number(dims.prompt_intent || 0), 2.0],
-      ['3-Meal Biology & Cadence', Number(dims.meals || 0), 2.0],
-      ['Diversity & Anti-Fatigue', Number(dims.diversity_fatigue || 0), 1.5],
-      ['Hours & Pacing Feasibility', Number(dims.hours_pacing || 0), 1.0],
-    ];
-    const bars = spec.map(([lbl, val, maxV]) => {
-      const pct = Math.max(0, Math.min(100, (val / maxV) * 100));
-      return '<div class="bar-row"><span>' + esc(lbl) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;background:' + (pct >= 85 ? 'var(--color-success)' : (pct >= 65 ? 'var(--color-accent-teal-mid)' : 'var(--color-accent-warning)')) + ';"></div></div><span class="mono text-right" style="font-size:0.78rem;font-weight:700;">' + val.toFixed(1) + ' / ' + maxV.toFixed(1) + '</span></div>';
-    }).join('');
-    const strengths = (AUDIT.strengths || []).map(s => '<div class="diag-item ok"><span>✓</span><span>' + esc(s) + '</span></div>').join('');
-    const flaws = (AUDIT.flaws || []).length
-      ? AUDIT.flaws.map(f => '<div class="diag-item ' + ((f.severity === 'CRITICAL' || f.severity === 'HIGH') ? 'high' : 'warn') + '"><span class="cat-badge cat-food">' + esc(f.severity) + '</span><span><strong>' + esc(f.dimension) + ':</strong> ' + esc(f.issue) + '</span></div>').join('')
-      : '<div class="diag-item ok"><span>✓</span><span>No realism flaws detected! Route is physically feasible and well-paced.</span></div>';
-
-    wrap.innerHTML = '<div class="audit-hero">'
-      + '<div class="score-box"><div class="score-big">' + Number(AUDIT.score || 0).toFixed(1) + '</div><div class="score-out">OUT OF 10.0</div><div class="score-verdict">' + esc(AUDIT.verdict || '') + '</div></div>'
-      + '<div><h2 class="panel-title">5-Dimension Breakdown</h2>' + bars + '</div></div>'
-      + '<div class="card-panel"><h2 class="panel-title">Top Strongest Points</h2>' + (strengths || '<p>No standout points listed.</p>') + '</div>'
-      + '<div class="card-panel"><h2 class="panel-title">Diagnostics</h2>' + flaws + '</div>';
-  }
-
-  // ===== Editorial Dossier Preview =====
+  // ===== Hidden Print-Only Editorial Dossier =====
   function renderDossier() {
     const el = document.getElementById('trip-print-dossier');
     let dayHtml = '';
@@ -1751,12 +1513,10 @@
       + '<div class="dossier-footer"><span>PALADIO // ' + esc(ITIN.mission_id || '') + '</span><span><a href="https://paladio-xi.vercel.app" target="_blank" rel="noopener noreferrer">paladio-xi.vercel.app</a> &middot; <a href="https://github.com/Leandro-Juan/paladio" target="_blank" rel="noopener noreferrer">github.com/Leandro-Juan/paladio</a></span></div>';
   }
 
-  renderWeatherChips();
   renderDayTabs();
   renderTimeline();
-  renderMap();
+  initMap();
   renderCosts();
-  renderAudit();
   renderDossier();
 })();
 </script>

@@ -372,27 +372,37 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
     for f in (html_file, pdf_file, ics_file, trip_file):
         assert f.is_file() and f.stat().st_size > 200
 
-    # HTML checks: authentic Paladio template tokens, floating sidebar, hulls, keyless OSM, live demo CTA, XSS safety
+    # HTML checks: authentic Paladio template tokens, OpenFreeMap MapLibre vector map, streamlined UI, XSS safety
     html_text = html_file.read_text(encoding="utf-8")
     for token in (
         "#F5EFEB",
         "#0F4C5C",
         "#E2B33C",
-        "#081C24",
         "sliding-pill",
         "floating-sidebar",
         "border-radius: 9999px",
         "paladio-hull",
         "offline-map-svg",
         "@media print",
-        "leaflet",
-        "tile.openstreetmap.org",
+        "maplibre-gl",
+        "tiles.openfreemap.org/styles/liberty",
+        "attributionControl: false",
         "paladio-xi.vercel.app",
     ):
         assert token in html_text, f"Missing expected token: {token}"
-    assert "cartocdn.com" not in html_text
-    assert "__PALADIO_" not in html_text
-    assert '<script>alert("xss")</script>' not in html_text
+    for forbidden in (
+        "leaflet",
+        "cartocdn.com",
+        "theme-toggle",
+        'data-tab="audit"',
+        'data-tab="dossier"',
+        "search-toggle",
+        "weather-toggle",
+        "legs-toggle",
+        "__PALADIO_",
+        '<script>alert("xss")</script>',
+    ):
+        assert forbidden not in html_text, f"Unexpected forbidden token: {forbidden}"
     assert "\\u003cscript\\u003e" in html_text
 
     # PDF checks: valid header, EOF, catalog, pages, multi-page count
