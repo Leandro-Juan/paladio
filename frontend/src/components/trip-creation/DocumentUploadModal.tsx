@@ -1179,17 +1179,19 @@ export function DocumentUploadModal({
               >
                 <div
                   style={{
-                    width: '24px',
+                    minWidth: '24px',
                     height: '24px',
+                    padding: '0 8px',
                     borderRadius: '6px',
                     border: '1.5px solid var(--color-accent-teal-deep, #0F4C5C)',
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: '11px',
                     fontWeight: 800,
                     color: 'var(--color-accent-teal-deep, #0F4C5C)',
                     letterSpacing: '-0.02em',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   .TRIP
@@ -1221,12 +1223,6 @@ export function DocumentUploadModal({
                 >
                   {t('engine.browse_trip_files')}
                 </button>
-              </div>
-
-              <div style={{ textAlign: 'center', marginTop: 'auto' }}>
-                <span className="font-mono" style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                  {t('engine.air_gapped_offline_pkg')}
-                </span>
               </div>
             </div>
           </div>
