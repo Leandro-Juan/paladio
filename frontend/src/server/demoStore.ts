@@ -264,7 +264,12 @@ function buildFreshSession(sid: string, baseline: DemoSnapshotRaw, nextResetAt: 
     });
 
     const rawParticipants = (trip.participants as Array<Record<string, unknown>>) || [];
-    participantsByTrip[tripId] = deepClone(rawParticipants);
+    participantsByTrip[tripId] = deepClone(rawParticipants).map((p) => {
+      if (p.user_id === 'demo-user-001' || p.name === 'paladio_demo') {
+        return { ...p, name: 'Demo User' };
+      }
+      return p;
+    });
 
     const rawExpenses = (trip.expenses as Array<Record<string, unknown>>) || [];
     expensesByTrip[tripId] = rawExpenses.map((exp) => {
@@ -412,6 +417,7 @@ function buildFreshSession(sid: string, baseline: DemoSnapshotRaw, nextResetAt: 
   savedCollections[1].item_count = savedCollections[1].items_count;
 
   const demoUser = deepClone(baseline.demo_user);
+  demoUser.username = 'Demo User';
   const prefs = (demoUser.preferences || {}) as Record<string, unknown>;
   const holidayOffsets = Array.isArray(prefs.holiday_offsets)
     ? (prefs.holiday_offsets as number[])

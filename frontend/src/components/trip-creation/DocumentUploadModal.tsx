@@ -466,10 +466,6 @@ export function DocumentUploadModal({
         </div>
 
         {/* ================= CONTENT BODY ================= */}
-        <DemoFeatureGate
-          message={t('demo.locked_document_import')}
-          borderRadius="0 0 24px 24px"
-        >
         <div style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Scanning Progress HUD */}
           {isScanning && (
@@ -769,6 +765,11 @@ export function DocumentUploadModal({
             }}
           >
             {/* ---------------- SECTION 1: FLIGHTS & BOARDING PASSES ---------------- */}
+            <DemoFeatureGate
+              message={t('demo.locked_document_import')}
+              borderRadius="20px"
+              compact
+            >
             <div
               style={{
                 background: 'var(--color-surface-card, #FAF6F0)',
@@ -778,6 +779,7 @@ export function DocumentUploadModal({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '1rem',
+                height: '100%',
               }}
             >
               <div style={{ textAlign: 'center' }}>
@@ -930,8 +932,14 @@ export function DocumentUploadModal({
                 )}
               </div>
             </div>
+            </DemoFeatureGate>
 
             {/* ---------------- SECTION 2: HOTEL & LODGING BOOKINGS ---------------- */}
+            <DemoFeatureGate
+              message={t('demo.locked_document_import')}
+              borderRadius="20px"
+              compact
+            >
             <div
               style={{
                 background: 'var(--color-surface-card, #FAF6F0)',
@@ -941,6 +949,7 @@ export function DocumentUploadModal({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '1rem',
+                height: '100%',
               }}
             >
               <div style={{ textAlign: 'center' }}>
@@ -1108,6 +1117,7 @@ export function DocumentUploadModal({
                 )}
               </div>
             </div>
+            </DemoFeatureGate>
 
             {/* ---------------- SECTION 3: PALADIO TRIP PACKAGE (.TRIP) ---------------- */}
             <div
@@ -1184,17 +1194,19 @@ export function DocumentUploadModal({
               >
                 <div
                   style={{
-                    width: '24px',
+                    minWidth: '24px',
                     height: '24px',
+                    padding: '0 8px',
                     borderRadius: '6px',
                     border: '1.5px solid var(--color-accent-teal-deep, #0F4C5C)',
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: '11px',
                     fontWeight: 800,
                     color: 'var(--color-accent-teal-deep, #0F4C5C)',
                     letterSpacing: '-0.02em',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   .TRIP
@@ -1227,16 +1239,9 @@ export function DocumentUploadModal({
                   {t('engine.browse_trip_files')}
                 </button>
               </div>
-
-              <div style={{ textAlign: 'center', marginTop: 'auto' }}>
-                <span className="font-mono" style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                  {t('engine.air_gapped_offline_pkg')}
-                </span>
-              </div>
             </div>
           </div>
         </div>
-        </DemoFeatureGate>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -9,6 +9,7 @@ import { useAnimatedMount } from '@/hooks/useAnimatedMount';
 import { useSlidingIndicator } from '@/hooks/useSlidingIndicator';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
+import { DemoTripTip } from './common/DemoTripTip';
 import styles from './AppSidebar.module.css';
 
 interface NavItem {
@@ -23,6 +24,7 @@ export function AppSidebar() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const { isCollapsed, toggleSidebar, isMobileOpen, setMobileOpen } = useSidebarStore();
+  const [newTripBtnEl, setNewTripBtnEl] = useState<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -97,6 +99,13 @@ export function AppSidebar() {
 
   const { containerRef, registerItem, indicatorStyle, isReady, animate } =
     useSlidingIndicator<string, HTMLUListElement>(activeHref, [isCollapsed, isMobileOpen]);
+  const registerEngineItem = useCallback(
+    (el: HTMLButtonElement | null) => {
+      registerItem('/engine')(el);
+      setNewTripBtnEl((prev) => (prev === el ? prev : el));
+    },
+    [registerItem]
+  );
   const toggleMount = useAnimatedMount(isCollapsed, 130);
   const backdropMount = useAnimatedMount(isMobileOpen, 150);
 
@@ -186,7 +195,7 @@ export function AppSidebar() {
               return (
                 <li key={item.href}>
                   <button
-                    ref={registerItem(item.href)}
+                    ref={item.href === '/engine' ? registerEngineItem : registerItem(item.href)}
                     type="button"
                     role="link"
                     onClick={() => handleNavigate(item.href)}
@@ -209,6 +218,13 @@ export function AppSidebar() {
           </div>
         </div>
       </nav>
+
+      {/* Demo tip popping out beside "New Trip" on the main dashboard */}
+      <DemoTripTip
+        anchorEl={newTripBtnEl}
+        visible={pathname === '/dashboard' && !isCollapsed && !isMobileOpen}
+        onNavigate={() => handleNavigate('/engine')}
+      />
     </>
   );
 }

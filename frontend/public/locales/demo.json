@@ -31,7 +31,14 @@
       "reset_now_aria": "Reset demo sandbox now",
       "reset_sandbox_msg": "Demo sandbox has been restored to its initial state.",
       "reset_title": "Demo Reset",
-      "resets_in": "RESETS IN {time}"
+      "resets_in": "RESETS IN {time}",
+      "trip_upload_tip_badge": "TIP",
+      "trip_upload_tip_body": "You can upload your .trip packages in Upload Documents to visualize them in the demo!",
+      "trip_upload_tip_cta": "Open New Trip",
+      "trip_upload_tip_close": "Dismiss tip",
+      "url_import_title": "Importing .trip package",
+      "url_import_success": "Opened {destination} in Paladio Demo.",
+      "url_import_failed": "Could not import the .trip package from this link."
     },
     "share": {
       "demo_export_disabled": "Exporting trip packages and files is disabled in Demo Mode."
@@ -72,7 +79,14 @@
       "reset_now_aria": "Restablecer entorno de demo ahora",
       "reset_sandbox_msg": "El entorno de demo se ha restaurado a su estado inicial.",
       "reset_title": "Reinicio de Demo",
-      "resets_in": "REINICIO EN {time}"
+      "resets_in": "REINICIO EN {time}",
+      "trip_upload_tip_badge": "CONSEJO",
+      "trip_upload_tip_body": "¡Puedes subir tus paquetes .trip en Subir Documentos para visualizarlos en la demo!",
+      "trip_upload_tip_cta": "Abrir Nuevo Viaje",
+      "trip_upload_tip_close": "Cerrar consejo",
+      "url_import_title": "Importando paquete .trip",
+      "url_import_success": "Se abrió {destination} en la Demo de Paladio.",
+      "url_import_failed": "No se pudo importar el paquete .trip desde este enlace."
     },
     "share": {
       "demo_export_disabled": "La exportación de paquetes y archivos de viaje está desactivada en el Modo Demo."
@@ -113,7 +127,14 @@
       "reset_now_aria": "Demo-Sandbox jetzt zurücksetzen",
       "reset_sandbox_msg": "Die Demo-Sandbox wurde auf den Ausgangszustand zurückgesetzt.",
       "reset_title": "Demo zurückgesetzt",
-      "resets_in": "RESET IN {time}"
+      "resets_in": "RESET IN {time}",
+      "trip_upload_tip_badge": "TIPP",
+      "trip_upload_tip_body": "Du kannst deine .trip-Pakete unter Dokumente hochladen öffnen, um sie in der Demo anzuzeigen!",
+      "trip_upload_tip_cta": "Neue Reise öffnen",
+      "trip_upload_tip_close": "Tipp schließen",
+      "url_import_title": "Importiere .trip-Paket",
+      "url_import_success": "{destination} wurde in der Paladio-Demo geöffnet.",
+      "url_import_failed": "Das .trip-Paket konnte über diesen Link nicht importiert werden."
     },
     "share": {
       "demo_export_disabled": "Das Exportieren von Reisepaketen und Dateien ist im Demo-Modus deaktiviert."
@@ -154,7 +175,14 @@
       "reset_now_aria": "Réinitialiser le bac à sable de démo maintenant",
       "reset_sandbox_msg": "Le bac à sable de démo a été restauré à son état initial.",
       "reset_title": "Réinitialisation Démo",
-      "resets_in": "RÉINITIALISATION DANS {time}"
+      "resets_in": "RÉINITIALISATION DANS {time}",
+      "trip_upload_tip_badge": "ASTUCE",
+      "trip_upload_tip_body": "Vous pouvez importer vos archives .trip dans Importer des documents pour les visualiser dans la démo !",
+      "trip_upload_tip_cta": "Ouvrir Nouveau voyage",
+      "trip_upload_tip_close": "Fermer l’astuce",
+      "url_import_title": "Importation du paquet .trip",
+      "url_import_success": "{destination} ouvert dans la démo Paladio.",
+      "url_import_failed": "Impossible d’importer le paquet .trip depuis ce lien."
     },
     "share": {
       "demo_export_disabled": "L'exportation de paquets et fichiers de voyage est désactivée en Mode Démo."
@@ -195,7 +223,14 @@
       "reset_now_aria": "Ripristina ora la sandbox demo",
       "reset_sandbox_msg": "La sandbox demo è stata ripristinata allo stato iniziale.",
       "reset_title": "Ripristino demo",
-      "resets_in": "RIPRISTINO TRA {time}"
+      "resets_in": "RIPRISTINO TRA {time}",
+      "trip_upload_tip_badge": "SUGGERIMENTO",
+      "trip_upload_tip_body": "Puoi caricare i tuoi pacchetti .trip in Carica documenti per visualizzarli nella demo!",
+      "trip_upload_tip_cta": "Apri Nuovo viaggio",
+      "trip_upload_tip_close": "Chiudi suggerimento",
+      "url_import_title": "Importazione pacchetto .trip",
+      "url_import_success": "{destination} aperto nella demo di Paladio.",
+      "url_import_failed": "Impossibile importare il pacchetto .trip da questo link."
     },
     "share": {
       "demo_export_disabled": "L'esportazione di pacchetti e file di viaggio è disabilitata in Modalità Demo."
@@ -236,7 +271,14 @@
       "reset_now_aria": "Redefinir ambiente demo agora",
       "reset_sandbox_msg": "O ambiente demo foi restaurado ao seu estado inicial.",
       "reset_title": "Redefinição da Demo",
-      "resets_in": "REINICIA EM {time}"
+      "resets_in": "REINICIA EM {time}",
+      "trip_upload_tip_badge": "DICA",
+      "trip_upload_tip_body": "Você pode enviar seus pacotes .trip em Enviar Documentos para visualizá-los na demo!",
+      "trip_upload_tip_cta": "Abrir Nova Viagem",
+      "trip_upload_tip_close": "Fechar dica",
+      "url_import_title": "Importando pacote .trip",
+      "url_import_success": "{destination} aberto na Demo do Paladio.",
+      "url_import_failed": "Não foi possível importar o pacote .trip a partir deste link."
     },
     "share": {
       "demo_export_disabled": "A exportação de pacotes e arquivos de viagem está desativada no Modo Demo."
@@ -277,7 +319,14 @@
       "reset_now_aria": "今すぐデモサンドボックスをリセット",
       "reset_sandbox_msg": "デモサンドボックスは初期状態に復元されました。",
       "reset_title": "デモリセット",
-      "resets_in": "リセットまで {time}"
+      "resets_in": "リセットまで {time}",
+      "trip_upload_tip_badge": "ヒント",
+      "trip_upload_tip_body": "「書類をアップロード」から .trip パッケージをアップロードしてデモで表示できます！",
+      "trip_upload_tip_cta": "新しい旅行を開く",
+      "trip_upload_tip_close": "ヒントを閉じる",
+      "url_import_title": ".trip パッケージを読み込み中",
+      "url_import_success": "Paladio デモで {destination} を開きました。",
+      "url_import_failed": "このリンクから .trip パッケージを読み込めませんでした。"
     },
     "share": {
       "demo_export_disabled": "旅行パッケージおよびファイルのエクスポートはデモモードでは無効です。"
@@ -318,7 +367,14 @@
       "reset_now_aria": "立即重置演示沙盒",
       "reset_sandbox_msg": "演示沙盒已恢复至初始状态。",
       "reset_title": "演示重置",
-      "resets_in": "{time} 后重置"
+      "resets_in": "{time} 后重置",
+      "trip_upload_tip_badge": "提示",
+      "trip_upload_tip_body": "您可以在“上传文档”中上传您的 .trip 旅行包，在演示中预览它们！",
+      "trip_upload_tip_cta": "打开新行程",
+      "trip_upload_tip_close": "关闭提示",
+      "url_import_title": "正在导入 .trip 旅行包",
+      "url_import_success": "已在 Paladio 演示中打开 {destination}。",
+      "url_import_failed": "无法从此链接导入 .trip 旅行包。"
     },
     "share": {
       "demo_export_disabled": "演示模式下已禁用导出行程包和文件。"
@@ -359,7 +415,14 @@
       "reset_now_aria": "지금 데모 샌드박스 초기화",
       "reset_sandbox_msg": "데모 샌드박스가 초기 상태로 복원되었습니다.",
       "reset_title": "데모 초기화",
-      "resets_in": "{time} 후 초기화"
+      "resets_in": "{time} 후 초기화",
+      "trip_upload_tip_badge": "팁",
+      "trip_upload_tip_body": "문서 업로드에서 .trip 패키지를 업로드하여 데모에서 시각화할 수 있습니다!",
+      "trip_upload_tip_cta": "새 여행 열기",
+      "trip_upload_tip_close": "팁 닫기",
+      "url_import_title": ".trip 패키지 가져오는 중",
+      "url_import_success": "Paladio 데모에서 {destination}을(를) 열었습니다.",
+      "url_import_failed": "이 링크에서 .trip 패키지를 가져올 수 없습니다."
     },
     "share": {
       "demo_export_disabled": "데모 모드에서는 여행 패키지 및 파일 내보내기가 비활성화되어 있습니다."
@@ -400,7 +463,14 @@
       "reset_now_aria": "إعادة تعيين بيئة العرض التجريبي الآن",
       "reset_sandbox_msg": "تمت استعادة بيئة العرض التجريبي إلى حالتها الأولية.",
       "reset_title": "إعادة تعيين العرض التجريبي",
-      "resets_in": "إعادة التعيين خلال {time}"
+      "resets_in": "إعادة التعيين خلال {time}",
+      "trip_upload_tip_badge": "نصيحة",
+      "trip_upload_tip_body": "يمكنك رفع حزم .trip الخاصة بك في رفع المستندات لاستعراضها في العرض التجريبي!",
+      "trip_upload_tip_cta": "فتح رحلة جديدة",
+      "trip_upload_tip_close": "إغلاق النصيحة",
+      "url_import_title": "جارٍ استيراد حزمة .trip",
+      "url_import_success": "تم فتح {destination} في العرض التجريبي لـ Paladio.",
+      "url_import_failed": "تعذر استيراد حزمة .trip من هذا الرابط."
     },
     "share": {
       "demo_export_disabled": "تصدير حزم الرحلات والملفات معطّل في وضع العرض التجريبي."

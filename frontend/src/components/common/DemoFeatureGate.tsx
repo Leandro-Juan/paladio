@@ -106,6 +106,25 @@ export function DemoLockedButton({
       }}
       className={`${styles.lockedSubmitBtn} ${fullWidth ? styles.lockedSubmitFullWidth : ''} ${className || ''}`}
       data-demo-locked-button="true"
+      style={{
+        display: fullWidth ? 'flex' : 'inline-flex',
+        width: fullWidth ? '100%' : undefined,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '10px',
+        padding: fullWidth ? '13px 24px' : '10px 18px',
+        borderRadius: '9999px',
+        background: 'var(--color-surface-card, rgba(244, 241, 234, 0.94))',
+        border: '1.5px solid rgba(27, 143, 166, 0.34)',
+        boxShadow: '0 2px 10px rgba(15, 76, 92, 0.08)',
+        color: 'var(--color-accent-teal, #12708A)',
+        fontSize: fullWidth ? '14px' : '13px',
+        fontWeight: 600,
+        cursor: 'not-allowed',
+        userSelect: 'none',
+        whiteSpace: 'nowrap',
+        boxSizing: 'border-box',
+      }}
     >
       <span className={styles.badge}>
         <svg

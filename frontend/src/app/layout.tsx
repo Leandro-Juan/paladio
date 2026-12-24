@@ -10,6 +10,7 @@ import { ToastContainer } from '@/components/ToastContainer';
 import { TripGenerationOverlay } from '@/components/TripGenerationOverlay';
 import { PaladioTooltipProvider } from '@/components/common/PaladioTooltipProvider';
 import { PwaRegistration } from '@/components/PwaRegistration';
+import { DemoUrlTripImporter } from '@/components/common/DemoUrlTripImporter';
 
 const jost = Jost({
   subsets: ['latin'],
@@ -82,6 +83,7 @@ export default function RootLayout({
               <TripGenerationOverlay />
               <ToastContainer />
               <PaladioTooltipProvider />
+              <DemoUrlTripImporter />
               <PwaRegistration />
             </SocketProvider>
           </I18nProvider>

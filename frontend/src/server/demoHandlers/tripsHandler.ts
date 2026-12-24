@@ -7,6 +7,7 @@ import {
   DemoSessionState,
   resolveDemoMediaBlob,
 } from '../demoStore';
+import { unpackDemoTripPackage } from '../demoTripPackage';
 import {
   blockedRes,
   computeSettlement,
@@ -480,7 +481,213 @@ export async function handleTripsRoutes(
     return null;
   }
 
-  // --- Blocked Import / Boarding Pass Scan ---
+  // --- Import .trip Package (enabled in demo to visualize user archives) ---
+  if (segments[0] === 'import' && method === 'POST') {
+    try {
+      const formData = await req.formData();
+      const uploaded = formData.get('file');
+      if (!uploaded || typeof uploaded === 'string') {
+        return errRes('Must provide a .trip archive file.', 400);
+      }
+      const filename = uploaded.name || '';
+      if (!filename.toLowerCase().endsWith('.trip')) {
+        return errRes('Uploaded file must have a .trip extension', 400);
+      }
+
+      const arrayBuf = await uploaded.arrayBuffer();
+      const unpacked = unpackDemoTripPackage(Buffer.from(arrayBuf));
+      const { manifest, itinerary, wallet, expenses, collections } = unpacked;
+
+      const newTripId = crypto.randomUUID();
+      const userId = String(session.user.id || 'demo-user-001');
+      const nowIso = new Date().toISOString();
+      const destination = String(manifest.destination || itinerary.destination || 'Imported Trip');
+      const startDate = String(manifest.start_date || itinerary.start_date || nowIso.slice(0, 10));
+      const endDate = String(manifest.end_date || itinerary.end_date || startDate);
+      const destinationTimezone =
+        typeof manifest.destination_timezone === 'string' ? manifest.destination_timezone : null;
+
+      // Participants
+      const participantIdMap = new Map<string, string>();
+      const rawParticipants = Array.isArray(expenses.participants)
+        ? (expenses.participants as Array<Record<string, unknown>>)
+        : [];
+      const participants: Array<Record<string, unknown>> =
+        rawParticipants.length === 0
+          ? [
+              {
+                id: crypto.randomUUID(),
+                trip_id: newTripId,
+                user_id: userId,
+                name: String(session.user.username || 'Demo User'),
+                email: session.user.email || null,
+                role: 'organizer',
+                created_at: nowIso,
+              },
+            ]
+          : rawParticipants.map((p) => {
+              const newPid = crypto.randomUUID();
+              if (typeof p.id === 'string' && p.id) {
+                participantIdMap.set(p.id, newPid);
+              }
+              const isOrganizer = p.role === 'organizer';
+              return {
+                id: newPid,
+                trip_id: newTripId,
+                user_id: isOrganizer ? userId : null,
+                name: isOrganizer
+                  ? String(session.user.username || 'Demo User')
+                  : String(p.name || 'Traveler'),
+                email: isOrganizer ? session.user.email || null : (p.email ?? null),
+                role: String(p.role || 'traveler'),
+                created_at: nowIso,
+              };
+            });
+      session.participantsByTrip[newTripId] = participants;
+
+      // Expenses
+      const expenseIdMap = new Map<string, string>();
+      const rawExpenses = Array.isArray(expenses.expenses)
+        ? (expenses.expenses as Array<Record<string, unknown>>)
+        : [];
+      session.expensesByTrip[newTripId] = rawExpenses.map((exp) => {
+        const newExpId = crypto.randomUUID();
+        if (typeof exp.id === 'string' && exp.id) {
+          expenseIdMap.set(exp.id, newExpId);
+        }
+        const rawPayerId = typeof exp.payer_id === 'string' ? exp.payer_id : '';
+        const rawSplits = Array.isArray(exp.splits)
+          ? (exp.splits as Array<Record<string, unknown>>)
+          : [];
+        return {
+          id: newExpId,
+          trip_id: newTripId,
+          payer_id: participantIdMap.get(rawPayerId) || rawPayerId || participants[0]?.id || null,
+          description: String(exp.description || 'Imported expense'),
+          amount: Number(exp.amount ?? 0),
+          currency: String(exp.currency || expenses.currency || 'EUR'),
+          category: String(exp.category || 'other'),
+          split_type: String(exp.split_type || 'equal'),
+          splits: rawSplits.map((s) => {
+            const copy = { ...s };
+            if (typeof copy.participant_id === 'string') {
+              copy.participant_id =
+                participantIdMap.get(copy.participant_id) || copy.participant_id;
+            }
+            return copy;
+          }),
+          expense_date: typeof exp.expense_date === 'string' ? exp.expense_date : startDate,
+          created_at: nowIso,
+        };
+      });
+
+      // Tickets
+      const rawTickets = Array.isArray(wallet.tickets)
+        ? (wallet.tickets as Array<Record<string, unknown>>)
+        : [];
+      session.ticketsByTrip[newTripId] = rawTickets.map((t) => {
+        const linkedExpense = typeof t.expense_id === 'string' ? t.expense_id : '';
+        return {
+          id: crypto.randomUUID(),
+          trip_id: newTripId,
+          ticket_type: String(t.ticket_type || 'other'),
+          title: String(t.title || 'Imported Ticket'),
+          provider: t.provider ?? null,
+          reference_code: t.reference_code ?? null,
+          holder_name: t.holder_name ?? null,
+          seat_or_room: t.seat_or_room ?? null,
+          location_or_venue: t.location_or_venue ?? null,
+          start_time: t.start_time ?? null,
+          end_time: t.end_time ?? null,
+          price: t.price ?? null,
+          currency: String(t.currency || 'EUR'),
+          expense_id: linkedExpense ? expenseIdMap.get(linkedExpense) ?? null : null,
+          status: String(t.status || 'planned'),
+          access_code: t.access_code ?? null,
+          barcode_value: t.barcode_value ?? null,
+          barcode_format: t.barcode_format ?? null,
+          metadata:
+            t.metadata && typeof t.metadata === 'object' ? t.metadata : {},
+          notes: t.notes ?? null,
+          pinned: Boolean(t.pinned),
+          attachments: [],
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+      });
+
+      // Collections
+      const rawCols = Array.isArray(collections.collections)
+        ? (collections.collections as Array<Record<string, unknown>>)
+        : [];
+      session.collectionsByTrip[newTripId] = rawCols.map((col) => {
+        const newColId = crypto.randomUUID();
+        const rawItems = Array.isArray(col.items)
+          ? (col.items as Array<Record<string, unknown>>)
+          : [];
+        const items = rawItems.map((it, idx) => ({
+          id: crypto.randomUUID(),
+          collection_id: newColId,
+          poi_id: String(it.poi_id || ''),
+          notes: it.notes ?? null,
+          visit_status: String(it.visit_status || 'want_to_go'),
+          order_index: Number(it.order_index ?? idx),
+          created_at: nowIso,
+          poi: it.poi ?? null,
+        }));
+        return {
+          id: newColId,
+          trip_id: newTripId,
+          trip_destination: destination,
+          trip_title: String(manifest.title || itinerary.title || destination),
+          name: String(col.name || 'Favorites'),
+          description: col.description ?? null,
+          color: String(col.color || '#0F4C5C'),
+          items,
+          items_count: items.length,
+          item_count: items.length,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+      });
+
+      session.revisionsByTrip[newTripId] = [
+        {
+          id: crypto.randomUUID(),
+          trip_id: newTripId,
+          revision: 1,
+          summary: 'Imported .trip package',
+          author_name: String(session.user.username || 'Demo User'),
+          created_at: nowIso,
+        },
+      ];
+
+      const tripRecord: Record<string, unknown> = {
+        id: newTripId,
+        user_id: userId,
+        destination,
+        start_date: startDate,
+        end_date: endDate,
+        itinerary_data: itinerary,
+        status: 'active',
+        revision: 1,
+        destination_timezone: destinationTimezone,
+        participants,
+        tickets_count: session.ticketsByTrip[newTripId].length,
+        created_at: nowIso,
+      };
+      session.trips.unshift(tripRecord);
+
+      return jsonRes(tripRecord, 200);
+    } catch (err) {
+      return errRes(
+        `Invalid .trip package: ${err instanceof Error ? err.message : String(err)}`,
+        400
+      );
+    }
+  }
+
+  // --- Blocked Boarding Pass Scan ---
   if (segments[0] === 'import' || segments[0] === 'scan-boarding-pass') {
     return blockedRes('Importing trips and scanning external documents');
   }

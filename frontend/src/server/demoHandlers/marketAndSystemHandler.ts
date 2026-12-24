@@ -367,7 +367,7 @@ export async function handleMarketAndSystemRoutes(
     }
     if (sub[0] === 'collaborators' && sub[1] === 'options' && method === 'GET') {
       return jsonRes([
-        { id: 'demo-user-001', username: 'paladio_demo', email: 'demo@paladio.app' },
+        { id: 'demo-user-001', username: 'Demo User', email: 'demo@paladio.app' },
         { id: 'collab-clara', username: 'clara', email: 'clara@paladio.app' },
         { id: 'collab-mateo', username: 'mateo', email: 'mateo@paladio.app' },
         { id: 'collab-sofia', username: 'sofia', email: 'sofia@paladio.app' },
