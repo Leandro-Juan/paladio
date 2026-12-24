@@ -372,7 +372,7 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
     for f in (html_file, pdf_file, ics_file, trip_file):
         assert f.is_file() and f.stat().st_size > 200
 
-    # HTML checks: Paladio tokens, views, Leaflet + SVG fallback, print CSS, XSS safety
+    # HTML checks: Paladio tokens, views, keyless OSM tiles, SVG fallback, print CSS, XSS safety
     html_text = html_file.read_text(encoding="utf-8")
     for token in (
         "#F5EFEB",
@@ -383,8 +383,10 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
         "offline-map-svg",
         "@media print",
         "leaflet",
+        "tile.openstreetmap.org",
     ):
         assert token in html_text
+    assert "cartocdn.com" not in html_text
     assert '<script>alert("xss")</script>' not in html_text
     assert "\\u003cscript\\u003e" in html_text
 
@@ -447,3 +449,40 @@ def test_packager_builds_agensi_compliant_zip(tmp_path: Path) -> None:
         skill_md = zf.read("SKILL.md").decode("utf-8")
         assert 'version: "9.9.9"' in skill_md
         assert "name: paladio-trip-planner" in skill_md
+
+
+def test_pdf_handles_multichar_unicode_replacements(tmp_path: Path) -> None:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    from render_pdf import _pdf_safe_bytes, generate_pdf
+
+    stress = "Rome \u2014 Test \u2013 \u2026 \u2192 \u2794 \u22653 \u22645 \u2713 \u20ac16 \u201csmart\u201d \u6771\u4eac\x00"
+    encoded = _pdf_safe_bytes(stress)
+    assert b"--" in encoded
+    assert b"..." in encoded
+    assert b"->" in encoded
+    assert b">=3" in encoded
+    assert b"<=5" in encoded
+    assert b"OK" in encoded
+    assert b"\x00" not in encoded
+
+    data = _sample_candidates()
+    data["title"] = "Rome \u2014 Local Gems & Art"
+    data["prompt"] = stress
+    data["candidates"][0]["notes"] = stress
+    cand_path = tmp_path / "candidates.json"
+    itin_path = tmp_path / "itinerary.json"
+    pdf_path = tmp_path / "unicode.pdf"
+    cand_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    assert (
+        _run_script(
+            "optimize_trip.py", [str(cand_path), "-o", str(itin_path)]
+        ).returncode
+        == 0
+    )
+    itinerary = json.loads(itin_path.read_text(encoding="utf-8"))
+    generate_pdf(itinerary, str(pdf_path))
+    raw = pdf_path.read_bytes()
+    assert raw.startswith(b"%PDF-1.4")
+    assert raw.rstrip().endswith(b"%%EOF")

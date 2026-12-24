@@ -442,6 +442,7 @@ def generate_html_workspace(
     --transition-snappy: 200ms cubic-bezier(0.23, 1, 0.32, 1);
     --transition-fast: 150ms cubic-bezier(0.23, 1, 0.32, 1);
     --header-h: 62px;
+    --footer-h: 48px;
   }}
 
   * {{ box-sizing: border-box; }}
@@ -453,6 +454,13 @@ def generate_html_workspace(
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
+  }}
+  body {{
+    display: flex;
+    flex-direction: column;
+  }}
+  main {{
+    flex: 1 0 auto;
   }}
 
   /* ===== TripWorkspaceHeader ===== */
@@ -607,8 +615,8 @@ def generate_html_workspace(
   .plan-grid {{
     display: grid;
     grid-template-columns: 430px 1fr;
-    height: calc(100vh - var(--header-h));
-    min-height: 540px;
+    height: calc(100vh - var(--header-h) - var(--footer-h));
+    min-height: 460px;
   }}
   .plan-sidebar {{
     background: var(--color-surface-card);
@@ -810,7 +818,13 @@ def generate_html_workspace(
     width: 100%;
     height: 100%;
   }}
-  #trip-map {{ width: 100%; height: 100%; z-index: 1; }}
+  #trip-map {{ width: 100%; height: 100%; z-index: 1; background: var(--color-bg-main); }}
+  [data-theme="light"] .leaflet-tile-pane {{
+    filter: saturate(0.72) sepia(0.09) contrast(0.98) brightness(1.02);
+  }}
+  [data-theme="dark"] .leaflet-tile-pane {{
+    filter: invert(100%) hue-rotate(192deg) brightness(0.86) contrast(0.92) saturate(0.70);
+  }}
   .map-overlay-bar {{
     position: absolute;
     top: 12px;
@@ -1036,8 +1050,14 @@ def generate_html_workspace(
 
   /* Subtle Workspace CTA Footer */
   .site-footer {{
+    min-height: var(--footer-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
     text-align: center;
-    padding: 16px;
+    padding: 8px 16px;
     font-size: 0.78rem;
     color: var(--color-text-muted);
     border-top: 1px solid var(--color-border);
@@ -1216,23 +1236,36 @@ def generate_html_workspace(
 
   // ===== Theme Toggle (Sandstone & Petrol / Night Flight) =====
   const themeBtn = document.getElementById('theme-toggle');
-  function applyTileTheme(theme) {{
+  let tileErrorCount = 0;
+  let tileLoadCount = 0;
+  function initTileLayer() {{
     if (!map || typeof L === 'undefined') return;
     if (tileLayer) map.removeLayer(tileLayer);
-    const url = theme === 'dark'
-      ? 'https://{{s}}.basemaps.cartocdn.com/dark_all/{{z}}/{{x}}/{{y}}{{r}}.png'
-      : 'https://{{s}}.basemaps.cartocdn.com/rastertiles/voyager/{{z}}/{{x}}/{{y}}{{r}}.png';
-    tileLayer = L.tileLayer(url, {{
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    tileErrorCount = 0;
+    tileLoadCount = 0;
+    tileLayer = L.tileLayer('https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
       maxZoom: 19,
-    }}).addTo(map);
+      crossOrigin: true,
+    }});
+    tileLayer.on('tileload', () => {{
+      tileLoadCount += 1;
+      const fallback = document.querySelector('.offline-map-wrap');
+      if (fallback) fallback.remove();
+    }});
+    tileLayer.on('tileerror', () => {{
+      tileErrorCount += 1;
+      if (tileLoadCount === 0 && tileErrorCount >= 4) {{
+        renderOfflineSvg(visibleDays());
+      }}
+    }});
+    tileLayer.addTo(map);
   }}
   themeBtn.addEventListener('click', () => {{
     const htmlEl = document.documentElement;
     const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     htmlEl.setAttribute('data-theme', next);
     themeBtn.textContent = next === 'dark' ? 'Sandstone' : 'Night Flight';
-    applyTileTheme(next);
   }});
   document.getElementById('print-btn').addEventListener('click', () => {{
     const dossierTab = nav.querySelector('[data-tab="dossier"]');
@@ -1373,7 +1406,7 @@ def generate_html_workspace(
     }}
     if (!map) {{
       map = L.map('trip-map', {{ zoomControl: true }});
-      applyTileTheme(document.documentElement.getAttribute('data-theme') || 'light');
+      initTileLayer();
       routeGroup = L.layerGroup().addTo(map);
     }}
     routeGroup.clearLayers();

@@ -137,14 +137,15 @@ def _pdf_safe_bytes(text: str) -> bytes:
     }
     out = []
     for ch in str(text):
-        ch = replacements.get(ch, ch)
         if ord(ch) < 32 and ch not in ("\t",):
             continue
-        try:
-            out.append(ch.encode("cp1252"))
-        except UnicodeEncodeError:
-            norm = unicodedata.normalize("NFKD", ch).encode("ascii", "ignore")
-            out.append(norm if norm else b"?")
+        repl = replacements.get(ch, ch)
+        for rch in repl:
+            try:
+                out.append(rch.encode("cp1252"))
+            except UnicodeEncodeError:
+                norm = unicodedata.normalize("NFKD", rch).encode("ascii", "ignore")
+                out.append(norm if norm else b"?")
     return b"".join(out)
 
 
