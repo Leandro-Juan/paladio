@@ -965,37 +965,71 @@
     return n <= 0 ? 'FREE' : n.toFixed(2) + ' ' + esc(CURRENCY);
   }
 
-  // ===== Convex Hull (Andrew's Monotone Chain) + Padding (returns [lon, lat]) =====
-  function computePaddedHull(lonLatPts, padDeg) {
-    if (lonLatPts.length < 3) return null;
-    const pts = lonLatPts.slice().sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const lower = [];
-    for (const p of pts) {
-      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-      lower.push(p);
+  // ===== Convex Hull (Andrew's Monotone Chain) + Padding + Chaikin Smoothing (returns [lon, lat]) =====
+  function chaikinSmooth(closedRing, iterations) {
+    let ring = closedRing.slice(0, -1);
+    for (let it = 0; it < iterations; it++) {
+      const next = [];
+      for (let i = 0; i < ring.length; i++) {
+        const p0 = ring[i];
+        const p1 = ring[(i + 1) % ring.length];
+        next.push([0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1]]);
+        next.push([0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1]]);
+      }
+      ring = next;
     }
-    const upper = [];
-    for (let i = pts.length - 1; i >= 0; i--) {
-      const p = pts[i];
-      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-      upper.push(p);
-    }
-    lower.pop();
-    upper.pop();
-    const hull = lower.concat(upper);
-    if (hull.length < 3) return null;
-    const cLon = hull.reduce((s, p) => s + p[0], 0) / hull.length;
-    const cLat = hull.reduce((s, p) => s + p[1], 0) / hull.length;
-    const pad = padDeg || 0.0020;
-    const ring = hull.map(p => {
-      const dLon = p[0] - cLon;
-      const dLat = p[1] - cLat;
-      const len = Math.hypot(dLon, dLat) || 1;
-      return [p[0] + (dLon / len) * pad, p[1] + (dLat / len) * pad];
-    });
     ring.push(ring[0]);
     return ring;
+  }
+
+  function computePaddedHull(lonLatPts, padDeg) {
+    const pad = padDeg || 0.0028;
+    if (lonLatPts.length < 2) return null;
+    let hull;
+    if (lonLatPts.length === 2) {
+      const [a, b] = lonLatPts;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * pad;
+      const ny = (dx / len) * pad;
+      const tx = (dx / len) * pad;
+      const ty = (dy / len) * pad;
+      hull = [
+        [a[0] - tx + nx, a[1] - ty + ny],
+        [b[0] + tx + nx, b[1] + ty + ny],
+        [b[0] + tx - nx, b[1] + ty - ny],
+        [a[0] - tx - nx, a[1] - ty - ny],
+      ];
+    } else {
+      const pts = lonLatPts.slice().sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lower = [];
+      for (const p of pts) {
+        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+        lower.push(p);
+      }
+      const upper = [];
+      for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+        upper.push(p);
+      }
+      lower.pop();
+      upper.pop();
+      hull = lower.concat(upper);
+      if (hull.length < 3) return null;
+      const cLon = hull.reduce((s, p) => s + p[0], 0) / hull.length;
+      const cLat = hull.reduce((s, p) => s + p[1], 0) / hull.length;
+      hull = hull.map(p => {
+        const dLon = p[0] - cLon;
+        const dLat = p[1] - cLat;
+        const len = Math.hypot(dLon, dLat) || 1;
+        return [p[0] + (dLon / len) * pad, p[1] + (dLat / len) * pad];
+      });
+    }
+    hull.push(hull[0]);
+    return chaikinSmooth(hull, 2);
   }
 
   // ===== Sliding Pill Header Tabs (Plan + Costs) =====
@@ -1156,26 +1190,25 @@
         if (info) openStopDetail(info.stop, info.day, info.color);
         const m = markersByKey[key];
         if (m && map) {
-          map.flyTo(m.getLngLat(), Math.max(map.getZoom(), 15), { duration: 450 });
+          map.flyTo({ center: m.getLngLat(), zoom: Math.max(map.getZoom(), 15), duration: 450 });
           if (!m.getPopup().isOpen()) m.togglePopup();
         }
       });
     });
 
-    const hotelCard = box.querySelector('.poi-pill[data-hotel="true"]');
-    if (hotelCard && ITIN.hotel) {
+    box.querySelectorAll('.poi-pill[data-hotel="true"]').forEach(hotelCard => {
       hotelCard.addEventListener('click', () => {
-        if (map && ITIN.hotel.lat != null && ITIN.hotel.lon != null) {
-          map.flyTo([Number(ITIN.hotel.lon), Number(ITIN.hotel.lat)], Math.max(map.getZoom(), 15), { duration: 450 });
+        if (map && ITIN.hotel && ITIN.hotel.lat != null && ITIN.hotel.lon != null) {
+          map.flyTo({ center: [Number(ITIN.hotel.lon), Number(ITIN.hotel.lat)], zoom: Math.max(map.getZoom(), 15), duration: 450 });
         }
       });
-    }
+    });
   }
 
   // ===== Teardrop Pin DOM Element for MapLibre =====
+  // NOTE: Do NOT override el.style.position — MapLibre requires position:absolute on the marker root.
   function createTeardropEl(color, num, cat, isMeal, isHotel) {
     const el = document.createElement('div');
-    el.style.position = 'relative';
     el.style.width = '32px';
     el.style.height = '38px';
     el.style.cursor = 'pointer';
@@ -1183,11 +1216,13 @@
     const badge = isHotel
       ? ''
       : '<div style="position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 3px;border-radius:999px;background:#0F4C5C;color:#FFFFFF;border:1.5px solid #FFFFFF;font-family:Inter,sans-serif;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.3);">' + num + '</div>';
-    el.innerHTML = '<svg width="32" height="38" viewBox="0 0 32 38" style="filter:drop-shadow(0 3px 5px rgba(15,76,92,0.32));display:block;">'
+    el.innerHTML = '<div style="position:relative;width:32px;height:38px;">'
+      + '<svg width="32" height="38" viewBox="0 0 32 38" style="filter:drop-shadow(0 3px 5px rgba(15,76,92,0.32));display:block;">'
       + '<path d="M16 1C7.7 1 1 7.7 1 16c0 10.2 15 21 15 21s15-10.8 15-21C31 7.7 24.3 1 16 1z" fill="' + color + '" stroke="#FFFFFF" stroke-width="2"/>'
       + '</svg>'
       + '<div style="position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;align-items:center;">' + inner + '</div>'
-      + badge;
+      + badge
+      + '</div>';
     return el;
   }
 
@@ -1345,7 +1380,7 @@
         markersByKey[key] = marker;
       });
 
-      const hullRing = computePaddedHull(coords, 0.0020);
+      const hullRing = computePaddedHull(coords, 0.0028);
       if (hullRing) {
         const hullSrcId = 'paladio-hull-src-' + dnum;
         const hullFillId = 'paladio-hull-fill-' + dnum;

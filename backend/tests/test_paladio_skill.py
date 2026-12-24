@@ -387,12 +387,14 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
         "maplibre-gl",
         "tiles.openfreemap.org/styles/liberty",
         "attributionControl: false",
+        "map.flyTo({ center:",
         "paladio-xi.vercel.app",
     ):
         assert token in html_text, f"Missing expected token: {token}"
     for forbidden in (
         "leaflet",
         "cartocdn.com",
+        "el.style.position = 'relative'",
         "theme-toggle",
         'data-tab="audit"',
         'data-tab="dossier"',
