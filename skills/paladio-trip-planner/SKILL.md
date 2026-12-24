@@ -26,15 +26,19 @@ Plan physically realistic, budget-aware multi-day travel itineraries using deter
 
 ## 6-Phase Operational Workflow
 
-### Phase 1: Capture the Trip Brief
-Extract from the user's request:
-- **Destination** (city or region) and **dates / duration** (number of days).
-- **Budget & currency** (optional total cap, e.g. `600 EUR`).
-- **Pace**: `relaxed` (3–4 sights/day), `balanced` (4–5 sights/day), or `packed` (5–6 sights/day).
-- **Themes & tastes**: e.g., `iconic`, `hidden_gems`, `foodie`, `art`, `architecture`, `nature`, `history`, `family`.
-- **Accommodation anchor** (optional hotel name + coordinates) and **fixed bookings** (arrival/departure flight times, timed museum/dinner tickets).
+### Phase 1: Capture the Trip Brief (Ask for Missing Details + Defaults)
+Extract the following from the user's request:
+- **Destination** (city or region) — *required, no default*
+- **Duration** (number of days) — *required, no default*
+- **Dates** — default: flexible / no fixed dates *(note: AccuWeather forecasts apply when dates are within forecast range)*
+- **Accommodation / Base Camp** (hotel name or neighborhood) — default: grounded city center coordinates (`"<Destination> City Center (Base Camp)"`, looked up via Maps/search — never fabricated)
+- **Budget** (on-the-ground daily/total spend for sights & meals) — default: `100 EUR / day` (`100 × days`)
+- **Currency** — default: `EUR`
+- **Pace** (`relaxed`: 3 sights/day | `balanced`: 4 sights/day | `packed`: 5 sights/day) — default: `balanced`
+- **Themes & tastes** (e.g., `iconic`, `hidden_gems`, `foodie`, `art`, `architecture`, `nature`, `history`, `family`) — default: balanced mix of iconic highlights, walkable neighborhoods, and local dining
+- **Fixed bookings** (arrival/departure flights, timed museum/dinner tickets) — default: none
 
-Ask **at most one brief clarifying question** only if `destination` or `duration` is missing. Proceed immediately if both are known.
+**Missing-Info Check:** If **any** of the items above are missing (and the user did not already say "use defaults"), pause **once** before Phase 2 discovery and send a single concise message listing **only the missing items** alongside their suggested defaults so the user can either supply values or reply **"use defaults"**. Once they reply (or confirm defaults), proceed straight to Phase 2 without asking further follow-up questions.
 
 ---
 

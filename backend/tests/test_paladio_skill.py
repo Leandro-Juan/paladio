@@ -467,6 +467,9 @@ def test_packager_builds_agensi_compliant_zip(tmp_path: Path) -> None:
         skill_md = zf.read("SKILL.md").decode("utf-8")
         assert 'version: "9.9.9"' in skill_md
         assert "name: paladio-trip-planner" in skill_md
+        assert "100 EUR / day" in skill_md
+        assert "City Center" in skill_md
+        assert "use defaults" in skill_md
 
 
 def test_pdf_handles_multichar_unicode_replacements(tmp_path: Path) -> None:
