@@ -10,6 +10,7 @@ import {
 
 export interface DemoSessionState {
   sid: string;
+  rev: string;
   createdAt: number;
   nextResetAt: number;
   user: Record<string, unknown>;
@@ -76,6 +77,7 @@ async function upstashCommand<T>(command: Array<string | number>): Promise<T | n
 function serializeSession(session: DemoSessionState): string {
   const payload = {
     sid: session.sid,
+    rev: session.rev,
     createdAt: session.createdAt,
     nextResetAt: session.nextResetAt,
     user: session.user,
@@ -108,6 +110,7 @@ function deserializeSession(encoded: string): DemoSessionState | null {
     }
     return {
       sid: parsed.sid,
+      rev: typeof parsed.rev === 'string' ? parsed.rev : '',
       createdAt: typeof parsed.createdAt === 'number' ? parsed.createdAt : Date.now(),
       nextResetAt: parsed.nextResetAt,
       user: (parsed.user as Record<string, unknown>) || {},
@@ -427,6 +430,7 @@ function buildFreshSession(sid: string, baseline: DemoSnapshotRaw, nextResetAt: 
 
   return {
     sid,
+    rev: '',
     createdAt: Date.now(),
     nextResetAt,
     user: demoUser,
@@ -447,7 +451,7 @@ function buildFreshSession(sid: string, baseline: DemoSnapshotRaw, nextResetAt: 
 export async function getOrCreateDemoSession(
   incomingSid?: string | null,
   incomingResetAt?: number | null,
-  isDirtyHint = false
+  incomingDirtyRev: string | null = null
 ): Promise<{
   session: DemoSessionState;
   baseline: DemoSnapshotRaw;
@@ -505,7 +509,14 @@ export async function getOrCreateDemoSession(
     return { session: existing, baseline, wasReset: true, isNew: false, isDirty: false };
   }
 
-  if (!existing && !isNew && isDirtyHint && getUpstashConfig()) {
+  const hasDirtyRev = Boolean(incomingDirtyRev);
+  const needsRedisReload =
+    !isNew &&
+    hasDirtyRev &&
+    Boolean(getUpstashConfig()) &&
+    (!existing || !existing.rev || existing.rev !== incomingDirtyRev);
+
+  if (needsRedisReload) {
     const raw = await upstashCommand<string>(['GET', SESSION_REDIS_PREFIX + sid]);
     if (raw) {
       const loaded = deserializeSession(raw);
@@ -526,10 +537,11 @@ export async function getOrCreateDemoSession(
     return { session: existing, baseline, wasReset: false, isNew, isDirty: false };
   }
 
-  return { session: existing, baseline, wasReset: false, isNew: false, isDirty: isDirtyHint };
+  return { session: existing, baseline, wasReset: false, isNew: false, isDirty: hasDirtyRev };
 }
 
 export async function persistDemoSession(session: DemoSessionState): Promise<boolean> {
+  session.rev = crypto.randomBytes(6).toString('hex');
   sessionsMap.set(session.sid, session);
   if (!getUpstashConfig()) {
     return false;

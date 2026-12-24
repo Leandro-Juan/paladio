@@ -51,12 +51,12 @@ async function dispatch(
     const sidCookie = req.cookies.get(SID_COOKIE)?.value || null;
     const resetCookieRaw = req.cookies.get(RESET_COOKIE)?.value;
     const resetCookieTs = resetCookieRaw ? Number(resetCookieRaw) : null;
-    const dirtyCookie = req.cookies.get(DIRTY_COOKIE)?.value === '1';
+    const dirtyRevCookie = (req.cookies.get(DIRTY_COOKIE)?.value || '').trim() || null;
 
-    const { session, baseline, wasReset, isDirty } = await getOrCreateDemoSession(
+    const { session, baseline, wasReset } = await getOrCreateDemoSession(
       sidCookie,
       Number.isFinite(resetCookieTs) ? resetCookieTs : null,
-      dirtyCookie
+      dirtyRevCookie
     );
 
     let response: NextResponse | null = null;
@@ -128,13 +128,13 @@ async function dispatch(
       maxAge: 60 * 60 * 24,
     });
 
-    if (isResetRequest || (!didMutate && (wasReset || (!isDirty && dirtyCookie)))) {
+    if (isResetRequest || wasReset) {
       response.cookies.set(DIRTY_COOKIE, '', {
         ...cookieOpts,
         maxAge: 0,
       });
     } else if (didMutate) {
-      response.cookies.set(DIRTY_COOKIE, '1', {
+      response.cookies.set(DIRTY_COOKIE, session.rev || '1', {
         ...cookieOpts,
         maxAge: Math.max(60, Math.ceil((session.nextResetAt - Date.now()) / 1000)),
       });

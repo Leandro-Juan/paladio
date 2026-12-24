@@ -130,6 +130,7 @@ export function DemoUrlTripImporter() {
         const token = getAuthToken();
         const res = await fetch(`${baseUrl}/trips/import`, {
           method: 'POST',
+          credentials: 'include',
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           body: formData,
         });
