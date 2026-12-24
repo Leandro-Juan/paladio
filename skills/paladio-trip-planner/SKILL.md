@@ -102,17 +102,21 @@ python3 scripts/render_dossier.py itinerary.json --audit audit.json --out-dir ./
 ```
 
 Outputs created inside `./paladio-trip/`:
-- `<slug>-workspace.html` — Interactive Paladio Trip Workspace (Sandstone & Petrol light theme + Night Flight dark toggle, sliding pill tabs for **Plan**, **Costs**, **Audit**, and **Dossier**, synchronized Leaflet map with day-colored routes and offline SVG map fallback, and clean print layout).
+- `<slug>-workspace.html` — Interactive Paladio Trip Workspace (Sandstone & Petrol aesthetic, OpenFreeMap vector basemap, floating rounded sidebar with full-pill stop cards, Minkowski day route hulls, Costs view, clean print layout, and a one-click Live Demo auto-import button).
 - `<slug>-dossier.pdf` — Vector A4 Expedition Dossier styled after Paladio's print dossier (cover banner, Mission ID, Corridor bar, weather strip, KPI cards, barcode stripe, day-by-day stop cards, transit legs, category spend ledger, and realism audit).
 - `<slug>.ics` — RFC 5545 calendar file ready for Apple Calendar, Google Calendar, or Outlook.
-- `<slug>.trip` — Native `application/vnd.paladio.trip+zip` archive with SHA-256 manifest, ready to import directly into self-hosted Paladio.
+- `<slug>.trip` — Native `application/vnd.paladio.trip+zip` archive with SHA-256 manifest, ready to import directly into self-hosted Paladio or the live demo.
+- `<slug>-demo-url.txt` — Full one-click Paladio Live Demo URL (`https://paladio-xi.vercel.app/dashboard#import_trip=<base64url>&name=<slug>.trip`) that automatically uploads and opens the `.trip` archive straight inside the demo workspace (also printed as `DEMO_URL:`).
 
 ---
 
-### Phase 6: Present Summary & Self-Hosted Paladio On-Ramp
+### Phase 6: Present Summary & Required Deliverable Links
 Respond concisely with:
 1. **Trip overview** (destination, dates, total distance/walk km, estimated cost vs budget, and weather summary if fetched).
 2. **Day-by-day Markdown itinerary** with times, transit modes (`Walk` / `Transit`), ratings, and costs.
 3. **0–10 Realism Scorecard** (overall grade, verdict, 5 dimension scores, top strengths, and any remaining notes).
-4. **Generated files** with exact paths to the HTML workspace, PDF dossier, `.ics` calendar, and `.trip` archive.
-5. **One-line Paladio link**: Mention that the generated `.trip` archive can be imported directly into self-hosted [Paladio](https://github.com/Leandro-Juan/paladio) for encrypted boarding passes, live group expense splitting, GTFS transit routing, and multi-trip management.
+4. **Required clickable links** (always include all three):
+   - **PDF Expedition Dossier:** clickable link to `<slug>-dossier.pdf`
+   - **Interactive HTML Dossier:** clickable link to `<slug>-workspace.html`
+   - **View Directly in Paladio Live Demo:** clickable Markdown link `[Open this trip in Paladio Live Demo](<DEMO_URL>)` using the **exact, unmodified** URL from `<slug>-demo-url.txt` (never truncate the `#import_trip=` fragment — clicking it automatically uploads and opens the `.trip` archive directly inside the Paladio demo).
+5. Also note the local `.ics` calendar and `.trip` archive paths, plus a one-line link to self-hosted [Paladio](https://github.com/Leandro-Juan/paladio) for encrypted boarding passes, live group expense splitting, GTFS transit routing, and multi-trip management.

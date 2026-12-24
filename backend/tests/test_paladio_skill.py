@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 import sys
+import urllib.parse
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -369,10 +371,21 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
     pdf_file = out_dir / "paris-dossier.pdf"
     ics_file = out_dir / "paris.ics"
     trip_file = out_dir / "paris.trip"
-    for f in (html_file, pdf_file, ics_file, trip_file):
+    demo_url_file = out_dir / "paris-demo-url.txt"
+    for f in (html_file, pdf_file, ics_file, trip_file, demo_url_file):
         assert f.is_file() and f.stat().st_size > 200
 
-    # HTML checks: authentic Paladio template tokens, OpenFreeMap MapLibre vector map, streamlined UI, XSS safety
+    # Verify auto-import Demo URL decodes to exact .trip archive bytes
+    demo_url = demo_url_file.read_text(encoding="utf-8").strip()
+    assert demo_url.startswith("https://paladio-xi.vercel.app/dashboard#import_trip=")
+    assert f"DEMO_URL: {demo_url}" in rend.stdout
+    fragment = urllib.parse.parse_qs(urllib.parse.urlparse(demo_url).fragment)
+    encoded_b64 = fragment["import_trip"][0]
+    padded_b64 = encoded_b64 + "=" * ((4 - len(encoded_b64) % 4) % 4)
+    assert base64.urlsafe_b64decode(padded_b64) == trip_file.read_bytes()
+    assert fragment["name"][0] == "paris.trip"
+
+    # HTML checks: authentic Paladio template tokens, OpenFreeMap MapLibre vector map, streamlined UI, auto-import demo URL, XSS safety
     html_text = html_file.read_text(encoding="utf-8")
     for token in (
         "#F5EFEB",
@@ -390,6 +403,7 @@ def test_render_html_pdf_ics_and_trip_roundtrip(tmp_path: Path) -> None:
         "attributionControl: false",
         "map.flyTo({ center:",
         "paladio-xi.vercel.app",
+        "dashboard#import_trip=",
     ):
         assert token in html_text, f"Missing expected token: {token}"
     for forbidden in (
@@ -472,6 +486,10 @@ def test_packager_builds_agensi_compliant_zip(tmp_path: Path) -> None:
         assert "100 EUR / day" in skill_md
         assert "City Center" in skill_md
         assert "use defaults" in skill_md
+        assert "-demo-url.txt" in skill_md
+        assert "#import_trip=" in skill_md
+        assert "-dossier.pdf" in skill_md
+        assert "-workspace.html" in skill_md
 
 
 def test_pdf_handles_multichar_unicode_replacements(tmp_path: Path) -> None:

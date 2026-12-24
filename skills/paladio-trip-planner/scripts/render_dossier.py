@@ -22,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import hashlib
 import html
@@ -29,6 +30,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 import zipfile
 from typing import Any
 
@@ -41,6 +43,18 @@ from render_pdf import generate_pdf  # noqa: E402
 
 MIMETYPE_STR = "application/vnd.paladio.trip+zip"
 SKILL_VERSION = "3.1.0"
+DEFAULT_DEMO_BASE_URL = "https://paladio-xi.vercel.app/dashboard"
+
+
+def build_demo_auto_import_url(
+    trip_path: str, base_url: str = DEFAULT_DEMO_BASE_URL
+) -> str:
+    """Encodes a .trip archive into a one-click Paladio Demo auto-import URL."""
+    with open(trip_path, "rb") as f:
+        raw = f.read()
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    filename = urllib.parse.quote(os.path.basename(trip_path))
+    return f"{base_url}#import_trip={encoded}&name={filename}"
 
 
 def _slugify(value: str) -> str:
@@ -237,9 +251,11 @@ def generate_trip_archive(itinerary: dict[str, Any], output_path: str) -> str:
 
     itinerary_payload = {
         "trip_id": trip_id,
+        "title": title,
         "destination": destination,
         "start_date": start_date,
         "end_date": end_date,
+        "hotel": itinerary.get("hotel"),
         "days": paladio_days,
         "routes": [],
         "travel_constraints": {
@@ -334,6 +350,7 @@ def generate_html_workspace(
     itinerary: dict[str, Any],
     output_path: str,
     audit: dict[str, Any] | None = None,
+    demo_url: str = "https://paladio-xi.vercel.app",
 ) -> str:
     """
     Renders a single-file interactive HTML Trip Workspace by filling the
@@ -350,6 +367,7 @@ def generate_html_workspace(
     )
     esc_dest = html.escape(str(itinerary.get("destination") or "Trip"))
     esc_mission = html.escape(str(itinerary.get("mission_id") or "PLD-EXPEDITION"))
+    esc_demo_url = html.escape(demo_url, quote=True)
     start_date = html.escape(str(itinerary.get("start_date") or "Flexible"))
     end_date = html.escape(str(itinerary.get("end_date") or ""))
     date_label = (
@@ -364,6 +382,7 @@ def generate_html_workspace(
         .replace("__PALADIO_DESTINATION__", esc_dest)
         .replace("__PALADIO_DATE_RANGE__", date_label)
         .replace("__PALADIO_MISSION_ID__", esc_mission)
+        .replace("__PALADIO_DEMO_URL__", esc_demo_url)
         .replace("__PALADIO_DATA_JSON__", payload_json)
     )
 
@@ -390,6 +409,10 @@ def main() -> None:
     parser.add_argument(
         "--trip", help="Explicit output path for native Paladio .trip archive"
     )
+    parser.add_argument(
+        "--demo-url-file",
+        help="Optional output path to save the one-click Paladio Demo auto-import URL",
+    )
     args = parser.parse_args()
 
     try:
@@ -406,7 +429,8 @@ def main() -> None:
     slug = _slugify(
         str(itinerary.get("destination") or itinerary.get("title") or "trip")
     )
-    written: list[str] = []
+    written: list[tuple[str, str]] = []
+    demo_url: str | None = None
 
     if args.out_dir:
         os.makedirs(args.out_dir, exist_ok=True)
@@ -414,19 +438,49 @@ def main() -> None:
         pdf_path = args.pdf or os.path.join(args.out_dir, f"{slug}-dossier.pdf")
         ics_path = args.ics or os.path.join(args.out_dir, f"{slug}.ics")
         trip_path = args.trip or os.path.join(args.out_dir, f"{slug}.trip")
-        written.append(generate_html_workspace(itinerary, html_path, audit=audit))
-        written.append(generate_pdf(itinerary, pdf_path, audit=audit))
-        written.append(generate_ics(itinerary, ics_path))
-        written.append(generate_trip_archive(itinerary, trip_path))
+        demo_url_path = args.demo_url_file or os.path.join(
+            args.out_dir, f"{slug}-demo-url.txt"
+        )
+        # Build .trip first so HTML header Live Demo button embeds the auto-import link
+        written.append(("TRIP", generate_trip_archive(itinerary, trip_path)))
+        demo_url = build_demo_auto_import_url(trip_path)
+        with open(demo_url_path, "w", encoding="utf-8") as f:
+            f.write(demo_url + "\n")
+        written.append(("DEMO_URL_FILE", demo_url_path))
+        written.append(
+            (
+                "HTML",
+                generate_html_workspace(
+                    itinerary, html_path, audit=audit, demo_url=demo_url
+                ),
+            )
+        )
+        written.append(("PDF", generate_pdf(itinerary, pdf_path, audit=audit)))
+        written.append(("ICS", generate_ics(itinerary, ics_path)))
     else:
-        if args.html:
-            written.append(generate_html_workspace(itinerary, args.html, audit=audit))
-        if args.pdf:
-            written.append(generate_pdf(itinerary, args.pdf, audit=audit))
-        if args.ics:
-            written.append(generate_ics(itinerary, args.ics))
         if args.trip:
-            written.append(generate_trip_archive(itinerary, args.trip))
+            written.append(("TRIP", generate_trip_archive(itinerary, args.trip)))
+            demo_url = build_demo_auto_import_url(args.trip)
+            if args.demo_url_file:
+                with open(args.demo_url_file, "w", encoding="utf-8") as f:
+                    f.write(demo_url + "\n")
+                written.append(("DEMO_URL_FILE", args.demo_url_file))
+        if args.html:
+            written.append(
+                (
+                    "HTML",
+                    generate_html_workspace(
+                        itinerary,
+                        args.html,
+                        audit=audit,
+                        demo_url=demo_url or "https://paladio-xi.vercel.app",
+                    ),
+                )
+            )
+        if args.pdf:
+            written.append(("PDF", generate_pdf(itinerary, args.pdf, audit=audit)))
+        if args.ics:
+            written.append(("ICS", generate_ics(itinerary, args.ics)))
         if not written:
             print(
                 "Error: Provide --out-dir or at least one of --html / --pdf / --ics / --trip.",
@@ -434,8 +488,10 @@ def main() -> None:
             )
             sys.exit(1)
 
-    for p in written:
-        print(f"Wrote {p}")
+    for label, path in written:
+        print(f"{label}: {path}")
+    if demo_url:
+        print(f"DEMO_URL: {demo_url}")
 
 
 if __name__ == "__main__":
