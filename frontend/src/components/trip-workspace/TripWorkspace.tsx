@@ -25,6 +25,8 @@ import type { MapDayGroup, MapPoi, CategoryPoiItem, SpatialCircleFilter } from '
 import { ActiveTransitLineData } from '@/utils/transitColors';
 import type { WorkspaceContextData } from '@/components/trip-agent/types/agent';
 import { PaladioLoader } from '@/components/common/PaladioLoader';
+import { useLlmCapabilities } from '@/hooks/useLlmCapabilities';
+import { GuardianAlertBanner, GuardianRunPayload } from './GuardianAlertBanner';
 
 const isMapSidebarTab = (tab: MainTabType) => tab === 'route' || tab === 'search' || tab === 'transit';
 
@@ -67,6 +69,38 @@ interface TripWorkspaceProps {
 export function TripWorkspace({ trip, onTripUpdated }: TripWorkspaceProps) {
   const { t } = useTranslation();
   const { updateTrip, reoptimizeTrip } = useTrips({ autoLoad: false });
+  const { capabilities: llmCaps } = useLlmCapabilities();
+  const [guardianRuns, setGuardianRuns] = useState<GuardianRunPayload[]>([]);
+
+  useEffect(() => {
+    if (!trip.id || !llmCaps.available) return;
+    let active = true;
+    apiFetch<{ runs?: Array<GuardianRunPayload & { status?: string }> }>(
+      `/trips/${trip.id}/guardian/runs`
+    )
+      .then((data) => {
+        if (!active) return;
+        setGuardianRuns((data?.runs ?? []).filter((r) => r.status === 'awaiting_approval'));
+      })
+      .catch(() => {
+        // Silent when Guardian has no pending runs or backend is offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [trip.id, llmCaps.available]);
+
+  const handleResolveGuardian = useCallback(
+    async (runId: string, action: 'apply' | 'dismiss', optionId?: string) => {
+      await apiFetch(`/trips/${trip.id}/guardian/runs/${runId}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ action, option_id: optionId }),
+      });
+      setGuardianRuns((prev) => prev.filter((r) => r.id !== runId));
+      onTripUpdated?.();
+    },
+    [trip.id, onTripUpdated]
+  );
   const searchParams = useSearchParams();
   // The existing `tab` parameter deep-links into the Plan sidebar.
   const requestedTab = searchParams?.get('workspaceTab');
@@ -1049,6 +1083,12 @@ export function TripWorkspace({ trip, onTripUpdated }: TripWorkspaceProps) {
         activeTab={activeTab}
         onTabChange={handleTabChange}
       />
+
+      {guardianRuns.length > 0 && (
+        <div style={{ padding: '0.5rem 1rem', zIndex: 'var(--z-panel)' }}>
+          <GuardianAlertBanner run={guardianRuns[0]} onResolve={handleResolveGuardian} />
+        </div>
+      )}
 
       {/* Main Workspace Body */}
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>

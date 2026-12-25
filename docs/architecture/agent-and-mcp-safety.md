@@ -27,3 +27,11 @@ Every mutation executed through the agent or MCP server stays reversible and cry
 - **Immutable `trip_revisions` & Undo**: Mutating tools record full before/after itinerary snapshots in `trip_revisions`, enabling instant 1-step (`undo_last_change`) or target-revision (`undo_to`) rollbacks.
 - **Audit trail (`agent_actions`)**: `backend/app/mcp/audit.py` logs tool invocations with user ID, trip ID, outcome, and SHA-256-hashed arguments without leaking sensitive raw payloads.
 - **Network & auth isolation**: `verify_origin_and_host` (`backend/app/mcp/auth.py`) enforces `Host` and `Origin` allowlists (`localhost`, `127.0.0.1`, `0.0.0.0`, `::1`, plus `MCP_ALLOWED_HOSTS`) on Streamable HTTP `/mcp` requests alongside Bearer JWT verification (`PALADIO_API_TOKEN` for `stdio`).
+
+## Multi-Agent Concierge mode (LangGraph Supervisor + Subgraphs)
+
+Alongside single-agent `fast` mode, `Plan -> Agent` supports opt-in **`concierge`** mode (`backend/app/agent/graph/`, documented in full in [LangGraph Agentic Workflows](langgraph-agents.md)):
+
+- **Supervisor & 4 compiled specialist subgraphs**: `supervisor_router_node` routes multi-domain requests via `Command(goto=...)` across `itinerary_specialist`, `transit_weather_specialist`, `budget_expenses_specialist`, and `bookings_collections_specialist`, cutting the average tool surface per turn by **73.6%** (`87` -> `23.0` tools).
+- **Deterministic self-correction (`verifier.py`)**: After any specialist mutation, `verify_mutations_node` runs `ItineraryValidator.validate_itinerary` and loops critical schedule conflicts back to the supervisor (max 2 retries) before synthesizing the final Markdown response.
+- **Durable Tier C proposals & time-travel**: High-impact actions pause via LangGraph `interrupt()` persisted in `AsyncPostgresSaver` (`concierge:{trip_id}:{user_id}`), cross-trip preferences persist in `AsyncPostgresStore`, and WebSocket `list_checkpoints` / `rewind` expose checkpoint inspection and rollback.

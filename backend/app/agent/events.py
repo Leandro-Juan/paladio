@@ -9,11 +9,13 @@ from pydantic import BaseModel, Field
 ServerEventType = Literal[
     "history",
     "turn_started",
+    "agent_stage",
     "token",
     "tool_call",
     "tool_result",
     "proposal",
     "trip_updated",
+    "checkpoints",
     "warning",
     "error",
     "turn_done",
@@ -27,6 +29,8 @@ ClientMessageType = Literal[
     "cancel",
     "undo",
     "clear",
+    "list_checkpoints",
+    "rewind",
 ]
 
 
@@ -79,6 +83,13 @@ class AgentServerEvent(BaseModel):
     final_text: str | None = None
     tools_called: list[str] | None = None
 
+    # agent_stage (multi-agent concierge)
+    specialist: str | None = None
+    stage_summary: str | None = None
+
+    # checkpoints (time-travel / rewind)
+    checkpoints: list[dict[str, Any]] | None = None
+
 
 class AgentClientMessage(BaseModel):
     """Message received from client over WebSocket."""
@@ -89,3 +100,5 @@ class AgentClientMessage(BaseModel):
     ui_context: dict[str, Any] | None = None
     undo_token: str | None = None
     revision: int | None = None
+    mode: Literal["concierge", "fast"] | None = None
+    checkpoint_id: str | None = None

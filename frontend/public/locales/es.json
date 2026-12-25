@@ -1989,7 +1989,12 @@
     "verification_title": "[VERIFICACIÓN DE RESTRICCIONES] REVISAR PARÁMETROS DEL VIAJE",
     "verified_hotel_location": "Ubicación de Hotel Verificada",
     "view_map": "Ver Mapa",
-    "you_badge": "Tú"
+    "you_badge": "Tú",
+    "repair_approval_title": "[APROBACIÓN DE REPARACIÓN] REVISAR AJUSTE DEL ITINERARIO",
+    "repair_approval_message": "La auditoría de realismo detectó problemas en la agenda. ¿Aplicar el ajuste propuesto o mantener el itinerario actual?",
+    "repair_approval_confirm": "APLICAR AJUSTE",
+    "repair_approval_keep_current": "MANTENER ITINERARIO ACTUAL",
+    "repair_approval_issues_label": "PROBLEMAS DETECTADOS EN LA AGENDA:"
   },
   "errors": {
     "action_failed": "No se pudo completar la acción solicitada.",
@@ -4789,5 +4794,28 @@
     "waypoint_drop_mode_title": "Modo Fijar Área",
     "waypoint_fallback": "Punto de Ruta",
     "website": "Sitio web"
+  },
+  "langgraph": {
+    "deep_plan_group_label": "Modo del motor de planificación",
+    "mode_standard_fast": "Estándar (Rápido)",
+    "mode_ai_deep_plan": "Plan Profundo IA",
+    "deep_plan_tooltip_ready": "Ejecuta crítica semántica en paralelo y narrativas por día tras la optimización C++20.",
+    "deep_plan_tooltip_unavailable": "Configura un LLM en Ajustes para activar el Plan Profundo IA.",
+    "deep_plan_hint_ready": "Usando {provider} para revisión semántica y narrativas.",
+    "deep_plan_hint_unavailable": "Motor determinista sin LLM activo. Configura un LLM en Ajustes para activar IA.",
+    "guardian_title": "Guardián del Viaje",
+    "guardian_default_headline": "Hay opciones de recuperación listas para revisar.",
+    "guardian_dismiss": "Descartar",
+    "guardian_apply_option": "Aplicar opción",
+    "guardian_walk_delta": "Caminar: {mins}m",
+    "guardian_budget_delta": "Presupuesto: {amount}",
+    "reconciler_title": "Conciliación por lotes",
+    "reconciler_dismiss": "Descartar",
+    "reconciler_confirm": "Confirmar e importar ({count})",
+    "concierge_mode_label": "Conserje (Multiagente)",
+    "concierge_mode_fast": "Rápido",
+    "concierge_history": "Historial",
+    "concierge_rewind": "Revertir",
+    "concierge_no_checkpoints": "Aún no hay puntos guardados."
   }
 }

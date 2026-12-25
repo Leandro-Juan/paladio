@@ -10,6 +10,7 @@ import { AgentComposer } from './AgentComposer';
 import { AgentMessageList } from './AgentMessageList';
 import { AgentPoiItem } from './AgentPoiCards';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
+import { ConciergeControls } from './ConciergeControls';
 import { fetchLlmConfigApi, updateLlmConfigApi, LLMConfigResponse } from '@/utils/api';
 import { notify } from '@/utils/notify';
 import styles from './AgentDock.module.css';
@@ -29,6 +30,7 @@ export function AgentDock({ tripId, uiContext, onTripUpdated }: AgentDockProps) 
   const [llmConfig, setLlmConfig] = useState<LLMConfigResponse | null>(null);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [agentMode, setAgentMode] = useState<'concierge' | 'fast'>('concierge');
 
   // Load active engine and model for visual confirmation
   React.useEffect(() => {
@@ -78,12 +80,16 @@ export function AgentDock({ tripId, uiContext, onTripUpdated }: AgentDockProps) 
     isWorking,
     isConnected,
     lastChange,
+    activeStage,
+    checkpoints,
     sendMessage,
     approveProposal,
     rejectProposal,
     cancelTurn,
     undoLastChange,
     clearHistory,
+    listCheckpoints,
+    rewindToCheckpoint,
   } = useTripAgent({
     tripId: tripId || '',
     uiContext: activeContext,
@@ -218,6 +224,17 @@ export function AgentDock({ tripId, uiContext, onTripUpdated }: AgentDockProps) 
             isSwitching={switching}
           />
 
+          {/* Multi-Agent Concierge Mode & Checkpoint Rewind */}
+          <ConciergeControls
+            mode={agentMode}
+            onModeChange={setAgentMode}
+            isWorking={isWorking}
+            activeStage={activeStage}
+            checkpoints={checkpoints}
+            onListCheckpoints={listCheckpoints}
+            onRewind={rewindToCheckpoint}
+          />
+
           {/* Active Context Banner */}
           <ContextChip
             context={activeContext}
@@ -243,7 +260,7 @@ export function AgentDock({ tripId, uiContext, onTripUpdated }: AgentDockProps) 
 
           {/* Composer */}
           <AgentComposer
-            onSendMessage={sendMessage}
+            onSendMessage={(msg) => sendMessage(msg, agentMode)}
             onCancel={cancelTurn}
             isWorking={isWorking}
             disabled={!isConnected}

@@ -476,6 +476,21 @@
   letter-spacing: 0.01em;
 }
 
+.mdHeading {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin: 10px 0 4px 0;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--color-border);
+  letter-spacing: -0.01em;
+}
+
+.mdHeading:first-child {
+  margin-top: 2px;
+}
+
 [data-theme="dark"] .mdLabel {
   color: #7CC4D1;
 }

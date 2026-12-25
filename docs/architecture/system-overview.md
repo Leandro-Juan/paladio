@@ -7,7 +7,7 @@ Paladio separates deterministic travel planning, mathematical route optimization
 Earlier iterations delegated booking parsing, constraint extraction, and route scoring to local LLM calls and an untrained JAX Multi-Layer Perceptron (MLP), which introduced non-deterministic schedules, latency spikes, and arithmetic errors. Paladio now enforces a strict architectural split:
 
 - **Deterministic generation and optimization**: Booking text parsing, constraint assembly, 768-dimensional semantic embedding (`fastembed` CPU ONNX by default, or configurable providers via `EmbeddingService`), Bayesian + `TasteRankerModel` venue scoring, and daily itinerary scheduling (`paladio_core` C++20) run without generative LLM calls.
-- **Optional LLM integrations**: Generative LLMs (13 supported providers via `LLMService`) are optional and isolated to `TripAgentRunner` (`backend/app/agent/`) for `Plan -> Agent` chat (calling verified deterministic tools over MCP under confirmation gates), opt-in Wallet document parsing (`travel_document_scanner.py`), and LLM translation fallback (`translation_service.py`).
+- **Optional LLM integrations**: Generative LLMs (13 supported providers via `LLMService`) are optional and isolated to `llm_gate.py`-gated LangGraph workflows (`backend/app/swarm/`, `backend/app/agent/graph/` — see [LangGraph Agentic Workflows](langgraph-agents.md)), opt-in Wallet document parsing (`travel_document_scanner.py`), and LLM translation fallback (`translation_service.py`).
 
 ## Clean Architecture backend boundaries
 
@@ -29,9 +29,9 @@ flowchart TB
 | **Domain** | Pure entities (`City`, `Poi`, `UserTasteProfile`, `MergedTripTasteProfile`, `TasteEvent`), 10 `abc.ABC` port interfaces, ISO currency codes | `backend/app/domain/` |
 | **Application, Services & Use Cases** | Trip editing, revision snapshots, `TripReoptimizationService` (`solve_tsptw`/`solve_tsp_tour`), `RoutingService`, `TransitDerivationService`, `FareResolver`, `EmbeddingService`, `LLMService`, expense settlement, participants, tickets, collections, taste service | `backend/app/application/`, `backend/app/services/`, `backend/app/use_cases/` |
 | **Core Engine** | 8-stage Itinerary v2 pipeline, `PromptIntentExtractor`, SQL RRF retrieval, `TasteProfileUpdater` & `TasteRankerModel`, Deal Engine | `backend/app/engine/` |
-| **Swarm** | 9-node deterministic LangGraph state machine with 2 `interrupt()` human-in-the-loop checkpoints | `backend/app/swarm/` |
+| **LangGraph Workflows** | 4 durable `StateGraph` workflows (Generation Swarm + AI Deep Plan, Multi-Agent Trip Concierge, Proactive Trip Guardian, Multi-Document Reconciler) backed by pooled `AsyncPostgresSaver` & `AsyncPostgresStore` ([details](langgraph-agents.md)) | `backend/app/swarm/`, `backend/app/agent/graph/` |
 | **Adapters, Persistence & Packaging** | Async SQLAlchemy ORM (`app/db/`), repositories, `OnnxEmbeddingProvider` & `RemoteEmbeddingProvider`, `HybridSovereignScorer`, OSM/PBF/Wikimedia ingest, `CppOptimizationAdapter`, `.trip` packaging, wallet encryption | `backend/app/adapters/`, `backend/app/infrastructure/`, `backend/app/db/`, `backend/app/trip_package/`, `backend/app/wallet/` |
-| **Transport & Workers** | 15 FastAPI router modules, 2 WebSockets, FastMCP `/mcp` mount, and 19 Celery tasks across 3 queues | `backend/app/api/`, `backend/app/agent/`, `backend/app/mcp/`, `backend/app/tasks.py` |
+| **Transport & Workers** | 16 FastAPI router modules, 2 WebSockets, FastMCP `/mcp` mount, and 20 Celery tasks across 3 queues | `backend/app/api/`, `backend/app/agent/`, `backend/app/mcp/`, `backend/app/tasks.py` |
 
 ## Dynamic data invariant and zero-legacy policy
 

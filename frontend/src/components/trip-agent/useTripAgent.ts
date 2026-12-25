@@ -71,6 +71,8 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
   const [isWorking, setIsWorking] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [lastChange, setLastChange] = useState<{ revision: number; summary: string; undoToken?: string } | null>(null);
+  const [activeStage, setActiveStage] = useState<{ specialist: string; summary: string } | null>(null);
+  const [checkpoints, setCheckpoints] = useState<NonNullable<AgentServerEvent['checkpoints']>>([]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -130,6 +132,21 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
               toolCalls: [],
             },
           ]);
+          break;
+        }
+
+        case 'agent_stage': {
+          if (ev.specialist) {
+            setActiveStage({
+              specialist: ev.specialist,
+              summary: ev.stage_summary || '',
+            });
+          }
+          break;
+        }
+
+        case 'checkpoints': {
+          setCheckpoints(ev.checkpoints ?? []);
           break;
         }
 
@@ -421,7 +438,7 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
 
   // Send message
   const sendMessage = useCallback(
-    (text: string) => {
+    (text: string, mode?: 'concierge' | 'fast') => {
       const clean = text.trim();
       if (!clean) return;
 
@@ -441,6 +458,7 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
         type: 'user_message',
         message: clean,
         ui_context: uiContext,
+        ...(mode ? { mode } : {}),
       };
 
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -520,16 +538,39 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
     }
   }, [tripId]);
 
+  // List LangGraph concierge checkpoints
+  const listCheckpoints = useCallback(() => {
+    const payload: AgentClientMessage = { type: 'list_checkpoints' };
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(payload));
+    }
+  }, []);
+
+  // Rewind LangGraph concierge state to a specific checkpoint
+  const rewindToCheckpoint = useCallback((checkpointId: string) => {
+    const payload: AgentClientMessage = {
+      type: 'rewind',
+      checkpoint_id: checkpointId,
+    };
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(payload));
+    }
+  }, []);
+
   return {
     messages,
     isWorking,
     isConnected,
     lastChange,
+    activeStage,
+    checkpoints,
     sendMessage,
     approveProposal,
     rejectProposal,
     cancelTurn,
     undoLastChange,
     clearHistory,
+    listCheckpoints,
+    rewindToCheckpoint,
   };
 }

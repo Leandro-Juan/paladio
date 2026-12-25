@@ -278,9 +278,11 @@ class TripAgentRunner:
         model: Any | None = None,
         model_name: str | None = None,
         ollama_base_url: str | None = None,
+        concierge_graph: Any | None = None,
     ):
         self._explicit_model = model
         self.model_name = model_name
+        self.concierge_graph = concierge_graph
 
     @property
     def model(self) -> Any | None:
@@ -300,6 +302,7 @@ class TripAgentRunner:
         user_message: str,
         ui_context: dict[str, Any] | None = None,
         cancel_event: asyncio.Event | None = None,
+        mode: str = "fast",
     ) -> AsyncGenerator[AgentServerEvent, None]:
         turn_id = f"turn_{uuid.uuid4().hex[:8]}"
 
@@ -412,6 +415,102 @@ class TripAgentRunner:
             )
             # Release the pooled connection before the long model streaming phase.
             await session.commit()
+
+            # Opt-in Multi-Agent LangGraph Concierge mode (Supervisor + Specialist Subgraphs)
+            if mode == "concierge" and self.concierge_graph is not None:
+                from app.agent.graph.builder import concierge_thread_id
+                from app.agent.graph.state import ConciergeContext
+
+                cfg = {
+                    "configurable": {"thread_id": concierge_thread_id(trip_id, user.id)}
+                }
+                c_ctx = ConciergeContext(
+                    user=user,
+                    session=session,
+                    event_queue=event_queue,
+                    turn_id=turn_id,
+                    cancel_event=cancel_event,
+                    model=active_model,
+                    destination_city=trip.destination,
+                )
+
+                async def _concierge_worker() -> tuple[str, list[str], dict | None]:
+                    res = await self.concierge_graph.ainvoke(
+                        {
+                            "messages": [{"role": "user", "content": user_message}],
+                            "trip_id": trip_id,
+                            "user_id": user.id,
+                            "user_message": user_message,
+                            "trip_digest": digest,
+                            "turn_id": turn_id,
+                        },
+                        config=cfg,
+                        context=c_ctx,
+                    )
+                    interrupts = (
+                        res.get("__interrupt__") if isinstance(res, dict) else None
+                    )
+                    pending_prop = None
+                    if interrupts:
+                        val = getattr(interrupts[0], "value", None)
+                        if isinstance(val, dict):
+                            pending_prop = val.get("proposal") or val
+                    return (
+                        str((res or {}).get("final_response") or ""),
+                        list((res or {}).get("tools_called") or []),
+                        pending_prop,
+                    )
+
+                c_task = asyncio.create_task(_concierge_worker())
+                worker_task = c_task  # type: ignore[assignment]
+                while not c_task.done() or not event_queue.empty():
+                    if cancel_event and cancel_event.is_set():
+                        c_task.cancel()
+                        break
+                    try:
+                        ev = await asyncio.wait_for(event_queue.get(), timeout=0.05)
+                        yield ev
+                    except asyncio.TimeoutError:
+                        continue
+
+                if cancel_event and cancel_event.is_set():
+                    yield AgentServerEvent(
+                        event="warning",
+                        turn_id=turn_id,
+                        message="Turn cancelled by user.",
+                        code="CANCELLED",
+                    )
+                    return
+
+                c_final, c_tools, pending_prop = await c_task
+                if pending_prop:
+                    yield AgentServerEvent(
+                        event="proposal",
+                        turn_id=turn_id,
+                        proposal_id=pending_prop.get("proposal_id"),
+                        tool=pending_prop.get("tool"),
+                        summary=pending_prop.get("summary") or "Approval required",
+                        diff=pending_prop.get("diff"),
+                        expires_in_seconds=pending_prop.get("expires_in_seconds", 600),
+                    )
+                    return
+
+                await append_session_message(trip_id, user.id, "user", user_message)
+                await append_session_message(
+                    trip_id,
+                    user.id,
+                    "assistant",
+                    c_final,
+                    metadata={"mode": "concierge", "tools_called": c_tools},
+                )
+                yield AgentServerEvent(
+                    event="turn_done",
+                    turn_id=turn_id,
+                    final_text=c_final,
+                    tools_called=c_tools,
+                )
+                return
+
             max_tokens = int(os.getenv("TRIP_AGENT_MAX_TOKENS", "1024"))
             model_settings_kwargs: dict[str, Any] = {
                 "max_tokens": max_tokens,

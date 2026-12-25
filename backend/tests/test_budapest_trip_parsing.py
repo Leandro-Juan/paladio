@@ -62,7 +62,7 @@ async def test_swarm_session_budapest_initial_state_and_pipeline():
         nonlocal captured_initial_state
         if isinstance(input_data, dict):
             captured_initial_state.update(input_data)
-        yield {"ticket_parser": {"booking_anchors": None}}
+        yield ("updates", {"ticket_parser": {"booking_anchors": None}})
 
     mock_graph.astream = mock_astream
 

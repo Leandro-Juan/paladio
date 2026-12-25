@@ -96,7 +96,8 @@ async def trip_agent_websocket(
     )
     await websocket.send_text(history_ev.model_dump_json())
 
-    runner = TripAgentRunner()
+    concierge_graph = getattr(websocket.app.state, "concierge_graph", None)
+    runner = TripAgentRunner(concierge_graph=concierge_graph)
     active_turn_task: asyncio.Task | None = None
     cancel_event: asyncio.Event | None = None
     pubsub_task: asyncio.Task | None = None
@@ -175,6 +176,7 @@ async def trip_agent_websocket(
                     message_text: str,
                     ui_ctx: dict[str, Any] | None,
                     turn_cancel_event: asyncio.Event | None,
+                    turn_mode: str,
                 ):
                     try:
                         async with async_session() as turn_db:
@@ -185,6 +187,7 @@ async def trip_agent_websocket(
                                 user_message=message_text,
                                 ui_context=ui_ctx,
                                 cancel_event=turn_cancel_event,
+                                mode=turn_mode,
                             ):
                                 await websocket.send_text(ev.model_dump_json())
                     except Exception as turn_err:
@@ -201,6 +204,7 @@ async def trip_agent_websocket(
                         client_msg.message or "",
                         client_msg.ui_context,
                         cancel_event,
+                        client_msg.mode or ("concierge" if concierge_graph else "fast"),
                     )
                 )
 
@@ -218,7 +222,7 @@ async def trip_agent_websocket(
                 )
                 await websocket.send_text(warn_ev.model_dump_json())
 
-            # C) Approve Proposal
+            # C) Approve Proposal (supports durable LangGraph interrupt resume AND Redis proposals)
             elif msg_type == "approve":
                 prop_id = client_msg.proposal_id
                 if not prop_id:
@@ -227,6 +231,53 @@ async def trip_agent_websocket(
                     )
                     await websocket.send_text(err_ev.model_dump_json())
                     continue
+
+                if concierge_graph is not None:
+                    try:
+                        from langgraph.types import Command as LGCommand
+
+                        from app.agent.graph.builder import concierge_thread_id
+                        from app.agent.graph.state import ConciergeContext
+
+                        cfg = {
+                            "configurable": {
+                                "thread_id": concierge_thread_id(trip_id, user.id)
+                            }
+                        }
+                        snap = await concierge_graph.aget_state(cfg)
+                        if snap and getattr(snap, "interrupts", None):
+                            async with async_session() as resume_db:
+                                r_ctx = ConciergeContext(
+                                    user=user,
+                                    session=resume_db,
+                                    destination_city="",
+                                )
+                                resumed = await concierge_graph.ainvoke(
+                                    LGCommand(
+                                        resume={
+                                            "approved": True,
+                                            "proposal_id": prop_id,
+                                        }
+                                    ),
+                                    config=cfg,
+                                    context=r_ctx,
+                                )
+                                ok_ev = AgentServerEvent(
+                                    event="tool_result",
+                                    tool="proposal_approval",
+                                    ok=True,
+                                    summary=str(
+                                        (resumed or {}).get("final_response")
+                                        or "Approved and resumed concierge workflow."
+                                    ),
+                                )
+                                await websocket.send_text(ok_ev.model_dump_json())
+                                continue
+                    except Exception as lg_err:
+                        logger.warning(
+                            "Concierge interrupt resume fallback to Redis proposal: %s",
+                            lg_err,
+                        )
 
                 prop = await get_proposal(prop_id)
                 if not prop:
@@ -301,9 +352,35 @@ async def trip_agent_websocket(
                         )
                         await websocket.send_text(err_ev.model_dump_json())
 
-            # D) Reject Proposal
+            # D) Reject Proposal (resumes durable LangGraph interrupt when paused)
             elif msg_type == "reject":
                 prop_id = client_msg.proposal_id
+                if concierge_graph is not None and prop_id:
+                    try:
+                        from langgraph.types import Command as LGCommand
+
+                        from app.agent.graph.builder import concierge_thread_id
+                        from app.agent.graph.state import ConciergeContext
+
+                        cfg = {
+                            "configurable": {
+                                "thread_id": concierge_thread_id(trip_id, user.id)
+                            }
+                        }
+                        snap = await concierge_graph.aget_state(cfg)
+                        if snap and getattr(snap, "interrupts", None):
+                            await concierge_graph.ainvoke(
+                                LGCommand(
+                                    resume={
+                                        "approved": False,
+                                        "proposal_id": prop_id,
+                                    }
+                                ),
+                                config=cfg,
+                                context=ConciergeContext(user=user),
+                            )
+                    except Exception as lg_err:
+                        logger.debug("Concierge reject resume skipped: %s", lg_err)
                 if prop_id:
                     await consume_proposal(prop_id)
                 warn_ev = AgentServerEvent(
@@ -349,6 +426,59 @@ async def trip_agent_websocket(
                     with suppress(asyncio.CancelledError):
                         await active_turn_task
                 await clear_session_history(trip_id, user.id)
+
+            # G) List LangGraph concierge checkpoints (time-travel / rewind)
+            elif msg_type == "list_checkpoints":
+                from app.agent.graph.builder import list_concierge_checkpoints
+
+                cps = await list_concierge_checkpoints(
+                    concierge_graph, trip_id, user.id
+                )
+                await websocket.send_text(
+                    AgentServerEvent(
+                        event="checkpoints", checkpoints=cps
+                    ).model_dump_json()
+                )
+
+            # H) Rewind concierge thread to a checkpoint (+ restore linked trip revision if present)
+            elif msg_type == "rewind":
+                cp_id = client_msg.checkpoint_id
+                if not cp_id or concierge_graph is None:
+                    await websocket.send_text(
+                        AgentServerEvent(
+                            event="error",
+                            message="Missing checkpoint_id or concierge graph unavailable.",
+                            code="BAD_REQUEST",
+                        ).model_dump_json()
+                    )
+                    continue
+                try:
+                    from app.agent.graph.builder import rewind_concierge_checkpoint
+
+                    rewound = await rewind_concierge_checkpoint(
+                        concierge_graph, trip_id, user.id, cp_id
+                    )
+                    rev = rewound.get("last_revision")
+                    if rev is not None:
+                        async with async_session() as rw_db:
+                            await TripService.undo_to_revision(
+                                trip_id, int(rev), user, rw_db
+                            )
+                    await websocket.send_text(
+                        AgentServerEvent(
+                            event="warning",
+                            message=f"Rewound concierge state to checkpoint {cp_id[:8]}.",
+                            code="REWOUND",
+                        ).model_dump_json()
+                    )
+                except Exception as rw_err:
+                    await websocket.send_text(
+                        AgentServerEvent(
+                            event="error",
+                            message=f"Rewind failed: {rw_err}",
+                            code="REWIND_FAILED",
+                        ).model_dump_json()
+                    )
 
     except WebSocketDisconnect:
         logger.info(f"TripAgent WS disconnected: trip={trip_id}, user={user.id}")

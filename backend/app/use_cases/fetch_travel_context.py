@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Any
 
@@ -24,28 +25,105 @@ class FetchTravelContextUseCase:
 
         self.ml_scorer = ml_scorer
 
-    async def execute(
-        self,
-        constraints: TravelConstraints,
-        test_data: dict[str, Any] | None = None,
-        user_id: str = "default_user",
-    ) -> dict[str, Any]:
-        city = constraints.destination_city
-
-        mandatory_names = (
-            [n.poi_id.lower() for n in constraints.nodes] if constraints.nodes else []
-        )
-
-        # 1. Fetch POIs
-        db_pois = await self.data_provider.get_pois(city, mandatory_names)
-
-        # 1.1 Pre-warm destination city transit fare
+    async def _prewarm_transit_fare(self, city: str) -> None:
         try:
             from app.services.transit_fare_service import TransitFareService
 
             await TransitFareService.prewarm_city_fare(city)
         except (RuntimeError, ValueError, KeyError, OSError, TimeoutError) as tf_err:
             logger.debug(f"Prewarming transit fare for '{city}' failed: {tf_err}")
+
+    async def _geocode_hotel_if_needed(
+        self, hotel_anchor: Any, city: str
+    ) -> tuple[float, float] | None:
+        if not hotel_anchor:
+            return None
+        if (
+            hotel_anchor.city
+            and hotel_anchor.city.strip().lower() != city.strip().lower()
+        ):
+            return None
+        if (
+            hotel_anchor.lat is not None
+            and hotel_anchor.lng is not None
+            and (hotel_anchor.lat != 0.0 or hotel_anchor.lng != 0.0)
+        ):
+            return None
+
+        hotel_name = hotel_anchor.name
+        query = (
+            f"{hotel_anchor.name}, {hotel_anchor.address or ''}, {hotel_anchor.city}"
+        )
+        try:
+            import urllib.parse
+
+            import httpx
+
+            q = urllib.parse.quote(query)
+            url = (
+                f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1"
+            )
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(url, headers={"User-Agent": "PaladioApp/1.0"})
+                if resp.status_code == 200 and resp.json():
+                    data = resp.json()[0]
+                    logger.info(f"Geocoded hotel {hotel_name}")
+                    return float(data["lat"]), float(data["lon"])
+                logger.warning(f"Nominatim returned no results for hotel: {hotel_name}")
+        except (
+            httpx.HTTPError,
+            TimeoutError,
+            ValueError,
+            KeyError,
+            RuntimeError,
+            OSError,
+        ) as e:
+            logger.warning(f"Failed to geocode hotel {hotel_name}: {e}")
+        return None
+
+    async def execute(
+        self,
+        constraints: TravelConstraints,
+        test_data: dict[str, Any] | None = None,
+        user_id: str = "default_user",
+    ) -> dict[str, Any]:
+        # Validate trip dates up front so invalid ranges fail fast before any I/O
+        if not constraints.start_date or not constraints.end_date:
+            raise ValueError(
+                "Missing start_date or end_date in TravelConstraints to calculate trip duration."
+            )
+
+        city = constraints.destination_city
+        mandatory_names = (
+            [n.poi_id.lower() for n in constraints.nodes] if constraints.nodes else []
+        )
+        num_days = max(1, (constraints.end_date - constraints.start_date).days + 1)
+        total_meal_slots = num_days * 2
+        # Math formula: 20% of meal slots, bounded between 1 and 3
+        calculated_target = max(1, min(3, int(total_meal_slots * 0.2)))
+        preferred_cuisines = getattr(constraints, "preferred_cuisines", []) or []
+
+        booking_anchors = constraints.booking_anchors
+        hotel_anchor = booking_anchors.hotel if booking_anchors else None
+
+        # 1. Fetch independent I/O sources concurrently
+        db_pois, restaurants_data, _, geocoded_hotel = await asyncio.gather(
+            self.data_provider.get_pois(city, mandatory_names),
+            self.data_provider.get_restaurants(
+                city,
+                preferred_cuisines=preferred_cuisines,
+                target_frequency=calculated_target,
+            ),
+            self._prewarm_transit_fare(city),
+            self._geocode_hotel_if_needed(hotel_anchor, city),
+        )
+
+        from app.swarm.state import emit_swarm_progress
+
+        emit_swarm_progress(
+            "SCRAPING_DYNAMIC_DATA",
+            f"Scoring {len(db_pois)} candidate places and assigning days...",
+        )
 
         # 1.5 Score POIs with ML Model to provide true user affinity before spatial clustering
         if self.ml_scorer and db_pois:
@@ -119,12 +197,8 @@ class FetchTravelContextUseCase:
                     f"Could not geocode destination city: {city}. Missing data."
                 )
 
-        # 2. Extract Anchors & Geocode
-        booking_anchors = constraints.booking_anchors
-        hotel_anchor = booking_anchors.hotel if booking_anchors else None
-
+        # 2. Extract Anchors & apply pre-fetched hotel coordinates
         hotel_lat, hotel_lon = center_lat, center_lon
-
         hotel_name = "Hotel"
 
         if hotel_anchor:
@@ -147,36 +221,8 @@ class FetchTravelContextUseCase:
                 hotel_lon = float(hotel_anchor.lng)
             else:
                 hotel_name = hotel_anchor.name
-                query = f"{hotel_anchor.name}, {hotel_anchor.address or ''}, {hotel_anchor.city}"
-                try:
-                    import urllib.parse
-
-                    import httpx
-
-                    q = urllib.parse.quote(query)
-                    url = f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1"
-                    async with httpx.AsyncClient(timeout=5.0) as client:
-                        resp = await client.get(
-                            url, headers={"User-Agent": "PaladioApp/1.0"}
-                        )
-                        if resp.status_code == 200 and resp.json():
-                            data = resp.json()[0]
-                            hotel_lat = float(data["lat"])
-                            hotel_lon = float(data["lon"])
-                            logger.info(f"Geocoded hotel {hotel_name}")
-                        else:
-                            logger.warning(
-                                f"Nominatim returned no results for hotel: {hotel_name}"
-                            )
-                except (
-                    httpx.HTTPError,
-                    TimeoutError,
-                    ValueError,
-                    KeyError,
-                    RuntimeError,
-                    OSError,
-                ) as e:
-                    logger.warning(f"Failed to geocode hotel {hotel_name}: {e}")
+                if geocoded_hotel is not None:
+                    hotel_lat, hotel_lon = geocoded_hotel
 
         outbound_flight = booking_anchors.outbound_flight if booking_anchors else None
         return_flight = booking_anchors.return_flight if booking_anchors else None
@@ -199,26 +245,6 @@ class FetchTravelContextUseCase:
                 logger.warning(
                     f"Unknown airport code '{iata}'. Snapping to city center."
                 )
-
-        # Calculate trip duration strictly from real dates
-        if not constraints.start_date or not constraints.end_date:
-            raise ValueError(
-                "Missing start_date or end_date in TravelConstraints to calculate trip duration."
-            )
-
-        num_days = max(1, (constraints.end_date - constraints.start_date).days + 1)
-
-        total_meal_slots = num_days * 2
-        # Math formula: 20% of meal slots, bounded between 1 and 3
-        calculated_target = max(1, min(3, int(total_meal_slots * 0.2)))
-
-        # 3. Fetch Restaurants
-        preferred_cuisines = getattr(constraints, "preferred_cuisines", []) or []
-        restaurants_data = await self.data_provider.get_restaurants(
-            city,
-            preferred_cuisines=preferred_cuisines,
-            target_frequency=calculated_target,
-        )
 
         # Stage 1-4: V2 Selection and Day Assignment (Agency-Grade Pipeline)
         from app.engine.candidate_pool import CandidatePoi

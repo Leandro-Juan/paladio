@@ -11,17 +11,20 @@ Emits typed CriticIssues and computes the deterministic objective score J.
 
 import logging
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from app.engine.transit_matrix import haversine_distance
 from app.schemas.itinerary import TravelConstraints
 from app.schemas.user import PacePreference
 from app.services.settings_service import SettingsService
-from app.swarm.state import SwarmState
-from langchain_core.runnables import RunnableConfig
+from app.swarm.state import SwarmState, emit_swarm_progress
+from langgraph.graph import END
+from langgraph.types import Command
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
+
+MAX_REFINEMENT_ITERATIONS: int = 3
 
 
 class CriticIssueType(str, Enum):
@@ -297,14 +300,19 @@ def evaluate_itinerary_quality(
     return issues, round(j_score, 2)
 
 
-async def planner_critic_node(state: SwarmState, config: RunnableConfig) -> dict:
-    """LangGraph node: Audits final itinerary and generates typed issues."""
+async def planner_critic_node(
+    state: SwarmState,
+) -> Command[Literal["planner_repair", "semantic_critic_gate", "__end__"]]:
+    """LangGraph node: Audits final itinerary, tracks best score monotonically, and routes."""
     final_itin = state.get("final_itinerary")
     constraints_dict = state.get("validated_itinerary") or {}
     constraints = TravelConstraints(**constraints_dict) if constraints_dict else None
 
     if not final_itin or not constraints:
-        return {"critic_issues": [], "current_objective_j": 0.0}
+        return Command(
+            update={"critic_issues": [], "current_objective_j": 0.0},
+            goto=END,
+        )
 
     engine_cfg = await SettingsService.get_domain_settings_safe("engine")
     swarm_cfg = await SettingsService.get_domain_settings_safe("swarm")
@@ -314,11 +322,37 @@ async def planner_critic_node(state: SwarmState, config: RunnableConfig) -> dict
         attraction_burnout_limit=engine_cfg.get("attraction_burnout_limit"),
         critic_strictness=float(swarm_cfg.get("critic_strictness", 0.75)),
     )
+    issue_dicts = [i.model_dump() for i in issues]
+
+    prev_best_j = state.get("best_objective_j")
+    prev_best_itin = state.get("best_itinerary")
+    if prev_best_j is None or prev_best_itin is None or j_score >= prev_best_j:
+        best_j = j_score
+        best_itin = final_itin
+    else:
+        best_j = prev_best_j
+        best_itin = prev_best_itin
+
+    iteration = state.get("refinement_iteration") or 0
     logger.info(
-        f"--- [PHASE: CRITIC] Evaluated itinerary: {len(issues)} issue(s), Objective J = {j_score} ---"
+        f"--- [PHASE: CRITIC] Evaluated itinerary: {len(issue_dicts)} issue(s), "
+        f"Objective J = {j_score} (best = {best_j}, iter = {iteration}) ---"
+    )
+    emit_swarm_progress(
+        "EVALUATING_ROUTES",
+        f"Auditing itinerary realism (Objective J = {j_score})...",
     )
 
-    return {
-        "critic_issues": [i.model_dump() for i in issues],
+    update: dict[str, Any] = {
+        "critic_issues": issue_dicts,
         "current_objective_j": j_score,
+        "best_objective_j": best_j,
+        "best_itinerary": best_itin,
     }
+    if issue_dicts and iteration < MAX_REFINEMENT_ITERATIONS:
+        return Command(update=update, goto="planner_repair")
+
+    update["final_itinerary"] = best_itin
+    if state.get("ai_deep_plan_active"):
+        return Command(update=update, goto="semantic_critic_gate")
+    return Command(update=update, goto=END)

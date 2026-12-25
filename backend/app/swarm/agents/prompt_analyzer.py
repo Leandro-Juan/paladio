@@ -4,12 +4,15 @@ from typing import Any
 from app.engine.nlp.intent_extractor import PromptIntentExtractor
 from app.schemas.itinerary import NodeConstraint, TravelConstraints
 from app.schemas.rag_schema import RAGPromptAnalysis
-from app.swarm.state import SwarmState
+from app.swarm.state import SwarmContext, SwarmState, resolve_swarm_context
+from langgraph.runtime import Runtime
 
 logger = logging.getLogger(__name__)
 
 
-async def prompt_analyzer_node(state: SwarmState) -> dict:
+async def prompt_analyzer_node(
+    state: SwarmState, runtime: Runtime[SwarmContext] | None = None
+) -> dict:
     """
     Deterministic prompt analyzer node (LLM-free):
     1. Collects human messages from state.
@@ -35,13 +38,14 @@ async def prompt_analyzer_node(state: SwarmState) -> dict:
     full_prompt = "\n".join(user_messages) if user_messages else ""
     logger.debug(f"Combined prompt for analysis: {full_prompt}")
 
-    dest_city = (
-        validated.get("destination_city") or state.get("destination_city") or "Unknown"
-    )
+    ctx = resolve_swarm_context(runtime)
+    dest_city = validated.get("destination_city") or "Unknown"
     user_lang = state.get("user_language")
 
-    merged_taste_dict: dict[str, Any] | None = state.get("taste_profile")
-    user_id = state.get("user_id")
+    merged_taste_dict: dict[str, Any] | None = state.get(
+        "taste_profile"
+    ) or validated.get("taste_profile")
+    user_id = ctx.user_id
     participants = state.get("participants") or validated.get("participants")
     trip_id = state.get("trip_id") or validated.get("trip_id") or validated.get("id")
 
@@ -63,6 +67,8 @@ async def prompt_analyzer_node(state: SwarmState) -> dict:
             logger.debug("Could not load merged trip taste profile: %s", exc)
 
     extract_state = dict(state)
+    if ctx.test_data is not None:
+        extract_state["test_data"] = ctx.test_data
     if merged_taste_dict is not None:
         extract_state["taste_profile"] = merged_taste_dict
 
@@ -167,7 +173,6 @@ async def prompt_analyzer_node(state: SwarmState) -> dict:
     out_state: dict[str, Any] = {
         "validated_itinerary": updated_validated,
         "prompt_analysis": analysis.model_dump(mode="json"),
+        "taste_profile": None,
     }
-    if merged_taste_dict is not None:
-        out_state["taste_profile"] = merged_taste_dict
     return out_state

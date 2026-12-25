@@ -4,10 +4,11 @@ import pytest
 from app.schemas.itinerary import TravelConstraints
 from app.swarm.agents.ticket_parser import ticket_parser_node
 from app.swarm.nodes.constraint_builder import assemble_constraints_node
-from app.swarm.nodes.guardrails import guardrails_node
+from app.swarm.nodes.guardrails import confirm_overlap_node, evaluate_guardrails_node
 from app.swarm.nodes.verify_constraints import verify_constraints_node
-from app.swarm.state import SwarmState
+from app.swarm.state import SwarmContext, SwarmState
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 
 
 @pytest.mark.asyncio
@@ -51,9 +52,7 @@ async def test_post_parser_nodes_pipeline(monkeypatch):
         },
         "messages": [],
         "validated_itinerary": None,
-        "error_count": 0,
         "final_itinerary": None,
-        "test_data": None,
         "daily_pois_data": None,
         "outbound_flight": None,
         "return_flight": None,
@@ -83,17 +82,18 @@ async def test_post_parser_nodes_pipeline(monkeypatch):
     with pytest.raises((GraphInterrupt, RuntimeError)):
         await verify_constraints_node(state_with_old_verif)
 
-    # Only when auto_verify is explicitly True for headless test harnesses, it proceeds
-    state["auto_verify"] = True
-    verify_output = await verify_constraints_node(state)
+    # Only when auto_verify is explicitly True in SwarmContext for headless test harnesses, it proceeds
+    auto_rt = Runtime(context=SwarmContext(auto_verify=True))
+    verify_output = await verify_constraints_node(state, auto_rt)
     assert verify_output.get("verification_completed") is True
     assert verify_output.get("validated_itinerary") is not None
     state["validated_itinerary"] = verify_output["validated_itinerary"]
 
-    # Node 4: Guardrails Node
-    guardrail_output = await guardrails_node(state)
-    assert guardrail_output.get("guardrail_status") == "PROCEED"
-    assert guardrail_output.get("guardrail_errors") == []
+    # Node 4: Evaluate Guardrails Node
+    guardrail_cmd = await evaluate_guardrails_node(state, auto_rt)
+    assert guardrail_cmd.update.get("guardrail_status") == "PROCEED"
+    assert guardrail_cmd.update.get("guardrail_errors") == []
+    assert guardrail_cmd.goto == "prompt_analyzer"
 
     # Verify the produced constraints object
     raw_constraints = state["validated_itinerary"]
@@ -130,9 +130,10 @@ async def test_guardrails_hard_errors():
     past_state: SwarmState = {
         "validated_itinerary": {**base_constraints, "start_date": past_date},
     }
-    res_past = await guardrails_node(past_state)
-    assert res_past["guardrail_status"] == "ABORT"
-    assert any("past" in err for err in res_past["guardrail_errors"])
+    res_past = await evaluate_guardrails_node(past_state)
+    assert res_past.goto == END
+    assert res_past.update["guardrail_status"] == "ABORT"
+    assert any("past" in err for err in res_past.update["guardrail_errors"])
 
     # 2. Return before departure
     inverted_state: SwarmState = {
@@ -142,9 +143,10 @@ async def test_guardrails_hard_errors():
             "end_date": future_start.isoformat(),
         },
     }
-    res_inv = await guardrails_node(inverted_state)
-    assert res_inv["guardrail_status"] == "ABORT"
-    assert any("before departure" in err for err in res_inv["guardrail_errors"])
+    res_inv = await evaluate_guardrails_node(inverted_state)
+    assert res_inv.goto == END
+    assert res_inv.update["guardrail_status"] == "ABORT"
+    assert any("before departure" in err for err in res_inv.update["guardrail_errors"])
 
     # 3. Origin city == Destination city
     same_city_state: SwarmState = {
@@ -154,9 +156,12 @@ async def test_guardrails_hard_errors():
             "destination_city": "Paris",
         },
     }
-    res_same = await guardrails_node(same_city_state)
-    assert res_same["guardrail_status"] == "ABORT"
-    assert any("same as destination" in err for err in res_same["guardrail_errors"])
+    res_same = await evaluate_guardrails_node(same_city_state)
+    assert res_same.goto == END
+    assert res_same.update["guardrail_status"] == "ABORT"
+    assert any(
+        "same as destination" in err for err in res_same.update["guardrail_errors"]
+    )
 
     # 4. Duration > 30 days
     long_state: SwarmState = {
@@ -166,11 +171,12 @@ async def test_guardrails_hard_errors():
             "end_date": (future_start + timedelta(days=35)).isoformat(),
         },
     }
-    res_long = await guardrails_node(long_state)
-    assert res_long["guardrail_status"] == "ABORT"
+    res_long = await evaluate_guardrails_node(long_state)
+    assert res_long.goto == END
+    assert res_long.update["guardrail_status"] == "ABORT"
     assert any(
         "exceeds maximum limit of 30 days" in err
-        for err in res_long["guardrail_errors"]
+        for err in res_long.update["guardrail_errors"]
     )
 
 
@@ -187,17 +193,23 @@ async def test_subgraph_execution(monkeypatch):
     monkeypatch.setattr(
         "app.swarm.nodes.guardrails._find_overlapping_trip", _no_overlap
     )
-    subgraph = StateGraph(SwarmState)
+    subgraph = StateGraph(SwarmState, context_schema=SwarmContext)
     subgraph.add_node("ticket_parser", ticket_parser_node)
     subgraph.add_node("assemble_constraints", assemble_constraints_node)
     subgraph.add_node("verify_constraints", verify_constraints_node)
-    subgraph.add_node("guardrails", guardrails_node)
+    subgraph.add_node("evaluate_guardrails", evaluate_guardrails_node)
+    subgraph.add_node("confirm_overlap", confirm_overlap_node)
+
+    async def _stub_prompt_analyzer(state: SwarmState) -> dict:
+        return {}
+
+    subgraph.add_node("prompt_analyzer", _stub_prompt_analyzer)
 
     subgraph.add_edge(START, "ticket_parser")
     subgraph.add_edge("ticket_parser", "assemble_constraints")
     subgraph.add_edge("assemble_constraints", "verify_constraints")
-    subgraph.add_edge("verify_constraints", "guardrails")
-    subgraph.add_edge("guardrails", END)
+    subgraph.add_edge("verify_constraints", "evaluate_guardrails")
+    subgraph.add_edge("prompt_analyzer", END)
 
     compiled = subgraph.compile()
 
@@ -215,10 +227,9 @@ async def test_subgraph_execution(monkeypatch):
             ],
         },
         "messages": [],
-        "auto_verify": True,
     }
 
-    result = await compiled.ainvoke(state)
+    result = await compiled.ainvoke(state, context=SwarmContext(auto_verify=True))
 
     assert "validated_itinerary" in result
     assert result.get("guardrail_status") == "PROCEED"
