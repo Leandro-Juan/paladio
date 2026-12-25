@@ -1989,7 +1989,12 @@
     "verification_title": "[التحقق من القيود] مراجعة معاملات الرحلة",
     "verified_hotel_location": "موقع فندق موثق",
     "view_map": "عرض الخريطة",
-    "you_badge": "أنت"
+    "you_badge": "أنت",
+    "repair_approval_title": "[موافقة على الإصلاح] مراجعة تحسين الجدول",
+    "repair_approval_message": "رصد تدقيق الواقعية مشكلات في الجدول الزمني. هل تريد تطبيق التحسين المقترح أم الإبقاء على مسار الرحلة الحالي؟",
+    "repair_approval_confirm": "تطبيق التحسين",
+    "repair_approval_keep_current": "الإبقاء على المسار الحالي",
+    "repair_approval_issues_label": "المشكلات المرصودة في الجدول:"
   },
   "errors": {
     "action_failed": "تعذر إكمال الإجراء المطلوب.",

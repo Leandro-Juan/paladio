@@ -11,12 +11,13 @@ from app.swarm.critic import (
 from app.swarm.nodes.constraint_builder import assemble_constraints_node
 from app.swarm.nodes.guardrails import confirm_overlap_node, evaluate_guardrails_node
 from app.swarm.nodes.verify_constraints import verify_constraints_node
-from app.swarm.repair import planner_repair_node
+from app.swarm.repair import confirm_repair_node, planner_repair_node
 from app.swarm.state import (
     SwarmContext,
     SwarmInput,
     SwarmOutput,
     SwarmState,
+    emit_swarm_progress,
     resolve_swarm_context,
 )
 from app.use_cases.fetch_travel_context import FetchTravelContextUseCase
@@ -86,6 +87,10 @@ async def planner_scrape_node(
         getattr(engine, "ml_scorer", None) if engine else None
     )
     use_case = FetchTravelContextUseCase(data_provider=provider, ml_scorer=ml_scorer)
+    emit_swarm_progress(
+        "SCRAPING_DYNAMIC_DATA",
+        "Fetching POIs, restaurants, and transit fares concurrently...",
+    )
 
     context = await use_case.execute(constraints, ctx.test_data, user_id=ctx.user_id)
     return {
@@ -94,6 +99,8 @@ async def planner_scrape_node(
         "best_objective_j": None,
         "refinement_iteration": 0,
         "critic_issues": [],
+        "pending_repaired_pois": None,
+        "repair_summary": None,
     }
 
 
@@ -109,6 +116,10 @@ async def planner_optimize_node(
 
     engine = resolve_swarm_context(runtime).engine
     use_case = OptimizeDailyItineraryUseCase(engine)
+    emit_swarm_progress(
+        "EVALUATING_ROUTES",
+        "Running C++20 route & budget optimization...",
+    )
 
     tp = getattr(constraints, "taste_profile", None) or {}
     u_vec = tp.get("embedding") if isinstance(tp, dict) else None
@@ -155,6 +166,7 @@ def create_swarm(checkpointer=None):
         planner_repair_node,
         retry_policy=IO_RETRY_POLICY,
     )
+    workflow.add_node("confirm_repair", confirm_repair_node)
 
     workflow.add_edge(START, "ticket_parser")
     workflow.add_edge("ticket_parser", "assemble_constraints")

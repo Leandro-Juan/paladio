@@ -1989,7 +1989,12 @@
     "verification_title": "[制約条件の確認] 旅行パラメーターを確認",
     "verified_hotel_location": "確認済みホテル所在地",
     "view_map": "地図を見る",
-    "you_badge": "あなた"
+    "you_badge": "あなた",
+    "repair_approval_title": "[修正承認] スケジュール調整の確認",
+    "repair_approval_message": "リアリズム監査でスケジュールの問題が検出されました。提案された修正を適用しますか、それとも現在の旅程を維持しますか？",
+    "repair_approval_confirm": "修正を適用",
+    "repair_approval_keep_current": "現在の旅程を維持",
+    "repair_approval_issues_label": "検出されたスケジュールの問題:"
   },
   "errors": {
     "action_failed": "処理を完了できませんでした。",

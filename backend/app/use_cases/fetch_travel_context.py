@@ -118,6 +118,13 @@ class FetchTravelContextUseCase:
             self._geocode_hotel_if_needed(hotel_anchor, city),
         )
 
+        from app.swarm.state import emit_swarm_progress
+
+        emit_swarm_progress(
+            "SCRAPING_DYNAMIC_DATA",
+            f"Scoring {len(db_pois)} candidate places and assigning days...",
+        )
+
         # 1.5 Score POIs with ML Model to provide true user affinity before spatial clustering
         if self.ml_scorer and db_pois:
             from app.domain.entities.poi import Poi

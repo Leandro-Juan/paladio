@@ -27,6 +27,18 @@ def resolve_swarm_context(runtime: Runtime[SwarmContext] | None) -> SwarmContext
     return SwarmContext()
 
 
+def emit_swarm_progress(event: str, data: str, status: str = "running") -> None:
+    """Emit a custom progress event inside LangGraph stream_mode=['updates', 'custom']."""
+    try:
+        from langgraph.config import get_stream_writer
+
+        writer = get_stream_writer()
+        writer({"event": event, "status": status, "data": data})
+    except RuntimeError:
+        # Safe no-op when nodes/use cases are invoked outside a LangGraph streaming run.
+        return
+
+
 class SwarmInput(TypedDict, total=False):
     messages: Annotated[list, add_messages]
     prompt: str | None
@@ -56,6 +68,8 @@ class SwarmState(SwarmInput, total=False):
     refinement_iteration: int | None
     critic_issues: list[dict[str, Any]] | None
     requires_human_approval: bool | None
+    pending_repaired_pois: list[Any] | None
+    repair_summary: dict[str, Any] | None
 
 
 class SwarmOutput(TypedDict, total=False):

@@ -17,7 +17,7 @@ from app.swarm.critic import CriticIssueType
 from app.swarm.state import SwarmContext, SwarmState, resolve_swarm_context
 from langgraph.graph import END
 from langgraph.runtime import Runtime
-from langgraph.types import Command
+from langgraph.types import Command, interrupt
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def apply_repairs(
 
 async def planner_repair_node(
     state: SwarmState, runtime: Runtime[SwarmContext] | None = None
-) -> Command[Literal["planner_optimize", "__end__"]]:
+) -> Command[Literal["planner_optimize", "confirm_repair", "__end__"]]:
     """LangGraph node: Applies targeted repairs to daily POIs data and routes conditionally."""
     daily_pois = state.get("daily_pois_data") or []
     issues = state.get("critic_issues") or []
@@ -203,6 +203,8 @@ async def planner_repair_node(
             update={
                 "final_itinerary": state.get("best_itinerary")
                 or state.get("final_itinerary"),
+                "pending_repaired_pois": None,
+                "repair_summary": None,
                 "refinement_iteration": next_iteration,
                 "critic_issues": [],
                 "requires_human_approval": requires_approval,
@@ -210,12 +212,97 @@ async def planner_repair_node(
             goto=END,
         )
 
+    if requires_approval and not ctx.auto_verify:
+        return Command(
+            update={
+                "pending_repaired_pois": repaired_pois,
+                "repair_summary": {
+                    "iteration": next_iteration,
+                    "issues": issues,
+                    "issue_count": len(issues),
+                    "current_objective_j": state.get("current_objective_j"),
+                },
+                "refinement_iteration": next_iteration,
+                "critic_issues": [],
+                "requires_human_approval": True,
+            },
+            goto="confirm_repair",
+        )
+
     return Command(
         update={
             "daily_pois_data": repaired_pois,
+            "pending_repaired_pois": None,
+            "repair_summary": None,
             "refinement_iteration": next_iteration,
             "critic_issues": [],
             "requires_human_approval": requires_approval,
         },
         goto="planner_optimize",
+    )
+
+
+async def confirm_repair_node(
+    state: SwarmState,
+) -> Command[Literal["planner_optimize", "__end__"]]:
+    """Pure HITL node that pauses before applying deterministic itinerary repairs."""
+    pending = state.get("pending_repaired_pois")
+    summary = state.get("repair_summary") or {}
+    if not pending:
+        return Command(
+            update={
+                "final_itinerary": state.get("best_itinerary")
+                or state.get("final_itinerary"),
+                "pending_repaired_pois": None,
+                "repair_summary": None,
+            },
+            goto=END,
+        )
+
+    issues = summary.get("issues") or []
+    iteration = summary.get("iteration") or state.get("refinement_iteration") or 1
+    payload = {
+        "type": "REPAIR_APPROVAL_REQUIRED",
+        "message": (
+            f"Critic detected {len(issues)} schedule issue(s). "
+            f"Apply deterministic repair pass #{iteration}?"
+        ),
+        "iteration": iteration,
+        "issues": issues,
+        "current_objective_j": summary.get("current_objective_j"),
+        "variant": "warning",
+    }
+
+    decision: Any = interrupt(payload)
+
+    approved = False
+    if isinstance(decision, dict):
+        approved = bool(
+            decision.get("approved") or decision.get("proceed")
+        ) and not bool(decision.get("abort") or decision.get("skip_repair"))
+    elif decision is True:
+        approved = True
+
+    if approved:
+        logger.info("[REPAIR] User approved repair pass #%s.", iteration)
+        return Command(
+            update={
+                "daily_pois_data": pending,
+                "pending_repaired_pois": None,
+                "repair_summary": None,
+            },
+            goto="planner_optimize",
+        )
+
+    logger.info(
+        "[REPAIR] User declined repair pass #%s; keeping best itinerary.", iteration
+    )
+    return Command(
+        update={
+            "final_itinerary": state.get("best_itinerary")
+            or state.get("final_itinerary"),
+            "pending_repaired_pois": None,
+            "repair_summary": None,
+        },
+        goto=END,
     )

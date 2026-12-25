@@ -1989,7 +1989,12 @@
     "verification_title": "[VÉRIFICATION DES CONTRAINTES] EXAMINER LES PARAMÈTRES DU VOYAGE",
     "verified_hotel_location": "Emplacement d'Hôtel Vérifié",
     "view_map": "Voir la Carte",
-    "you_badge": "Vous"
+    "you_badge": "Vous",
+    "repair_approval_title": "[APPROBATION DE CORRECTION] VÉRIFIER L'AJUSTEMENT DU PLANNING",
+    "repair_approval_message": "L'audit de réalisme a signalé des problèmes de planning. Appliquer la correction proposée ou conserver l'itinéraire actuel ?",
+    "repair_approval_confirm": "APPLIQUER LA CORRECTION",
+    "repair_approval_keep_current": "CONSERVER L'ITINÉRAIRE ACTUEL",
+    "repair_approval_issues_label": "PROBLÈMES DE PLANNING SIGNALÉS :"
   },
   "errors": {
     "action_failed": "L'action demandée n'a pas pu être effectuée.",

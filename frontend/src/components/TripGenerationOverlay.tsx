@@ -125,6 +125,49 @@ export function TripGenerationOverlay() {
       );
     }
 
+    if (interruptType === 'REPAIR_APPROVAL_REQUIRED') {
+      return (
+        <Modal
+          isOpen={true}
+          variant="warning"
+          title={t('engine.repair_approval_title')}
+          message={payload?.message || t('engine.repair_approval_message')}
+          confirmText={t('engine.repair_approval_confirm')}
+          cancelText={t('engine.repair_approval_keep_current')}
+          onConfirm={() => {
+            void resumeJob(awaitingJob.id, { approved: true, proceed: true });
+          }}
+          onCancel={() => {
+            void resumeJob(awaitingJob.id, { approved: false, skip_repair: true });
+          }}
+        >
+          {payload?.issues && payload.issues.length > 0 && (
+            <div
+              style={{
+                background: 'var(--color-accent-gold-soft)',
+                border: '1px solid var(--color-border-subtle)',
+                borderRadius: '4px',
+                padding: '0.75rem',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.85rem',
+              }}
+            >
+              <div style={{ fontWeight: 600, color: 'var(--color-accent-gold)', marginBottom: '0.25rem' }}>
+                {t('engine.repair_approval_issues_label')}
+              </div>
+              <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
+                {payload.issues.map((issue, idx) => (
+                  <li key={`${issue.issue_type ?? 'issue'}-${issue.day_index ?? idx}-${idx}`}>
+                    {issue.details || issue.issue_type}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Modal>
+      );
+    }
+
     return (
       <Modal
         isOpen={true}

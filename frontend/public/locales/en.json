@@ -1989,7 +1989,12 @@
     "verification_title": "[CONSTRAINTS VERIFICATION] REVIEW TRIP PARAMETERS",
     "verified_hotel_location": "Verified Hotel Location",
     "view_map": "View Map",
-    "you_badge": "You"
+    "you_badge": "You",
+    "repair_approval_title": "[REPAIR APPROVAL] REVIEW SCHEDULE REFINEMENT",
+    "repair_approval_message": "The realism audit flagged schedule issues. Apply the proposed repair pass or keep the current itinerary?",
+    "repair_approval_confirm": "APPLY REPAIR",
+    "repair_approval_keep_current": "KEEP CURRENT ITINERARY",
+    "repair_approval_issues_label": "FLAGGED SCHEDULE ISSUES:"
   },
   "errors": {
     "action_failed": "The requested action could not be completed.",

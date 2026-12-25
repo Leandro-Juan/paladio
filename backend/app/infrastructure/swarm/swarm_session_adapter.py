@@ -129,9 +129,216 @@ class SwarmSessionAdapter(ISwarmSession):
             yield {"event": "FEEDBACK_PROCESSED", "status": "completed"}
             return
 
-        yield {"event": "STARTING_INFERENCE", "status": "running"}
-        yield {"event": "PARSING_TICKETS", "status": "running"}
+        from app.infrastructure.engine.ml_scorer import MLScorer
 
+        config = {"configurable": {"thread_id": thread_id}}
+        swarm_context = SwarmContext(
+            engine=self.engine,
+            travel_data_provider=self.travel_data_provider,
+            ml_scorer=MLScorer(self.ml_model, self.ml_params, self.user_repo),
+            user_id=data.get("user_id", "default_user"),
+            auto_verify=bool(data.get("auto_verify", False)),
+            test_mode=bool(data.get("test_mode", False)),
+            test_data=data.get("test_data"),
+            existing_trips=data.get("existing_trips"),
+            force_ticket_parse=bool(data.get("force_ticket_parse", False)),
+        )
+
+        if action == "resume":
+            stream_input = Command(resume=data)
+        else:
+            yield {"event": "STARTING_INFERENCE", "status": "running"}
+            yield {"event": "PARSING_TICKETS", "status": "running"}
+            stream_input = self._build_initial_state(data, user_msg)
+
+        latest_itinerary = None
+        async for mode, chunk in self.graph.astream(
+            stream_input,
+            config=config,
+            context=swarm_context,
+            stream_mode=["updates", "custom"],
+        ):
+            if mode == "custom":
+                if isinstance(chunk, dict) and chunk.get("event"):
+                    yield chunk
+                continue
+            if mode != "updates" or not isinstance(chunk, dict):
+                continue
+            if "__interrupt__" in chunk:
+                interrupt_data = chunk["__interrupt__"]
+                question = (
+                    interrupt_data[0].value
+                    if interrupt_data
+                    else "Please clarify your request."
+                )
+                if (
+                    isinstance(question, dict)
+                    and question.get("type") == "TRIP_OVERLAP_WARNING"
+                ):
+                    yield {
+                        "event": "TRIP_OVERLAP_WARNING",
+                        "status": "warning",
+                        "data": question,
+                        "thread_id": thread_id,
+                    }
+                elif (
+                    isinstance(question, dict)
+                    and question.get("type") == "VERIFICATION_REQUIRED"
+                ):
+                    yield {
+                        "event": "VERIFICATION_REQUIRED",
+                        "status": "awaiting_input",
+                        "data": question,
+                        "thread_id": thread_id,
+                    }
+                elif (
+                    isinstance(question, dict)
+                    and question.get("type") == "REPAIR_APPROVAL_REQUIRED"
+                ):
+                    yield {
+                        "event": "REPAIR_APPROVAL_REQUIRED",
+                        "status": "awaiting_input",
+                        "data": question,
+                        "thread_id": thread_id,
+                    }
+                else:
+                    yield {
+                        "event": "CLARIFICATION_NEEDED",
+                        "status": "completed",
+                        "data": question,
+                        "thread_id": thread_id,
+                    }
+                break
+
+            for node_name, state_update in chunk.items():
+                if not isinstance(state_update, dict):
+                    continue
+
+                if node_name == "ticket_parser":
+                    yield {
+                        "event": "PARSING_TICKETS",
+                        "status": "completed",
+                        "data": "Extracted booking anchors if provided.",
+                    }
+                    yield {
+                        "event": "EXTRACTING_CONSTRAINTS",
+                        "status": "running",
+                    }
+
+                elif node_name == "assemble_constraints":
+                    constraints = state_update.get("validated_itinerary")
+                    data_val = None
+                    if constraints:
+                        data_val = (
+                            constraints.model_dump(mode="json")
+                            if hasattr(constraints, "model_dump")
+                            else constraints
+                        )
+                    yield {
+                        "event": "EXTRACTING_CONSTRAINTS",
+                        "status": "completed",
+                        "data": data_val,
+                    }
+                    yield {
+                        "event": "VERIFYING_CONSTRAINTS",
+                        "status": "running",
+                    }
+
+                elif node_name == "verify_constraints":
+                    yield {"event": "VERIFICATION_COMPLETED", "status": "completed"}
+                    yield {"event": "EVALUATING_GUARDRAILS", "status": "running"}
+
+                elif node_name in ("evaluate_guardrails", "confirm_overlap"):
+                    g_status = state_update.get("guardrail_status")
+                    if g_status == "NEEDS_CONFIRMATION":
+                        continue
+                    if g_status == "ABORT":
+                        yield {
+                            "event": "GUARDRAILS_ABORTED",
+                            "status": "aborted",
+                            "data": state_update.get(
+                                "guardrail_errors", ["Trip aborted by guardrails."]
+                            ),
+                        }
+                    elif g_status == "PROCEED":
+                        yield {"event": "GUARDRAILS_PASSED", "status": "completed"}
+                        yield {"event": "ANALYZING_PROMPT", "status": "running"}
+
+                elif node_name == "prompt_analyzer":
+                    yield {"event": "ANALYZING_PROMPT", "status": "completed"}
+                    yield {
+                        "event": "SCRAPING_DYNAMIC_DATA",
+                        "status": "running",
+                    }
+
+                elif node_name == "planner_scrape":
+                    daily_pois = state_update.get("daily_pois_data", [])
+                    num_pois = sum(len(day) for day in daily_pois) if daily_pois else 0
+                    yield {
+                        "event": "SCRAPING_DYNAMIC_DATA",
+                        "status": "completed",
+                        "data": f"Fetched {num_pois} POIs, Flight info...",
+                    }
+                    yield {"event": "EVALUATING_ROUTES", "status": "running"}
+
+                elif node_name == "planner_optimize":
+                    final_itinerary = state_update.get("final_itinerary", {})
+                    if "error" in final_itinerary:
+                        yield {"event": "ERROR", "status": final_itinerary["error"]}
+                    else:
+                        latest_itinerary = final_itinerary
+                        yield {
+                            "event": "EVALUATING_ROUTES",
+                            "status": "running",
+                            "data": "Evaluating optimal routes and realism...",
+                        }
+
+                elif node_name == "planner_critic":
+                    final_itinerary = state_update.get("final_itinerary")
+                    if (
+                        isinstance(final_itinerary, dict)
+                        and "error" not in final_itinerary
+                    ):
+                        latest_itinerary = final_itinerary
+
+                elif node_name == "confirm_repair":
+                    final_itinerary = state_update.get("final_itinerary")
+                    if (
+                        isinstance(final_itinerary, dict)
+                        and "error" not in final_itinerary
+                    ):
+                        latest_itinerary = final_itinerary
+                    else:
+                        yield {
+                            "event": "EVALUATING_ROUTES",
+                            "status": "running",
+                            "data": "Applying approved itinerary repair...",
+                        }
+
+                elif node_name == "planner_repair":
+                    final_itinerary = state_update.get("final_itinerary")
+                    if (
+                        isinstance(final_itinerary, dict)
+                        and "error" not in final_itinerary
+                    ):
+                        latest_itinerary = final_itinerary
+                    yield {
+                        "event": "EVALUATING_ROUTES",
+                        "status": "running",
+                        "data": "Refining schedule for pacing and meal balance...",
+                    }
+
+        else:
+            if latest_itinerary:
+                yield {
+                    "event": "EVALUATING_ROUTES",
+                    "status": "completed",
+                    "data": latest_itinerary,
+                }
+            yield {"event": "DONE", "status": "completed"}
+
+    @staticmethod
+    def _build_initial_state(data: dict, user_msg: str) -> dict:
         prompt_val = user_msg or data.get("prompt", "")
         initial_state = {
             "messages": [HumanMessage(content=user_msg)] if user_msg else [],
@@ -264,181 +471,4 @@ class SwarmSessionAdapter(ISwarmSession):
 
         if manual_constraints:
             initial_state["manual_constraints"] = manual_constraints
-
-        from app.infrastructure.engine.ml_scorer import MLScorer
-
-        config = {"configurable": {"thread_id": thread_id}}
-        swarm_context = SwarmContext(
-            engine=self.engine,
-            travel_data_provider=self.travel_data_provider,
-            ml_scorer=MLScorer(self.ml_model, self.ml_params, self.user_repo),
-            user_id=data.get("user_id", "default_user"),
-            auto_verify=bool(data.get("auto_verify", False)),
-            test_mode=bool(data.get("test_mode", False)),
-            test_data=data.get("test_data"),
-            existing_trips=data.get("existing_trips"),
-            force_ticket_parse=bool(data.get("force_ticket_parse", False)),
-        )
-
-        if action == "resume":
-            # swarm_session_manager passes the resume dictionary in the `data` parameter.
-            resume_data = data
-            stream_input = Command(resume=resume_data)
-        else:
-            stream_input = initial_state
-
-        latest_itinerary = None
-        async for chunk in self.graph.astream(
-            stream_input,
-            config=config,
-            context=swarm_context,
-            stream_mode="updates",
-        ):
-            if "__interrupt__" in chunk:
-                interrupt_data = chunk["__interrupt__"]
-                question = (
-                    interrupt_data[0].value
-                    if interrupt_data
-                    else "Please clarify your request."
-                )
-                if (
-                    isinstance(question, dict)
-                    and question.get("type") == "TRIP_OVERLAP_WARNING"
-                ):
-                    yield {
-                        "event": "TRIP_OVERLAP_WARNING",
-                        "status": "warning",
-                        "data": question,
-                        "thread_id": thread_id,
-                    }
-                elif (
-                    isinstance(question, dict)
-                    and question.get("type") == "VERIFICATION_REQUIRED"
-                ):
-                    yield {
-                        "event": "VERIFICATION_REQUIRED",
-                        "status": "awaiting_input",
-                        "data": question,
-                        "thread_id": thread_id,
-                    }
-                else:
-                    yield {
-                        "event": "CLARIFICATION_NEEDED",
-                        "status": "completed",
-                        "data": question,
-                        "thread_id": thread_id,
-                    }
-                break
-
-            for node_name, state_update in chunk.items():
-                if not isinstance(state_update, dict):
-                    continue
-
-                if node_name == "ticket_parser":
-                    yield {
-                        "event": "PARSING_TICKETS",
-                        "status": "completed",
-                        "data": "Extracted booking anchors if provided.",
-                    }
-                    yield {
-                        "event": "EXTRACTING_CONSTRAINTS",
-                        "status": "running",
-                    }
-
-                elif node_name == "assemble_constraints":
-                    constraints = state_update.get("validated_itinerary")
-                    data_val = None
-                    if constraints:
-                        data_val = (
-                            constraints.model_dump(mode="json")
-                            if hasattr(constraints, "model_dump")
-                            else constraints
-                        )
-                    yield {
-                        "event": "EXTRACTING_CONSTRAINTS",
-                        "status": "completed",
-                        "data": data_val,
-                    }
-                    yield {
-                        "event": "VERIFYING_CONSTRAINTS",
-                        "status": "running",
-                    }
-
-                elif node_name == "verify_constraints":
-                    yield {"event": "VERIFICATION_COMPLETED", "status": "completed"}
-                    yield {"event": "EVALUATING_GUARDRAILS", "status": "running"}
-
-                elif node_name in ("evaluate_guardrails", "confirm_overlap"):
-                    g_status = state_update.get("guardrail_status")
-                    if g_status == "NEEDS_CONFIRMATION":
-                        continue
-                    if g_status == "ABORT":
-                        yield {
-                            "event": "GUARDRAILS_ABORTED",
-                            "status": "aborted",
-                            "data": state_update.get(
-                                "guardrail_errors", ["Trip aborted by guardrails."]
-                            ),
-                        }
-                    elif g_status == "PROCEED":
-                        yield {"event": "GUARDRAILS_PASSED", "status": "completed"}
-                        yield {"event": "ANALYZING_PROMPT", "status": "running"}
-
-                elif node_name == "prompt_analyzer":
-                    yield {"event": "ANALYZING_PROMPT", "status": "completed"}
-                    yield {
-                        "event": "SCRAPING_DYNAMIC_DATA",
-                        "status": "running",
-                    }
-
-                elif node_name == "planner_scrape":
-                    daily_pois = state_update.get("daily_pois_data", [])
-                    num_pois = sum(len(day) for day in daily_pois) if daily_pois else 0
-                    yield {
-                        "event": "SCRAPING_DYNAMIC_DATA",
-                        "status": "completed",
-                        "data": f"Fetched {num_pois} POIs, Flight info...",
-                    }
-                    yield {"event": "EVALUATING_ROUTES", "status": "running"}
-
-                elif node_name == "planner_optimize":
-                    final_itinerary = state_update.get("final_itinerary", {})
-                    if "error" in final_itinerary:
-                        yield {"event": "ERROR", "status": final_itinerary["error"]}
-                    else:
-                        latest_itinerary = final_itinerary
-                        yield {
-                            "event": "EVALUATING_ROUTES",
-                            "status": "running",
-                            "data": "Evaluating optimal routes and realism...",
-                        }
-
-                elif node_name == "planner_critic":
-                    final_itinerary = state_update.get("final_itinerary")
-                    if (
-                        isinstance(final_itinerary, dict)
-                        and "error" not in final_itinerary
-                    ):
-                        latest_itinerary = final_itinerary
-
-                elif node_name == "planner_repair":
-                    final_itinerary = state_update.get("final_itinerary")
-                    if (
-                        isinstance(final_itinerary, dict)
-                        and "error" not in final_itinerary
-                    ):
-                        latest_itinerary = final_itinerary
-                    yield {
-                        "event": "EVALUATING_ROUTES",
-                        "status": "running",
-                        "data": "Refining schedule for pacing and meal balance...",
-                    }
-
-        else:
-            if latest_itinerary:
-                yield {
-                    "event": "EVALUATING_ROUTES",
-                    "status": "completed",
-                    "data": latest_itinerary,
-                }
-            yield {"event": "DONE", "status": "completed"}
+        return initial_state

@@ -17,7 +17,7 @@ from app.engine.transit_matrix import haversine_distance
 from app.schemas.itinerary import TravelConstraints
 from app.schemas.user import PacePreference
 from app.services.settings_service import SettingsService
-from app.swarm.state import SwarmState
+from app.swarm.state import SwarmState, emit_swarm_progress
 from langgraph.graph import END
 from langgraph.types import Command
 from pydantic import BaseModel
@@ -337,6 +337,10 @@ async def planner_critic_node(
     logger.info(
         f"--- [PHASE: CRITIC] Evaluated itinerary: {len(issue_dicts)} issue(s), "
         f"Objective J = {j_score} (best = {best_j}, iter = {iteration}) ---"
+    )
+    emit_swarm_progress(
+        "EVALUATING_ROUTES",
+        f"Auditing itinerary realism (Objective J = {j_score})...",
     )
 
     update: dict[str, Any] = {

@@ -1989,7 +1989,12 @@
     "verification_title": "[VERIFICA VINCOLI] CONTROLLA PARAMETRI VIAGGIO",
     "verified_hotel_location": "Posizione Hotel Verificata",
     "view_map": "Vedi Mappa",
-    "you_badge": "Tu"
+    "you_badge": "Tu",
+    "repair_approval_title": "[APPROVAZIONE CORREZIONE] RIVEDERE LA MODIFICA DELL'ITINERARIO",
+    "repair_approval_message": "L'audit di realismo ha segnalato problemi di programma. Applicare la correzione proposta o mantenere l'itinerario attuale?",
+    "repair_approval_confirm": "APPLICA CORREZIONE",
+    "repair_approval_keep_current": "MANTIENI ITINERARIO ATTUALE",
+    "repair_approval_issues_label": "PROBLEMI DI PROGRAMMA SEGNALATI:"
   },
   "errors": {
     "action_failed": "Impossibile completare l'azione richiesta.",

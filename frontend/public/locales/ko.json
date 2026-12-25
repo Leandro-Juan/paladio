@@ -1989,7 +1989,12 @@
     "verification_title": "[제약 조건 검증] 여행 매개변수 검토",
     "verified_hotel_location": "검증된 호텔 위치",
     "view_map": "지도 보기",
-    "you_badge": "나"
+    "you_badge": "나",
+    "repair_approval_title": "[수정 승인] 일정 조정 검토",
+    "repair_approval_message": "현실성 감사에서 일정 문제가 발견되었습니다. 제안된 수정을 적용할까요, 아니면 현재 일정을 유지할까요?",
+    "repair_approval_confirm": "수정 적용",
+    "repair_approval_keep_current": "현재 일정 유지",
+    "repair_approval_issues_label": "발견된 일정 문제:"
   },
   "errors": {
     "action_failed": "요청한 작업을 완료하지 못했습니다.",

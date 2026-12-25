@@ -9,7 +9,10 @@ async def test_swarm_session_maps_prompt_analyzer_event():
     mock_graph = AsyncMock()
 
     async def mock_astream(*args, **kwargs):
-        yield {"prompt_analyzer": {"prompt_analysis": {"mandatory_pois": ["Louvre"]}}}
+        yield (
+            "updates",
+            {"prompt_analyzer": {"prompt_analysis": {"mandatory_pois": ["Louvre"]}}},
+        )
 
     mock_graph.astream = mock_astream
 
@@ -42,7 +45,7 @@ async def test_swarm_session_unanchored_trip_propagation():
     async def mock_astream(input_data, *args, **kwargs):
         nonlocal captured_input
         captured_input = input_data
-        yield {"check_missing": {}}
+        yield ("updates", {"check_missing": {}})
 
     mock_graph.astream = mock_astream
 
@@ -149,8 +152,8 @@ async def test_swarm_session_emits_verification_and_guardrail_events():
     mock_graph = AsyncMock()
 
     async def mock_astream(*args, **kwargs):
-        yield {"verify_constraints": {"verification_completed": True}}
-        yield {"evaluate_guardrails": {"guardrail_status": "PROCEED"}}
+        yield ("updates", {"verify_constraints": {"verification_completed": True}})
+        yield ("updates", {"evaluate_guardrails": {"guardrail_status": "PROCEED"}})
 
     mock_graph.astream = mock_astream
 
@@ -190,7 +193,7 @@ async def test_swarm_session_emits_trip_overlap_warning():
     }
 
     async def mock_astream(*args, **kwargs):
-        yield {"__interrupt__": [interrupt_obj]}
+        yield ("updates", {"__interrupt__": [interrupt_obj]})
 
     mock_graph.astream = mock_astream
 
@@ -220,12 +223,15 @@ async def test_swarm_session_emits_guardrail_aborted():
     mock_graph = AsyncMock()
 
     async def mock_astream(*args, **kwargs):
-        yield {
-            "evaluate_guardrails": {
-                "guardrail_status": "ABORT",
-                "guardrail_errors": ["Departure date cannot be in the past."],
-            }
-        }
+        yield (
+            "updates",
+            {
+                "evaluate_guardrails": {
+                    "guardrail_status": "ABORT",
+                    "guardrail_errors": ["Departure date cannot be in the past."],
+                }
+            },
+        )
 
     mock_graph.astream = mock_astream
 
@@ -258,7 +264,7 @@ async def test_swarm_session_custom_dates_mock_tickets():
     async def mock_astream(*args, **kwargs):
         if args:
             captured_initial_state.update(args[0])
-        yield {"ticket_parser": {"status": "ok"}}
+        yield ("updates", {"ticket_parser": {"status": "ok"}})
 
     mock_graph.astream = mock_astream
 
@@ -313,7 +319,7 @@ async def test_swarm_session_resets_state_and_enforces_verification_on_each_run(
             captured_initial_state.update(input_data)
         captured_context = kwargs.get("context")
         # First yield the interrupt
-        yield {"__interrupt__": [interrupt_obj]}
+        yield ("updates", {"__interrupt__": [interrupt_obj]})
 
     mock_graph.astream = mock_astream
 

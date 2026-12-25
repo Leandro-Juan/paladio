@@ -1989,7 +1989,12 @@
     "verification_title": "[PARAMETERPRÜFUNG] REISEPARAMETER ÜBERPRÜFEN",
     "verified_hotel_location": "Verifizierter Hotelstandort",
     "view_map": "Karte anzeigen",
-    "you_badge": "Sie"
+    "you_badge": "Sie",
+    "repair_approval_title": "[KORREKTURFREIGABE] ZEITPLANANPASSUNG PRÜFEN",
+    "repair_approval_message": "Die Realismusprüfung hat Zeitplanprobleme festgestellt. Vorgeschlagene Korrektur anwenden oder aktuellen Reiseplan behalten?",
+    "repair_approval_confirm": "KORREKTUR ANWENDEN",
+    "repair_approval_keep_current": "AKTUELLEN PLAN BEHALTEN",
+    "repair_approval_issues_label": "GEMELDETE ZEITPLANPROBLEME:"
   },
   "errors": {
     "action_failed": "Die angeforderte Aktion konnte nicht abgeschlossen werden.",

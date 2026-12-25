@@ -1989,7 +1989,12 @@
     "verification_title": "[约束核验] 审核行程参数",
     "verified_hotel_location": "已核验酒店位置",
     "view_map": "查看地图",
-    "you_badge": "您"
+    "you_badge": "您",
+    "repair_approval_title": "[修复审批] 审阅行程调整",
+    "repair_approval_message": "合理性审计发现了行程安排问题。是否应用建议的修复方案，还是保留当前行程？",
+    "repair_approval_confirm": "应用修复",
+    "repair_approval_keep_current": "保留当前行程",
+    "repair_approval_issues_label": "发现的行程问题："
   },
   "errors": {
     "action_failed": "无法完成所请求的操作。",

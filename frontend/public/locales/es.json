@@ -1989,7 +1989,12 @@
     "verification_title": "[VERIFICACIÓN DE RESTRICCIONES] REVISAR PARÁMETROS DEL VIAJE",
     "verified_hotel_location": "Ubicación de Hotel Verificada",
     "view_map": "Ver Mapa",
-    "you_badge": "Tú"
+    "you_badge": "Tú",
+    "repair_approval_title": "[APROBACIÓN DE REPARACIÓN] REVISAR AJUSTE DEL ITINERARIO",
+    "repair_approval_message": "La auditoría de realismo detectó problemas en la agenda. ¿Aplicar el ajuste propuesto o mantener el itinerario actual?",
+    "repair_approval_confirm": "APLICAR AJUSTE",
+    "repair_approval_keep_current": "MANTENER ITINERARIO ACTUAL",
+    "repair_approval_issues_label": "PROBLEMAS DETECTADOS EN LA AGENDA:"
   },
   "errors": {
     "action_failed": "No se pudo completar la acción solicitada.",
