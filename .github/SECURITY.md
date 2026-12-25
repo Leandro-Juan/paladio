@@ -8,8 +8,8 @@ Security fixes are released for the latest release only. Please reproduce on the
 
 | Version | Supported |
 | ------- | --------- |
-| 3.1.0   | ✅        | <!-- x-release-please-version -->
-| < 3.1.0 | ❌        | <!-- x-release-please-version -->
+| 3.2.0   | ✅        | <!-- x-release-please-version -->
+| < 3.2.0 | ❌        | <!-- x-release-please-version -->
 
 ## Reporting a vulnerability
 
