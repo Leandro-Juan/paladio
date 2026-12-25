@@ -18,7 +18,7 @@
         <link rel="prev" href="../deal-engine-and-transit/">
       
       
-        <link rel="next" href="../frontend-and-demo-mode/">
+        <link rel="next" href="../langgraph-agents/">
       
       
         
@@ -1413,10 +1413,49 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#multi-agent-concierge-mode-langgraph-supervisor-subgraphs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-Agent Concierge mode (LangGraph Supervisor + Subgraphs)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../langgraph-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LangGraph Agentic Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1858,6 +1897,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#multi-agent-concierge-mode-langgraph-supervisor-subgraphs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-Agent Concierge mode (LangGraph Supervisor + Subgraphs)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1930,6 +1980,13 @@
 <li><strong>Immutable <code>trip_revisions</code> &amp; Undo</strong>: Mutating tools record full before/after itinerary snapshots in <code>trip_revisions</code>, enabling instant 1-step (<code>undo_last_change</code>) or target-revision (<code>undo_to</code>) rollbacks.</li>
 <li><strong>Audit trail (<code>agent_actions</code>)</strong>: <code>backend/app/mcp/audit.py</code> logs tool invocations with user ID, trip ID, outcome, and SHA-256-hashed arguments without leaking sensitive raw payloads.</li>
 <li><strong>Network &amp; auth isolation</strong>: <code>verify_origin_and_host</code> (<code>backend/app/mcp/auth.py</code>) enforces <code>Host</code> and <code>Origin</code> allowlists (<code>localhost</code>, <code>127.0.0.1</code>, <code>0.0.0.0</code>, <code>::1</code>, plus <code>MCP_ALLOWED_HOSTS</code>) on Streamable HTTP <code>/mcp</code> requests alongside Bearer JWT verification (<code>PALADIO_API_TOKEN</code> for <code>stdio</code>).</li>
+</ul>
+<h2 id="multi-agent-concierge-mode-langgraph-supervisor-subgraphs">Multi-Agent Concierge mode (LangGraph Supervisor + Subgraphs)<a class="headerlink" href="#multi-agent-concierge-mode-langgraph-supervisor-subgraphs" title="Permanent link">&para;</a></h2>
+<p>Alongside single-agent <code>fast</code> mode, <code>Plan -&gt; Agent</code> supports opt-in <strong><code>concierge</code></strong> mode (<code>backend/app/agent/graph/</code>, documented in full in <a href="../langgraph-agents/">LangGraph Agentic Workflows</a>):</p>
+<ul>
+<li><strong>Supervisor &amp; 4 compiled specialist subgraphs</strong>: <code>supervisor_router_node</code> routes multi-domain requests via <code>Command(goto=...)</code> across <code>itinerary_specialist</code>, <code>transit_weather_specialist</code>, <code>budget_expenses_specialist</code>, and <code>bookings_collections_specialist</code>, cutting the average tool surface per turn by <strong>73.6%</strong> (<code>87</code> -&gt; <code>23.0</code> tools).</li>
+<li><strong>Deterministic self-correction (<code>verifier.py</code>)</strong>: After any specialist mutation, <code>verify_mutations_node</code> runs <code>ItineraryValidator.validate_itinerary</code> and loops critical schedule conflicts back to the supervisor (max 2 retries) before synthesizing the final Markdown response.</li>
+<li><strong>Durable Tier C proposals &amp; time-travel</strong>: High-impact actions pause via LangGraph <code>interrupt()</code> persisted in <code>AsyncPostgresSaver</code> (<code>concierge:{trip_id}:{user_id}</code>), cross-trip preferences persist in <code>AsyncPostgresStore</code>, and WebSocket <code>list_checkpoints</code> / <code>rewind</code> expose checkpoint inspection and rollback.</li>
 </ul>
 
 

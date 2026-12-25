@@ -1344,6 +1344,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/langgraph-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LangGraph Agentic Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/frontend-and-demo-mode/" class="md-nav__link">
         
   
@@ -1580,10 +1608,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#postgresql-16-timescaledb-pgvector-tables-55" class="md-nav__link">
+  <a href="#postgresql-16-timescaledb-pgvector-tables-56" class="md-nav__link">
     <span class="md-ellipsis">
       
-        PostgreSQL 16 + TimescaleDB + pgvector tables (55)
+        PostgreSQL 16 + TimescaleDB + pgvector tables (56)
       
     </span>
   </a>
@@ -1602,10 +1630,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#celery-worker-queues-19-tasks-and-beat-schedule" class="md-nav__link">
+  <a href="#celery-worker-queues-20-tasks-and-beat-schedule" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Celery worker queues, 19 tasks, and Beat schedule
+        Celery worker queues, 20 tasks, and Beat schedule
       
     </span>
   </a>
@@ -1826,10 +1854,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#postgresql-16-timescaledb-pgvector-tables-55" class="md-nav__link">
+  <a href="#postgresql-16-timescaledb-pgvector-tables-56" class="md-nav__link">
     <span class="md-ellipsis">
       
-        PostgreSQL 16 + TimescaleDB + pgvector tables (55)
+        PostgreSQL 16 + TimescaleDB + pgvector tables (56)
       
     </span>
   </a>
@@ -1848,10 +1876,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#celery-worker-queues-19-tasks-and-beat-schedule" class="md-nav__link">
+  <a href="#celery-worker-queues-20-tasks-and-beat-schedule" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Celery worker queues, 19 tasks, and Beat schedule
+        Celery worker queues, 20 tasks, and Beat schedule
       
     </span>
   </a>
@@ -1884,8 +1912,8 @@
 
 
 <h1 id="database-schema-redis-keys-and-celery-tasks">Database schema, Redis keys, and Celery tasks<a class="headerlink" href="#database-schema-redis-keys-and-celery-tasks" title="Permanent link">&para;</a></h1>
-<p>Paladio persists state across <strong>55 SQLAlchemy ORM tables</strong> in PostgreSQL 16 (with <code>timescaledb</code> and <code>vector</code> extensions managed across 37 Alembic migrations in <code>backend/migrations/versions/</code>), <strong>Redis 7</strong> pub/sub channels and locks, and <strong>19 Celery tasks</strong> running across 3 queues and 3 Celery Beat schedules.</p>
-<h2 id="postgresql-16-timescaledb-pgvector-tables-55">PostgreSQL 16 + TimescaleDB + <code>pgvector</code> tables (55)<a class="headerlink" href="#postgresql-16-timescaledb-pgvector-tables-55" title="Permanent link">&para;</a></h2>
+<p>Paladio persists state across <strong>56 SQLAlchemy ORM tables</strong> in PostgreSQL 16 (with <code>timescaledb</code> and <code>vector</code> extensions managed across 38 Alembic migrations in <code>backend/migrations/versions/</code>), <strong>LangGraph checkpointer &amp; store tables</strong> (auto-initialized by <code>AsyncPostgresSaver.setup()</code> / <code>AsyncPostgresStore.setup()</code>), <strong>Redis 7</strong> pub/sub channels and locks, and <strong>20 Celery tasks</strong> running across 3 queues and 4 Celery Beat schedules.</p>
+<h2 id="postgresql-16-timescaledb-pgvector-tables-56">PostgreSQL 16 + TimescaleDB + <code>pgvector</code> tables (56)<a class="headerlink" href="#postgresql-16-timescaledb-pgvector-tables-56" title="Permanent link">&para;</a></h2>
 <p>All ORM models are defined in <code>backend/app/db/models.py</code>. Legacy <code>city_transit_fares</code> was dropped in migration <code>9c8d7e6f5a4b</code> in favor of normalized <code>transit_fares</code>, <code>transit_fare_rules</code>, and <code>transit_fare_quotes</code>.</p>
 <table>
 <thead>
@@ -1908,8 +1936,8 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Trips, Edits, Collab &amp; Audit</strong></td>
-<td style="text-align: center;">8</td>
-<td style="text-align: left;"><code>trips</code> (<code>revision</code>, <code>itinerary_data</code> JSON), <code>trip_generation_jobs</code>, <code>trip_revisions</code>, <code>agent_actions</code> (SHA-256 args audit), <code>trip_participants</code>, <code>trip_expenses</code>, <code>trip_collections</code> (nullable <code>trip_id</code> for global lists), <code>trip_collection_items</code></td>
+<td style="text-align: center;">9</td>
+<td style="text-align: left;"><code>trips</code> (<code>revision</code>, <code>itinerary_data</code> JSON), <code>trip_generation_jobs</code>, <code>trip_revisions</code>, <code>agent_actions</code> (SHA-256 args audit), <code>agent_workflow_runs</code> (durable LangGraph thread registry for <code>deep_plan</code>, <code>concierge</code>, <code>guardian</code>, <code>reconciler</code>), <code>trip_participants</code>, <code>trip_expenses</code>, <code>trip_collections</code> (nullable <code>trip_id</code> for global lists), <code>trip_collection_items</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Bookings Wallet</strong></td>
@@ -1996,7 +2024,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="celery-worker-queues-19-tasks-and-beat-schedule">Celery worker queues, 19 tasks, and Beat schedule<a class="headerlink" href="#celery-worker-queues-19-tasks-and-beat-schedule" title="Permanent link">&para;</a></h2>
+<h2 id="celery-worker-queues-20-tasks-and-beat-schedule">Celery worker queues, 20 tasks, and Beat schedule<a class="headerlink" href="#celery-worker-queues-20-tasks-and-beat-schedule" title="Permanent link">&para;</a></h2>
 <p><code>backend/app/celery_app.py</code> configures 3 queues (<code>celery</code>, <code>transit_build</code>, <code>poi_hydration</code>) with <code>task_acks_late=True</code> and <code>worker_prefetch_multiplier=1</code>.</p>
 <table>
 <thead>
@@ -2015,16 +2043,17 @@
 <td style="text-align: left;"><code>cleanup_city_gtfs_task</code>, <code>build_city_gtfs_task</code>, <code>derive_city_transit_task</code>, <code>reconcile_interrupted_transit_builds</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong><code>celery</code></strong> (9)</td>
-<td style="text-align: left;"><code>build_city_map_task</code>, <code>daily_flight_sweep_task</code>, <code>daily_baseline_compute_task</code>, <code>daily_deal_detection_task</code>, <code>daily_market_pipeline_task</code>, <code>backfill_route_corpus_task</code>, <code>prewarm_route_lodging_task</code>, <code>periodic_autoupdate_check_task</code>, <code>retrain_taste_profiles_task</code></td>
+<td style="text-align: left;"><strong><code>celery</code></strong> (10)</td>
+<td style="text-align: left;"><code>build_city_map_task</code>, <code>daily_flight_sweep_task</code>, <code>daily_baseline_compute_task</code>, <code>daily_deal_detection_task</code>, <code>daily_market_pipeline_task</code>, <code>backfill_route_corpus_task</code>, <code>prewarm_route_lodging_task</code>, <code>periodic_autoupdate_check_task</code>, <code>retrain_taste_profiles_task</code>, <code>guardian_check_active_trips_task</code></td>
 </tr>
 </tbody>
 </table>
-<p>Celery Beat executes three recurring jobs automatically in UTC:</p>
+<p>Celery Beat executes four recurring jobs automatically in UTC:</p>
 <ul>
 <li><strong><code>daily-market-pipeline</code></strong>: <code>app.tasks.daily_market_pipeline_task</code> daily at <code>03:00 UTC</code>.</li>
 <li><strong><code>retrain-taste-profiles</code></strong>: <code>app.tasks.retrain_taste_profiles_task</code> daily at <code>04:00 UTC</code>.</li>
 <li><strong><code>periodic-autoupdate-check</code></strong>: <code>app.tasks.periodic_autoupdate_check_task</code> every <code>21600s</code> (6 hours).</li>
+<li><strong><code>guardian-check-active-trips</code></strong>: <code>app.tasks.guardian_check_active_trips_task</code> every <code>21600s</code> (6 hours; skips zero-LLM and non-opted-in users immediately).</li>
 </ul>
 
 

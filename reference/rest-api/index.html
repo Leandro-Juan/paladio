@@ -1344,6 +1344,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/langgraph-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LangGraph Agentic Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/frontend-and-demo-mode/" class="md-nav__link">
         
   
@@ -2200,6 +2228,16 @@
 <td style="text-align: left;">Editor / Viewer</td>
 <td style="text-align: left;">Uploads or streams stored ticket PDF, image, or <code>.pkpass</code> attachments</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/trips/{trip_id}/documents/reconcile</code>, <code>POST .../documents/reconcile/{run_id}/confirm</code></td>
+<td style="text-align: left;">Editor</td>
+<td style="text-align: left;">Batch-uploads 1–10 documents for parallel LangGraph extraction/conflict diff (falls back cleanly when no LLM is configured) and commits selected items</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/trips/{trip_id}/guardian/scan</code>, <code>GET /api/trips/{trip_id}/guardian/runs</code>, <code>POST .../guardian/runs/{run_id}/resolve</code></td>
+<td style="text-align: left;">Editor / Viewer / Editor</td>
+<td style="text-align: left;">Triggers an on-demand Trip Guardian recovery scan, lists workflow runs, and resumes a paused recovery decision (<code>apply</code> or <code>dismiss</code>)</td>
+</tr>
 </tbody>
 </table>
 <h2 id="points-of-interest-locations-transit-weather-currency-and-holidays">Points of interest, locations, transit, weather, currency, and holidays<a class="headerlink" href="#points-of-interest-locations-transit-weather-currency-and-holidays" title="Permanent link">&para;</a></h2>
@@ -2258,7 +2296,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong><code>/api/system</code></strong></td>
-<td style="text-align: left;"><code>GET /update/status</code>, <code>POST /update/{config,check,download}</code>, <code>GET/POST /llm/config</code>, <code>POST /llm/{test,unload,models}</code>, <code>DELETE /llm/provider/{provider}</code>, <code>GET/POST /embeddings/config</code>, <code>POST /embeddings/{test,models}</code>, <code>DELETE /embeddings/provider/{provider}</code>, <code>GET/POST /settings/{domain}</code> (<code>engine</code>, <code>swarm</code>, <code>vault</code>, <code>notifications</code>), <code>POST /photo-sync/{test,sync-all}</code>, <code>POST /notifications/{test,relay}</code>, <code>GET/POST /secrets</code>, <code>DELETE /secrets/{secret_type}</code>, <code>POST /secrets/test/{secret_type}</code>, <code>GET /taste-profile</code>, <code>POST /taste-profile/reset</code>, <code>POST /deals/sweep</code>, <code>POST /vault/snapshot</code>, <code>POST /cache/purge</code></td>
+<td style="text-align: left;"><code>GET /update/status</code>, <code>POST /update/{config,check,download}</code>, <code>GET/POST /llm/config</code>, <code>GET /llm-capabilities</code>, <code>POST /llm/{test,unload,models}</code>, <code>DELETE /llm/provider/{provider}</code>, <code>GET/POST /embeddings/config</code>, <code>POST /embeddings/{test,models}</code>, <code>DELETE /embeddings/provider/{provider}</code>, <code>GET/POST /settings/{domain}</code> (<code>engine</code>, <code>swarm</code>, <code>vault</code>, <code>notifications</code>), <code>POST /photo-sync/{test,sync-all}</code>, <code>POST /notifications/{test,relay}</code>, <code>GET/POST /secrets</code>, <code>DELETE /secrets/{secret_type}</code>, <code>POST /secrets/test/{secret_type}</code>, <code>GET /taste-profile</code>, <code>POST /taste-profile/reset</code>, <code>POST /deals/sweep</code>, <code>POST /vault/snapshot</code>, <code>POST /cache/purge</code></td>
 </tr>
 </tbody>
 </table>

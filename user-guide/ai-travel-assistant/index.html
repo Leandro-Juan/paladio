@@ -959,6 +959,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#opt-in-langgraph-agentic-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opt-in LangGraph agentic modes
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1429,6 +1440,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/langgraph-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LangGraph Agentic Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/frontend-and-demo-mode/" class="md-nav__link">
         
   
@@ -1858,6 +1897,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#opt-in-langgraph-agentic-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opt-in LangGraph agentic modes
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1933,6 +1983,15 @@
 <li>Review any <strong>CONFIRMATION REQUIRED</strong> <code>ProposalCard</code> diff carefully before clicking <strong>Approve Change</strong> or <strong>Reject</strong>.</li>
 <li>Click <strong>Undo</strong> on the post-mutation <code>ChangeToast</code> (or ask the agent to <code>undo_last_change</code>) if you want to revert immediately, or click <strong>Clear Chat History</strong> to reset the Redis conversation buffer (<code>paladio:agent:session:{trip_id}:{user_id}</code>).</li>
 </ol>
+<h2 id="opt-in-langgraph-agentic-modes">Opt-in LangGraph agentic modes<a class="headerlink" href="#opt-in-langgraph-agentic-modes" title="Permanent link">&para;</a></h2>
+<p>When an LLM provider is configured (<code>GET /api/system/llm-capabilities</code> returns <code>"available": true</code>), Paladio unlocks four additional workflows while keeping zero-LLM mode fully intact:</p>
+<ul>
+<li><strong>AI Deep Plan (<code>/engine</code>)</strong>: Above the <strong>Generate Sovereign Trip Plan</strong> button, the <strong>Standard (Fast)</strong> / <strong>AI Deep Plan</strong> segmented toggle adds nuanced intent analysis (with one-time clarification prompts if contradictions exist), parallel day-by-day semantic critique grounded to real candidate POIs, and localized day narratives.</li>
+<li><strong>Concierge (Multi-Agent) &amp; History / Rewind (<code>Plan -&gt; Agent</code>)</strong>: Switch between <strong>Concierge (Multi-Agent)</strong> and <strong>Fast</strong> using the gliding pill toggle. Concierge delegates across scoped Itinerary, Transit &amp; Weather, Budget, and Bookings specialists, validates mutations automatically, remembers durable preferences across trips, and lets you inspect or <strong>Rewind</strong> prior checkpoints from the <strong>History</strong> timeline card (<code>Esc</code> closes).</li>
+<li><strong>Proactive Trip Guardian (Trip Workspace)</strong>: For upcoming trips with Guardian enabled (or triggered via <code>POST /api/trips/{trip_id}/guardian/scan</code>), Paladio computes parallel recovery options (indoor swap, day swap, deal rebalance) and surfaces a <strong>Trip Guardian</strong> banner with <strong>Apply Option</strong> and <strong>Dismiss</strong> controls.</li>
+<li><strong>Batch Document Reconciliation (Wallet API)</strong>: Upload 1–10 bookings or receipts at once to <code>POST /api/trips/{trip_id}/documents/reconcile</code> to extract items in parallel, flag duplicate PNRs or flight/hotel date mismatches, and confirm selected entries in a single batch review diff (<code>BatchReconcileDiff</code>).</li>
+</ul>
+<p>For full architecture diagrams, primitives, and benchmark metrics, see <a href="../../architecture/langgraph-agents/">LangGraph Agentic Workflows</a>.</p>
 
 
 

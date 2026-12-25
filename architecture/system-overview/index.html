@@ -1429,6 +1429,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../langgraph-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LangGraph Agentic Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../frontend-and-demo-mode/" class="md-nav__link">
         
   
@@ -1889,7 +1917,7 @@
 <p>Earlier iterations delegated booking parsing, constraint extraction, and route scoring to local LLM calls and an untrained JAX Multi-Layer Perceptron (MLP), which introduced non-deterministic schedules, latency spikes, and arithmetic errors. Paladio now enforces a strict architectural split:</p>
 <ul>
 <li><strong>Deterministic generation and optimization</strong>: Booking text parsing, constraint assembly, 768-dimensional semantic embedding (<code>fastembed</code> CPU ONNX by default, or configurable providers via <code>EmbeddingService</code>), Bayesian + <code>TasteRankerModel</code> venue scoring, and daily itinerary scheduling (<code>paladio_core</code> C++20) run without generative LLM calls.</li>
-<li><strong>Optional LLM integrations</strong>: Generative LLMs (13 supported providers via <code>LLMService</code>) are optional and isolated to <code>TripAgentRunner</code> (<code>backend/app/agent/</code>) for <code>Plan -&gt; Agent</code> chat (calling verified deterministic tools over MCP under confirmation gates), opt-in Wallet document parsing (<code>travel_document_scanner.py</code>), and LLM translation fallback (<code>translation_service.py</code>).</li>
+<li><strong>Optional LLM integrations</strong>: Generative LLMs (13 supported providers via <code>LLMService</code>) are optional and isolated to <code>llm_gate.py</code>-gated LangGraph workflows (<code>backend/app/swarm/</code>, <code>backend/app/agent/graph/</code> — see <a href="../langgraph-agents/">LangGraph Agentic Workflows</a>), opt-in Wallet document parsing (<code>travel_document_scanner.py</code>), and LLM translation fallback (<code>translation_service.py</code>).</li>
 </ul>
 <h2 id="clean-architecture-backend-boundaries">Clean Architecture backend boundaries<a class="headerlink" href="#clean-architecture-backend-boundaries" title="Permanent link">&para;</a></h2>
 <p>The backend (<code>backend/app/</code>) enforces dependency inversion so domain entities and solvers stay decoupled from FastAPI routers, SQLAlchemy ORM sessions, and external HTTP scrapers.</p>
@@ -1926,9 +1954,9 @@
 <td style="text-align: left;"><code>backend/app/engine/</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>Swarm</strong></td>
-<td style="text-align: left;">9-node deterministic LangGraph state machine with 2 <code>interrupt()</code> human-in-the-loop checkpoints</td>
-<td style="text-align: left;"><code>backend/app/swarm/</code></td>
+<td style="text-align: left;"><strong>LangGraph Workflows</strong></td>
+<td style="text-align: left;">4 durable <code>StateGraph</code> workflows (Generation Swarm + AI Deep Plan, Multi-Agent Trip Concierge, Proactive Trip Guardian, Multi-Document Reconciler) backed by pooled <code>AsyncPostgresSaver</code> &amp; <code>AsyncPostgresStore</code> (<a href="../langgraph-agents/">details</a>)</td>
+<td style="text-align: left;"><code>backend/app/swarm/</code>, <code>backend/app/agent/graph/</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Adapters, Persistence &amp; Packaging</strong></td>
@@ -1937,7 +1965,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Transport &amp; Workers</strong></td>
-<td style="text-align: left;">15 FastAPI router modules, 2 WebSockets, FastMCP <code>/mcp</code> mount, and 19 Celery tasks across 3 queues</td>
+<td style="text-align: left;">16 FastAPI router modules, 2 WebSockets, FastMCP <code>/mcp</code> mount, and 20 Celery tasks across 3 queues</td>
 <td style="text-align: left;"><code>backend/app/api/</code>, <code>backend/app/agent/</code>, <code>backend/app/mcp/</code>, <code>backend/app/tasks.py</code></td>
 </tr>
 </tbody>
