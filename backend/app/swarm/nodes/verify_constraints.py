@@ -3,7 +3,8 @@ import logging
 from typing import Any
 
 from app.schemas.itinerary import BookingAnchors, TravelConstraints
-from app.swarm.state import SwarmState
+from app.swarm.state import SwarmContext, SwarmState, resolve_swarm_context
+from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 logger = logging.getLogger(__name__)
@@ -63,7 +64,9 @@ def _extract_missing_fields(constraints: TravelConstraints) -> list[str]:
     return missing
 
 
-async def verify_constraints_node(state: SwarmState) -> dict:
+async def verify_constraints_node(
+    state: SwarmState, runtime: Runtime[SwarmContext] | None = None
+) -> dict:
     """
     Surfaces parsed ticket data (cities, dates, anchors) and manual constraints for
     human review to eliminate LLM hallucinations and fill missing fields.
@@ -80,7 +83,7 @@ async def verify_constraints_node(state: SwarmState) -> dict:
     missing_fields = _extract_missing_fields(constraints)
 
     # If auto_verify is explicitly set for headless automated test harnesses, proceed cleanly
-    if state.get("auto_verify") is True:
+    if resolve_swarm_context(runtime).auto_verify is True:
         logger.info(
             "[VERIFY] auto_verify is True (headless test harness); proceeding without interruption."
         )

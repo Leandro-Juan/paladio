@@ -10,12 +10,14 @@ Terminates if iteration limit >= 3 or no viable repairs exist.
 
 import copy
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from app.services.settings_service import SettingsService
 from app.swarm.critic import CriticIssueType
-from app.swarm.state import SwarmState
-from langchain_core.runnables import RunnableConfig
+from app.swarm.state import SwarmContext, SwarmState, resolve_swarm_context
+from langgraph.graph import END
+from langgraph.runtime import Runtime
+from langgraph.types import Command
 
 logger = logging.getLogger(__name__)
 
@@ -131,8 +133,10 @@ def apply_repairs(
     return repaired, modified
 
 
-async def planner_repair_node(state: SwarmState, config: RunnableConfig) -> dict:
-    """LangGraph node: Applies targeted repairs to daily POIs data."""
+async def planner_repair_node(
+    state: SwarmState, runtime: Runtime[SwarmContext] | None = None
+) -> Command[Literal["planner_optimize", "__end__"]]:
+    """LangGraph node: Applies targeted repairs to daily POIs data and routes conditionally."""
     daily_pois = state.get("daily_pois_data") or []
     issues = state.get("critic_issues") or []
     iteration = state.get("refinement_iteration") or 0
@@ -168,15 +172,12 @@ async def planner_repair_node(state: SwarmState, config: RunnableConfig) -> dict
                 lunch_window = (s_mins, e_mins)
                 break
 
+    ctx = resolve_swarm_context(runtime)
     candidate_restaurants = None
     has_meal_gap = any(i.get("issue_type") == CriticIssueType.MEAL_GAP for i in issues)
     if has_meal_gap:
         city = constraints_dict.get("destination_city") or constraints_dict.get("city")
-        provider = (
-            config.get("configurable", {}).get("travel_data_provider")
-            if config and isinstance(config, dict)
-            else None
-        )
+        provider = ctx.travel_data_provider
         if provider and city:
             try:
                 candidate_restaurants = await provider.get_restaurants(city=city)
@@ -198,16 +199,23 @@ async def planner_repair_node(state: SwarmState, config: RunnableConfig) -> dict
     )
 
     if not modified:
-        # If no repairs were possible, clear issues to prevent infinite loop
-        return {
+        return Command(
+            update={
+                "final_itinerary": state.get("best_itinerary")
+                or state.get("final_itinerary"),
+                "refinement_iteration": next_iteration,
+                "critic_issues": [],
+                "requires_human_approval": requires_approval,
+            },
+            goto=END,
+        )
+
+    return Command(
+        update={
+            "daily_pois_data": repaired_pois,
             "refinement_iteration": next_iteration,
             "critic_issues": [],
             "requires_human_approval": requires_approval,
-        }
-
-    return {
-        "daily_pois_data": repaired_pois,
-        "refinement_iteration": next_iteration,
-        "critic_issues": [],
-        "requires_human_approval": requires_approval,
-    }
+        },
+        goto="planner_optimize",
+    )

@@ -11,7 +11,8 @@ from app.schemas.itinerary import (
 from app.schemas.user import PacePreference
 from app.services.airport_service import get_airport_service
 from app.services.settings_service import SettingsService
-from app.swarm.state import SwarmState
+from app.swarm.state import SwarmContext, SwarmState, resolve_swarm_context
+from langgraph.runtime import Runtime
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,9 @@ def _parse_date(val: Any) -> date | None:
     return None
 
 
-async def assemble_constraints_node(state: SwarmState) -> dict:
+async def assemble_constraints_node(
+    state: SwarmState, runtime: Runtime[SwarmContext] | None = None
+) -> dict:
     """
     Deterministic constraint builder node replacing the LLM validator.
 
@@ -219,9 +222,10 @@ async def assemble_constraints_node(state: SwarmState) -> dict:
                 prompt = content.strip()
                 break
 
+    ctx = resolve_swarm_context(runtime)
     plan_mode = manual.get("plan_mode")
     if not plan_mode:
-        plan_mode = "estimated" if state.get("test_mode") else "real"
+        plan_mode = "estimated" if ctx.test_mode else "real"
 
     prompt_pace: str | None = None
     if prompt:
@@ -290,4 +294,8 @@ async def assemble_constraints_node(state: SwarmState) -> dict:
     return {
         "validated_itinerary": constraints.model_dump(mode="json"),
         "booking_anchors": booking_dict,
+        "verification_completed": False,
+        "guardrail_status": None,
+        "guardrail_errors": None,
+        "overlapping_trip": None,
     }

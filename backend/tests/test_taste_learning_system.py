@@ -1005,17 +1005,22 @@ async def test_prompt_analyzer_node_attaches_taste_profile_and_participants(
     on_prompt_mock = AsyncMock(return_value=UserTasteProfile(user_id="u1", version=5))
     monkeypatch.setattr(TasteService, "on_prompt_analyzed", on_prompt_mock)
 
+    from app.swarm.state import SwarmContext
+    from langgraph.runtime import Runtime
+
     state = {
         "messages": [MagicMock(content="I want museums and good food in Paris")],
         "validated_itinerary": {"destination_city": "Paris", "trip_id": "trip-9"},
-        "user_id": "u1",
         "participants": [{"user_id": "u1"}, {"user_id": "u2"}],
         "city_pois": [],
     }
-    result = await prompt_analyzer_node(state)
+    result = await prompt_analyzer_node(
+        state, Runtime(context=SwarmContext(user_id="u1"))
+    )
 
-    assert result["taste_profile"]["active_profile_count"] == 2
-    assert result["taste_profile"]["traveler_count"] == 2
+    assert result["taste_profile"] is None
+    assert result["validated_itinerary"]["taste_profile"]["active_profile_count"] == 2
+    assert result["validated_itinerary"]["taste_profile"]["traveler_count"] == 2
     assert result["validated_itinerary"]["taste_profile"]["version"] == 4
     assert result["validated_itinerary"]["participants"] == [
         {"user_id": "u1"},

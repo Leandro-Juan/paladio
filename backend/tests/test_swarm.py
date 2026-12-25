@@ -7,7 +7,8 @@ from app.schemas.itinerary import (
     FlightSegment,
     HotelAnchor,
 )
-from app.swarm.graph import graph
+from app.swarm.graph import create_swarm
+from app.swarm.state import SwarmContext
 from langchain_core.messages import HumanMessage
 
 
@@ -20,14 +21,14 @@ async def test_reactive_planning_generates_itinerary():
     - Human prompt is introduced in rag_node.
     - No validator LLM agent needed.
     """
-    config = {
-        "configurable": {
-            "thread_id": "test_2",
-            "user_id": "test_isolated_user_1",
-            "engine": MagicMock(),
-            "travel_data_provider": MagicMock(),
-        }
-    }
+    graph = create_swarm()
+    config = {"configurable": {"thread_id": "test_2"}}
+    context = SwarmContext(
+        user_id="test_isolated_user_1",
+        engine=MagicMock(),
+        travel_data_provider=MagicMock(),
+        auto_verify=True,
+    )
 
     today = datetime.now(timezone.utc).date()
     start_dt = today + timedelta(days=10)
@@ -70,7 +71,6 @@ async def test_reactive_planning_generates_itinerary():
         "messages": [
             HumanMessage(content="I want to visit the Louvre and Eiffel Tower")
         ],
-        "auto_verify": True,
     }
 
     with (
@@ -89,7 +89,7 @@ async def test_reactive_planning_generates_itinerary():
             },
         ),
     ):
-        result = await graph.ainvoke(state, config)
+        result = await graph.ainvoke(state, config=config, context=context)
 
     # Assert
     assert result.get("prompt_analysis") is not None

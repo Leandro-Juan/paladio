@@ -3,6 +3,7 @@ from collections.abc import AsyncGenerator
 
 from app.domain.interfaces.swarm_session import ISwarmSession
 from app.engine.scoring.features import PoiEncoder
+from app.swarm.state import SwarmContext
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
@@ -134,22 +135,14 @@ class SwarmSessionAdapter(ISwarmSession):
         prompt_val = user_msg or data.get("prompt", "")
         initial_state = {
             "messages": [HumanMessage(content=user_msg)] if user_msg else [],
-            "error_count": 0,
             "prompt": prompt_val,
-            "user_id": data.get("user_id", "default_user"),
             "trip_id": data.get("trip_id"),
             "participants": data.get("participants"),
-            "verification_completed": False,
-            "guardrail_status": None,
-            "guardrail_errors": None,
-            "validated_itinerary": None,
             "booking_anchors": None,
             "booking_text": None,
-            "final_itinerary": None,
-            "daily_pois_data": None,
-            "outbound_flight": None,
-            "return_flight": None,
         }
+        if data.get("taste_profile") is not None:
+            initial_state["taste_profile"] = data["taste_profile"]
 
         manual_constraints = {}
         if "manual_constraints" in data and isinstance(
@@ -269,25 +262,23 @@ class SwarmSessionAdapter(ISwarmSession):
         if booking_anchors:
             initial_state["booking_anchors"] = booking_anchors
 
-        if "auto_verify" in data:
-            initial_state["auto_verify"] = bool(data["auto_verify"])
-
         if manual_constraints:
             initial_state["manual_constraints"] = manual_constraints
 
-        initial_state["test_mode"] = bool(data.get("test_mode"))
-
         from app.infrastructure.engine.ml_scorer import MLScorer
 
-        config = {
-            "configurable": {
-                "engine": self.engine,
-                "thread_id": thread_id,
-                "travel_data_provider": self.travel_data_provider,
-                "ml_scorer": MLScorer(self.ml_model, self.ml_params, self.user_repo),
-                "user_id": data.get("user_id", "default_user"),
-            }
-        }
+        config = {"configurable": {"thread_id": thread_id}}
+        swarm_context = SwarmContext(
+            engine=self.engine,
+            travel_data_provider=self.travel_data_provider,
+            ml_scorer=MLScorer(self.ml_model, self.ml_params, self.user_repo),
+            user_id=data.get("user_id", "default_user"),
+            auto_verify=bool(data.get("auto_verify", False)),
+            test_mode=bool(data.get("test_mode", False)),
+            test_data=data.get("test_data"),
+            existing_trips=data.get("existing_trips"),
+            force_ticket_parse=bool(data.get("force_ticket_parse", False)),
+        )
 
         if action == "resume":
             # swarm_session_manager passes the resume dictionary in the `data` parameter.
@@ -298,7 +289,10 @@ class SwarmSessionAdapter(ISwarmSession):
 
         latest_itinerary = None
         async for chunk in self.graph.astream(
-            stream_input, config=config, stream_mode="updates"
+            stream_input,
+            config=config,
+            context=swarm_context,
+            stream_mode="updates",
         ):
             if "__interrupt__" in chunk:
                 interrupt_data = chunk["__interrupt__"]
@@ -374,8 +368,10 @@ class SwarmSessionAdapter(ISwarmSession):
                     yield {"event": "VERIFICATION_COMPLETED", "status": "completed"}
                     yield {"event": "EVALUATING_GUARDRAILS", "status": "running"}
 
-                elif node_name == "guardrails":
+                elif node_name in ("evaluate_guardrails", "confirm_overlap"):
                     g_status = state_update.get("guardrail_status")
+                    if g_status == "NEEDS_CONFIRMATION":
+                        continue
                     if g_status == "ABORT":
                         yield {
                             "event": "GUARDRAILS_ABORTED",
@@ -384,7 +380,7 @@ class SwarmSessionAdapter(ISwarmSession):
                                 "guardrail_errors", ["Trip aborted by guardrails."]
                             ),
                         }
-                    else:
+                    elif g_status == "PROCEED":
                         yield {"event": "GUARDRAILS_PASSED", "status": "completed"}
                         yield {"event": "ANALYZING_PROMPT", "status": "running"}
 
@@ -417,7 +413,21 @@ class SwarmSessionAdapter(ISwarmSession):
                             "data": "Evaluating optimal routes and realism...",
                         }
 
+                elif node_name == "planner_critic":
+                    final_itinerary = state_update.get("final_itinerary")
+                    if (
+                        isinstance(final_itinerary, dict)
+                        and "error" not in final_itinerary
+                    ):
+                        latest_itinerary = final_itinerary
+
                 elif node_name == "planner_repair":
+                    final_itinerary = state_update.get("final_itinerary")
+                    if (
+                        isinstance(final_itinerary, dict)
+                        and "error" not in final_itinerary
+                    ):
+                        latest_itinerary = final_itinerary
                     yield {
                         "event": "EVALUATING_ROUTES",
                         "status": "running",

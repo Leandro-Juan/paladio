@@ -30,9 +30,7 @@ async def test_prompt_analyzer_node_extracts_preferences():
                 "tags": ["food_culinary"],
             },
         ],
-        "error_count": 0,
         "final_itinerary": None,
-        "test_data": None,
         "daily_pois_data": None,
         "outbound_flight": None,
         "return_flight": None,
@@ -62,9 +60,7 @@ async def test_prompt_analyzer_node_empty_prompt():
     state: SwarmState = {
         "messages": [],
         "validated_itinerary": {"destination_city": "Paris"},
-        "error_count": 0,
         "final_itinerary": None,
-        "test_data": None,
         "daily_pois_data": None,
         "outbound_flight": None,
         "return_flight": None,
@@ -85,9 +81,7 @@ async def test_prompt_analyzer_node_general_prompt_without_named_pois():
     state: SwarmState = {
         "messages": [MagicMock(content="Some relaxing cultural trip message in Rome")],
         "validated_itinerary": {"destination_city": "Rome"},
-        "error_count": 0,
         "final_itinerary": None,
-        "test_data": None,
         "daily_pois_data": None,
         "outbound_flight": None,
         "return_flight": None,
@@ -113,7 +107,6 @@ async def test_prompt_analyzer_filters_cross_city_hallucinations():
             )
         ],
         "validated_itinerary": {"destination_city": "Madrid"},
-        "destination_city": "Madrid",
         "city_pois": [
             {
                 "name": "Museo del Prado",
@@ -130,9 +123,7 @@ async def test_prompt_analyzer_filters_cross_city_hallucinations():
                 "tags": ["food_culinary"],
             },
         ],
-        "error_count": 0,
         "final_itinerary": None,
-        "test_data": None,
         "daily_pois_data": None,
         "outbound_flight": None,
         "return_flight": None,

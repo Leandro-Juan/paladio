@@ -268,9 +268,9 @@ class TripGenerationManager:
 
         graph = getattr(self._app.state, "graph", None)
         if graph is None:
-            from app.swarm.graph import graph as default_graph
+            from app.swarm.graph import create_swarm
 
-            graph = default_graph
+            graph = create_swarm()
             self._app.state.graph = graph
 
         user_repo = SqlUserRepository(session_factory=db_session_module.async_session)
