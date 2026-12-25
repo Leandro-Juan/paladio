@@ -20,26 +20,51 @@ interface SummaryCardProps {
 
 function formatMoneyParts(amount: number, currency: string = 'EUR', intlLocale: string = 'en-US') {
   const cur = (currency || 'EUR').toUpperCase();
+  const safeAmount = amount || 0;
   try {
+    const currencyDigits =
+      new Intl.NumberFormat(intlLocale, {
+        style: 'currency',
+        currency: cur,
+      }).resolvedOptions().maximumFractionDigits ?? 2;
+    const maxFractionDigits = Math.min(2, currencyDigits);
+    const hasFraction = maxFractionDigits > 0 && Math.abs(safeAmount - Math.round(safeAmount)) >= 0.005;
     const formatter = new Intl.NumberFormat(intlLocale, {
       style: 'currency',
       currency: cur,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: hasFraction ? maxFractionDigits : 0,
+      maximumFractionDigits: maxFractionDigits,
     });
-    const parts = formatter.formatToParts(amount || 0);
-    const integerPart = parts
-      .filter((p) => p.type === 'integer' || p.type === 'group' || p.type === 'minusSign')
-      .map((p) => p.value)
-      .join('');
-    const otherPart = parts
-      .filter((p) => p.type !== 'integer' && p.type !== 'group' && p.type !== 'minusSign')
-      .map((p) => p.value)
-      .join('');
+    const parts = formatter.formatToParts(safeAmount);
+    const firstMainIdx = parts.findIndex((p) => p.type === 'integer' || p.type === 'group');
+    let lastMainIdx = -1;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (parts[i].type === 'integer' || parts[i].type === 'group') {
+        lastMainIdx = i;
+        break;
+      }
+    }
+    const leadingPart =
+      firstMainIdx > 0 ? parts.slice(0, firstMainIdx).map((p) => p.value).join('') : '';
+    const integerPart =
+      firstMainIdx >= 0 && lastMainIdx >= firstMainIdx
+        ? parts.slice(firstMainIdx, lastMainIdx + 1).map((p) => p.value).join('')
+        : '0';
+    const trailingPart =
+      lastMainIdx >= 0 && lastMainIdx < parts.length - 1
+        ? parts.slice(lastMainIdx + 1).map((p) => p.value).join('')
+        : '';
+    const formatted = parts.map((p) => p.value).join('');
 
-    return { integerPart: integerPart || '0', otherPart };
+    return { leadingPart, integerPart, trailingPart, formatted };
   } catch {
-    return { integerPart: `${Math.round(amount)}`, otherPart: ` ${currency}` };
+    const rounded = Math.round(safeAmount);
+    return {
+      leadingPart: '',
+      integerPart: `${rounded}`,
+      trailingPart: ` ${cur}`,
+      formatted: `${rounded} ${cur}`,
+    };
   }
 }
 
@@ -63,7 +88,7 @@ function SummaryCard({ label, sub, amount, targetAmount, currency = 'EUR', icon,
       ? 'var(--color-accent-teal, #0D9488)'
       : undefined;
 
-  const { integerPart, otherPart } = formatMoneyParts(amount, currency, intlLocale);
+  const { leadingPart, integerPart, trailingPart } = formatMoneyParts(amount, currency, intlLocale);
 
   return (
     <div
@@ -144,19 +169,35 @@ function SummaryCard({ label, sub, amount, targetAmount, currency = 'EUR', icon,
             color: isTotal ? 'var(--color-text-on-accent, #FFFFFF)' : accentColor,
           }}
         >
+          {leadingPart && (
+            <span
+              style={{
+                fontFamily: 'var(--font-mono, monospace)',
+                fontFeatureSettings: '"tnum"',
+                fontSize: '1.25rem',
+                fontWeight: 500,
+                marginRight: '2px',
+                color: isTotal ? 'rgba(255, 255, 255, 0.85)' : 'var(--color-text-muted)',
+              }}
+            >
+              {leadingPart}
+            </span>
+          )}
           <span>{integerPart}</span>
-          <span
-            style={{
-              fontFamily: 'var(--font-mono, monospace)',
-              fontFeatureSettings: '"tnum"',
-              fontSize: '1.25rem',
-              fontWeight: 500,
-              marginLeft: '4px',
-              color: isTotal ? 'rgba(255, 255, 255, 0.85)' : 'var(--color-text-muted)',
-            }}
-          >
-            {otherPart}
-          </span>
+          {trailingPart && (
+            <span
+              style={{
+                fontFamily: 'var(--font-mono, monospace)',
+                fontFeatureSettings: '"tnum"',
+                fontSize: '1.25rem',
+                fontWeight: 500,
+                marginLeft: '2px',
+                color: isTotal ? 'rgba(255, 255, 255, 0.85)' : 'var(--color-text-muted)',
+              }}
+            >
+              {trailingPart}
+            </span>
+          )}
           {targetAmount !== undefined && targetAmount > 0 && (
             <span
               style={{
@@ -168,7 +209,7 @@ function SummaryCard({ label, sub, amount, targetAmount, currency = 'EUR', icon,
                 marginLeft: '6px',
               }}
             >
-              / {formatMoneyParts(targetAmount, currency, intlLocale).integerPart}{formatMoneyParts(targetAmount, currency, intlLocale).otherPart}
+              / {formatMoneyParts(targetAmount, currency, intlLocale).formatted}
             </span>
           )}
         </div>
@@ -271,10 +312,17 @@ function SplitDebtCard({
               color: 'var(--color-danger)',
             }}
           >
+            {oweParts.leadingPart && (
+              <span style={{ fontSize: '1rem', fontWeight: 500, marginRight: '2px', color: 'var(--color-text-muted)' }}>
+                {oweParts.leadingPart}
+              </span>
+            )}
             <span>{oweParts.integerPart}</span>
-            <span style={{ fontSize: '1rem', fontWeight: 500, marginLeft: '3px', color: 'var(--color-text-muted)' }}>
-              {oweParts.otherPart}
-            </span>
+            {oweParts.trailingPart && (
+              <span style={{ fontSize: '1rem', fontWeight: 500, marginLeft: '2px', color: 'var(--color-text-muted)' }}>
+                {oweParts.trailingPart}
+              </span>
+            )}
           </div>
         </div>
 
@@ -330,10 +378,17 @@ function SplitDebtCard({
               color: 'var(--color-success)',
             }}
           >
+            {owedParts.leadingPart && (
+              <span style={{ fontSize: '1rem', fontWeight: 500, marginRight: '2px', color: 'var(--color-text-muted)' }}>
+                {owedParts.leadingPart}
+              </span>
+            )}
             <span>{owedParts.integerPart}</span>
-            <span style={{ fontSize: '1rem', fontWeight: 500, marginLeft: '3px', color: 'var(--color-text-muted)' }}>
-              {owedParts.otherPart}
-            </span>
+            {owedParts.trailingPart && (
+              <span style={{ fontSize: '1rem', fontWeight: 500, marginLeft: '2px', color: 'var(--color-text-muted)' }}>
+                {owedParts.trailingPart}
+              </span>
+            )}
           </div>
         </div>
 
@@ -520,7 +575,7 @@ function DailyExpensesGraph({
                   return (
                     <>
                       {before}
-                      <b style={{ color: 'var(--color-text-main)' }}>{totalSpendParts.integerPart}{totalSpendParts.otherPart}</b>
+                      <b style={{ color: 'var(--color-text-main)' }}>{totalSpendParts.formatted}</b>
                       {after}
                     </>
                   );
@@ -541,8 +596,7 @@ function DailyExpensesGraph({
                 color: hoveredPoint.isOverTarget ? 'var(--color-danger, #E63946)' : 'var(--color-text-main)',
               }}
             >
-              {formatMoneyParts(hoveredPoint.amount, activeCurrency, intlLocale).integerPart}
-              {formatMoneyParts(hoveredPoint.amount, activeCurrency, intlLocale).otherPart}
+              {formatMoneyParts(hoveredPoint.amount, activeCurrency, intlLocale).formatted}
             </span>
             <span style={{ color: 'var(--color-text-muted)' }}>
               {hoveredPoint.expenseCount === 1
@@ -552,11 +606,11 @@ function DailyExpensesGraph({
           </div>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-text-muted)' }}>
-            <span>{t('costs.avg_per_day', { amount: `${avgParts.integerPart}${avgParts.otherPart}` })}</span>
+            <span>{t('costs.avg_per_day', { amount: avgParts.formatted })}</span>
             <span>·</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '2px', background: 'var(--color-accent-warning, #E2B33C)', display: 'inline-block' }} />
-              {t('costs.target_per_day', { amount: `${targetParts.integerPart}${targetParts.otherPart}` })}
+              {t('costs.target_per_day', { amount: targetParts.formatted })}
             </span>
           </div>
         )}
@@ -597,7 +651,7 @@ function DailyExpensesGraph({
               borderRadius: '3px',
             }}
           >
-            {t('costs.target_paren', { amount: `${targetParts.integerPart}${targetParts.otherPart}` })}
+            {t('costs.target_paren', { amount: targetParts.formatted })}
           </span>
         </div>
 
@@ -658,7 +712,7 @@ function DailyExpensesGraph({
                     }}
                   >
                     <span style={{ fontWeight: 700, color: 'var(--color-text-main)' }}>
-                      {money.integerPart}{money.otherPart}
+                      {money.formatted}
                     </span>
                     <span style={{ color: p.isOverTarget ? 'var(--color-danger, #E63946)' : 'var(--color-text-muted)', fontSize: '0.58rem' }}>
                       {p.isOverTarget
@@ -1670,8 +1724,7 @@ export function CostsSummaryCards({
                     <>
                       {before}
                       <b style={{ color: 'var(--color-text-on-accent)' }}>
-                        {p.integerPart}
-                        {p.otherPart}
+                        {p.formatted}
                       </b>
                       {after}
                     </>
@@ -1687,8 +1740,7 @@ export function CostsSummaryCards({
                     <>
                       {before}
                       <b style={{ color: 'var(--color-text-on-accent)' }}>
-                        {p.integerPart}
-                        {p.otherPart}
+                        {p.formatted}
                       </b>
                       {after}
                     </>
@@ -1706,8 +1758,7 @@ export function CostsSummaryCards({
                     <>
                       {before}
                       <b style={{ color: 'var(--color-text-on-accent)' }}>
-                        {p.integerPart}
-                        {p.otherPart}
+                        {p.formatted}
                       </b>
                       {after}
                     </>
@@ -1723,8 +1774,7 @@ export function CostsSummaryCards({
                     <>
                       {before}
                       <b style={{ color: 'var(--color-text-on-accent)' }}>
-                        {p.integerPart}
-                        {p.otherPart}
+                        {p.formatted}
                       </b>
                       {after}
                     </>
@@ -1736,7 +1786,7 @@ export function CostsSummaryCards({
           {ticketSpend !== 0 && (
             <span>
               {t('costs.tickets_with_amount', {
-                amount: `${ticketMoney.integerPart}${ticketMoney.otherPart}`,
+                amount: ticketMoney.formatted,
               })}
             </span>
           )}

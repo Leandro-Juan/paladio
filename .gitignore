@@ -69,6 +69,7 @@ celerybeat-schedule*
 # C / C++20, CMake & Native Binaries
 # ==========================================
 /build/
+/dist/
 /cpp_core/build/
 /cpp_core/lib/
 build_*/

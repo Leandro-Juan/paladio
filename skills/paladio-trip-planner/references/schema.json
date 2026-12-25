@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paladio Trip Planner Skill Schemas",
+  "description": "Canonical input (candidates.json) and output (itinerary.json) schemas for optimize_trip.py, validate_itinerary.py, render_pdf.py, and render_dossier.py.",
+  "$defs": {
+    "weatherDay": {
+      "type": "object",
+      "required": ["date"],
+      "properties": {
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD" },
+        "condition": { "type": "string" },
+        "temp_min_c": { "type": "number" },
+        "temp_max_c": { "type": "number" },
+        "precip_prob": { "type": "number", "minimum": 0, "maximum": 100 },
+        "indoor_preferred": { "type": "boolean" }
+      }
+    },
+    "hotel": {
+      "type": "object",
+      "required": ["name", "lat", "lon"],
+      "properties": {
+        "name": { "type": "string" },
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "address": { "type": "string" }
+      }
+    },
+    "candidatePoi": {
+      "type": "object",
+      "required": ["name", "lat", "lon"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "category": { "type": "string", "description": "e.g. museum, park, landmark, gallery, restaurant, cafe, bakery, market, viewpoint, neighborhood" },
+        "duration_min": { "type": "integer", "minimum": 15, "maximum": 480 },
+        "estimated_cost": { "type": "number", "minimum": 0 },
+        "rating": { "type": "number", "minimum": 0, "maximum": 5 },
+        "open_time": { "type": "string", "description": "24h HH:MM" },
+        "close_time": { "type": "string", "description": "24h HH:MM" },
+        "indoor": { "type": "boolean" },
+        "heavy_indoor": { "type": "boolean" },
+        "must_see": { "type": "boolean" },
+        "meal_type": { "type": ["string", "null"], "enum": ["breakfast", "lunch", "dinner", null] },
+        "fixed_day": { "type": ["integer", "null"], "minimum": 1 },
+        "fixed_time": { "type": ["string", "null"], "description": "Optional locked start HH:MM" },
+        "neighborhood": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "source": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "candidatesInput": {
+      "type": "object",
+      "required": ["destination", "days", "candidates"],
+      "properties": {
+        "title": { "type": "string" },
+        "destination": { "type": "string" },
+        "start_date": { "type": "string", "description": "ISO date YYYY-MM-DD" },
+        "days": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "budget": { "type": ["number", "null"], "minimum": 0 },
+        "currency": { "type": "string", "default": "EUR" },
+        "pace": { "type": "string", "enum": ["relaxed", "balanced", "packed"], "default": "balanced" },
+        "prompt": { "type": "string" },
+        "themes": { "type": "array", "items": { "type": "string" } },
+        "timezone": { "type": "string" },
+        "hotel": { "$ref": "#/$defs/hotel" },
+        "booking_anchors": { "type": "object" },
+        "weather_forecast": { "type": "array", "items": { "$ref": "#/$defs/weatherDay" } },
+        "candidates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/candidatePoi" } }
+      }
+    },
+    "transitLeg": {
+      "type": "object",
+      "required": ["mode", "distance_km", "duration_mins"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["walk", "transit"] },
+        "distance_km": { "type": "number", "minimum": 0 },
+        "duration_mins": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "scheduledStop": {
+      "type": "object",
+      "required": ["name", "start_time", "end_time", "duration_min", "lat", "lon"],
+      "properties": {
+        "id": { "type": "string" },
+        "order": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "start_time": { "type": "string" },
+        "end_time": { "type": "string" },
+        "duration_min": { "type": "integer" },
+        "estimated_cost": { "type": "number" },
+        "rating": { "type": ["number", "null"] },
+        "open_time": { "type": ["string", "null"] },
+        "close_time": { "type": ["string", "null"] },
+        "indoor": { "type": "boolean" },
+        "heavy_indoor": { "type": "boolean" },
+        "must_see": { "type": "boolean" },
+        "meal_type": { "type": ["string", "null"] },
+        "is_meal": { "type": "boolean" },
+        "is_fixed": { "type": "boolean" },
+        "neighborhood": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "source": { "type": "string" },
+        "url": { "type": "string" },
+        "transit_from_previous": { "oneOf": [{ "$ref": "#/$defs/transitLeg" }, { "type": "null" }] }
+      }
+    },
+    "optimizedDay": {
+      "type": "object",
+      "required": ["day", "stops", "stats"],
+      "properties": {
+        "day": { "type": "integer", "minimum": 1 },
+        "date": { "type": ["string", "null"] },
+        "theme": { "type": "string" },
+        "weather": { "oneOf": [{ "$ref": "#/$defs/weatherDay" }, { "type": "null" }] },
+        "stops": { "type": "array", "items": { "$ref": "#/$defs/scheduledStop" } },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "stop_count": { "type": "integer" },
+            "walking_km": { "type": "number" },
+            "transit_km": { "type": "number" },
+            "total_distance_km": { "type": "number" },
+            "estimated_cost": { "type": "number" },
+            "zigzag_ratio": { "type": "number" },
+            "heavy_indoor_count": { "type": "integer" },
+            "meal_count": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "itineraryOutput": {
+      "type": "object",
+      "required": ["trip_id", "title", "destination", "days", "summary"],
+      "properties": {
+        "trip_id": { "type": "string" },
+        "mission_id": { "type": "string" },
+        "title": { "type": "string" },
+        "destination": { "type": "string" },
+        "start_date": { "type": ["string", "null"] },
+        "end_date": { "type": ["string", "null"] },
+        "currency": { "type": "string" },
+        "budget": { "type": ["number", "null"] },
+        "pace": { "type": "string" },
+        "prompt": { "type": "string" },
+        "themes": { "type": "array", "items": { "type": "string" } },
+        "timezone": { "type": ["string", "null"] },
+        "hotel": { "oneOf": [{ "$ref": "#/$defs/hotel" }, { "type": "null" }] },
+        "booking_anchors": { "type": "object" },
+        "days": { "type": "array", "items": { "$ref": "#/$defs/optimizedDay" } },
+        "summary": { "type": "object" },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "omitted_candidates": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}
