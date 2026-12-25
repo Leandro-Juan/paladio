@@ -372,9 +372,26 @@ export async function handleTripsRoutes(
   const url = req.nextUrl;
 
   // --- Global Saved Collections (/api/trips/saved-collections...) ---
+  const getSharedCollections = (): Array<Record<string, unknown>> => {
+    const shared = session.savedCollections;
+    const seen = new Set(shared.map((c) => String(c.id || '')));
+    const buckets = session.collectionsByTrip || {};
+    for (const bucketKey of Object.keys(buckets)) {
+      for (const col of buckets[bucketKey] || []) {
+        const cid = String(col.id || '');
+        if (cid && seen.has(cid)) continue;
+        if (cid) seen.add(cid);
+        shared.push(col);
+      }
+      delete buckets[bucketKey];
+    }
+    return shared;
+  };
+
   if (segments[0] === 'saved-collections') {
+    const sharedCols = getSharedCollections();
     if (segments.length === 1) {
-      if (method === 'GET') return jsonRes(session.savedCollections);
+      if (method === 'GET') return jsonRes(sharedCols);
       if (method === 'POST') {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const col = {
@@ -389,14 +406,14 @@ export async function handleTripsRoutes(
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
-        session.savedCollections.push(col);
+        sharedCols.push(col);
         return jsonRes(col, 201);
       }
     }
     const colId = segments[1];
-    const colIdx = session.savedCollections.findIndex((c) => c.id === colId);
+    const colIdx = sharedCols.findIndex((c) => c.id === colId);
     if (colIdx < 0) return errRes('Collection not found', 404);
-    const col = session.savedCollections[colIdx];
+    const col = sharedCols[colIdx];
 
     if (segments.length === 2) {
       if (method === 'PUT' || method === 'PATCH') {
@@ -616,11 +633,12 @@ export async function handleTripsRoutes(
         };
       });
 
-      // Collections
+      // Collections (merged into the shared cross-trip Demo Mode pool)
       const rawCols = Array.isArray(collections.collections)
         ? (collections.collections as Array<Record<string, unknown>>)
         : [];
-      session.collectionsByTrip[newTripId] = rawCols.map((col) => {
+      const sharedCols = getSharedCollections();
+      for (const col of rawCols) {
         const newColId = crypto.randomUUID();
         const rawItems = Array.isArray(col.items)
           ? (col.items as Array<Record<string, unknown>>)
@@ -635,7 +653,7 @@ export async function handleTripsRoutes(
           created_at: nowIso,
           poi: it.poi ?? null,
         }));
-        return {
+        sharedCols.push({
           id: newColId,
           trip_id: newTripId,
           trip_destination: destination,
@@ -648,8 +666,8 @@ export async function handleTripsRoutes(
           item_count: items.length,
           created_at: nowIso,
           updated_at: nowIso,
-        };
-      });
+        });
+      }
 
       session.revisionsByTrip[newTripId] = [
         {
@@ -1254,9 +1272,9 @@ export async function handleTripsRoutes(
     return null;
   }
 
-  // --- Trip Collections & Saved POIs Toggle ---
+  // --- Trip Collections & Saved POIs Toggle (shared across all trips & cities in Demo Mode) ---
   if (sub[0] === 'collections') {
-    const cols = session.collectionsByTrip[tripId] || [];
+    const cols = getSharedCollections();
     const tripItin = (trip.itinerary_data || {}) as Record<string, unknown>;
     if (sub.length === 1 && method === 'GET') return jsonRes(cols);
     if (sub.length === 1 && method === 'POST') {
@@ -1276,7 +1294,6 @@ export async function handleTripsRoutes(
         updated_at: new Date().toISOString(),
       };
       cols.push(col);
-      session.collectionsByTrip[tripId] = cols;
       return jsonRes(col, 201);
     }
     if (sub.length >= 2) {
@@ -1372,7 +1389,7 @@ export async function handleTripsRoutes(
     const poiId = decodeURIComponent(sub[1]);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const requestedColId = body.collection_id ? String(body.collection_id) : null;
-    const cols = session.collectionsByTrip[tripId] || [];
+    const cols = getSharedCollections();
     if (cols.length === 0) {
       cols.push({
         id: `${tripId}-col-fav`,
@@ -1385,7 +1402,6 @@ export async function handleTripsRoutes(
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
-      session.collectionsByTrip[tripId] = cols;
     }
     const primary = (requestedColId && cols.find((c) => String(c.id) === requestedColId)) || cols[0];
     const items = (primary.items as Array<Record<string, unknown>>) || [];

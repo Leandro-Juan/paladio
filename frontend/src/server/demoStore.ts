@@ -419,6 +419,20 @@ function buildFreshSession(sid: string, baseline: DemoSnapshotRaw, nextResetAt: 
   savedCollections[1].items_count = (savedCollections[1].items as unknown[]).length;
   savedCollections[1].item_count = savedCollections[1].items_count;
 
+  // Unify all trip & saved collections into one shared pool across trips and cities in Demo Mode
+  const seenCollectionIds = new Set(savedCollections.map((c) => String(c.id || '')));
+  for (const tripCols of Object.values(collectionsByTrip)) {
+    for (const col of tripCols) {
+      const cid = String(col.id || '');
+      if (cid && seenCollectionIds.has(cid)) continue;
+      if (cid) seenCollectionIds.add(cid);
+      savedCollections.push(col);
+    }
+  }
+  for (const key of Object.keys(collectionsByTrip)) {
+    delete collectionsByTrip[key];
+  }
+
   const demoUser = deepClone(baseline.demo_user);
   demoUser.username = 'Demo User';
   const prefs = (demoUser.preferences || {}) as Record<string, unknown>;

@@ -19,6 +19,7 @@ import type { WorkspaceContextData } from '@/components/trip-agent/types/agent';
 import { SaveToCollectionMenu } from './SaveToCollectionMenu';
 import { AddPoiModal } from './AddPoiModal';
 import { Modal } from '@/components/Modal';
+import { DemoFeatureGate } from '@/components/common/DemoFeatureGate';
 import { useTripCollections } from '@/hooks/useTripCollections';
 import { useTripTickets } from '@/hooks/useTripTickets';
 import { getApiBaseUrl, getAuthToken, downloadCityPoisApi, fetchCityPoisStatusApi } from '@/utils/api';
@@ -4340,6 +4341,7 @@ export function TripUnifiedSidebar({
 
                     {/* POI Database Download Card */}
                     {(isPoiDatabaseEmpty || (isDownloadingPois && (searchData?.city_total_pois || 0) === 0)) && (
+                      <DemoFeatureGate message="demo.locked_poi_database_city" borderRadius="14px">
                       <div
                         data-testid="poi-database-download-card"
                         style={{
@@ -4450,6 +4452,7 @@ export function TripUnifiedSidebar({
                           </div>
                         )}
                       </div>
+                      </DemoFeatureGate>
                     )}
 
                     {/* 5. Results List: Cards Styled like Reference Flight Cards */}

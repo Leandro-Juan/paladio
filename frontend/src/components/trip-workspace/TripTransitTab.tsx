@@ -9,6 +9,7 @@ import { getTripDayDate } from '@/utils/date';
 import { registerTransitLineColor } from '@/utils/transitColors';
 import type { SpatialCircleFilter } from './TripMapView';
 import { SpatialFilterCard } from './SpatialFilterCard';
+import { DemoFeatureGate } from '@/components/common/DemoFeatureGate';
 import {
   TripTransitDirectionsView,
   DirectionsRouteResult,
@@ -911,20 +912,39 @@ export function TripTransitTab({
 
       {/* Subview Content */}
       {subView === 'directions' ? (
-        <TripTransitDirectionsView
-          tripId={tripId}
-          destinationCity={destinationCity}
-          tripStartDate={tripStartDate}
-          selectedDay={selectedDay}
-          tripDays={tripDays}
-          hotel={hotel}
-          airport={airport}
-          activeMapPickField={activeMapPickField}
-          onStartMapPick={onStartMapPick}
-          onCancelMapPick={onCancelMapPick}
-          onRouteCalculated={onRouteCalculated}
-          onInspectPoi={onInspectPoi}
-        />
+        !['READY', 'EXPIRED', 'CHECKING'].includes(transitStatus) ? (
+          <DemoFeatureGate message="demo.locked_transit_city" borderRadius="12px">
+            <TripTransitDirectionsView
+              tripId={tripId}
+              destinationCity={destinationCity}
+              tripStartDate={tripStartDate}
+              selectedDay={selectedDay}
+              tripDays={tripDays}
+              hotel={hotel}
+              airport={airport}
+              activeMapPickField={activeMapPickField}
+              onStartMapPick={onStartMapPick}
+              onCancelMapPick={onCancelMapPick}
+              onRouteCalculated={onRouteCalculated}
+              onInspectPoi={onInspectPoi}
+            />
+          </DemoFeatureGate>
+        ) : (
+          <TripTransitDirectionsView
+            tripId={tripId}
+            destinationCity={destinationCity}
+            tripStartDate={tripStartDate}
+            selectedDay={selectedDay}
+            tripDays={tripDays}
+            hotel={hotel}
+            airport={airport}
+            activeMapPickField={activeMapPickField}
+            onStartMapPick={onStartMapPick}
+            onCancelMapPick={onCancelMapPick}
+            onRouteCalculated={onRouteCalculated}
+            onInspectPoi={onInspectPoi}
+          />
+        )
       ) : transitStatus === 'CHECKING' ? (
         <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
           <div style={{ fontSize: '13px', fontWeight: 500 }}>{t('transit.checking_availability')}</div>
@@ -942,6 +962,7 @@ export function TripTransitTab({
           </div>
         </div>
       ) : transitStatus === 'UNAVAILABLE' ? (
+        <DemoFeatureGate message="demo.locked_transit_city" borderRadius="12px">
         <div
           data-testid="transit-unavailable-card"
           style={{
@@ -1003,6 +1024,7 @@ export function TripTransitTab({
             {t('transit.feed_unavailable_btn')}
           </button>
         </div>
+        </DemoFeatureGate>
       ) : transitStatus === 'FAILED' ? (
         <div
           data-testid="transit-failed-card"
@@ -1060,6 +1082,7 @@ export function TripTransitTab({
           </button>
         </div>
       ) : !['READY', 'EXPIRED'].includes(transitStatus) ? (
+        <DemoFeatureGate message="demo.locked_transit_city" borderRadius="12px">
         <div style={{ padding: '24px 16px', borderRadius: '12px', border: '1px solid var(--color-border)', background: 'var(--color-surface-card)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
           <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'rgba(15, 76, 92, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-accent-primary)' }}>
             <CompassIcon size={24} />
@@ -1100,6 +1123,7 @@ export function TripTransitTab({
               : t('transit.download_city_gtfs', { city: destinationCity })}
           </button>
         </div>
+        </DemoFeatureGate>
       ) : isLoadingData ? (
         <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '12px' }}>
           {subView === 'nearby' ? t('transit.loading_nearby_stations') : t('transit.loading_network_lines')}
