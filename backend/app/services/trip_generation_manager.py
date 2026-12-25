@@ -33,6 +33,7 @@ _INTERRUPT_EVENTS = {
     "TRIP_OVERLAP_WARNING",
     "VERIFICATION_REQUIRED",
     "CLARIFICATION_NEEDED",
+    "REPAIR_APPROVAL_REQUIRED",
 }
 
 
@@ -310,39 +311,76 @@ class TripGenerationManager:
                 logger.debug("Dropped WS event due to full outbound queue")
 
         try:
-            import redis.asyncio as aioredis
+            from app.core.redis import get_redis
 
-            redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
             redis_payload = json.dumps(
                 {**event, "_origin_pid": _PROCESS_PID}, default=str
             )
-            client = aioredis.from_url(redis_url)
-            try:
-                await client.publish("paladio:events", redis_payload)
-            finally:
-                await client.aclose()
+            client = await get_redis()
+            await client.publish("paladio:events", redis_payload)
         except Exception as exc:
             logger.debug("Redis publish skipped for trip generation event: %s", exc)
 
+    async def _cleanup_thread_checkpoints(self, thread_id: str) -> None:
+        from app.swarm.checkpoint import delete_thread_checkpoints
+
+        checkpointer = getattr(self._app.state, "swarm_checkpointer", None) or getattr(
+            getattr(self._app.state, "graph", None), "checkpointer", None
+        )
+        await delete_thread_checkpoints(checkpointer, thread_id)
+
     async def reconcile_interrupted_jobs(self) -> int:
-        """Mark stale in-flight jobs as failed after a server restart."""
+        """Mark stale in-flight jobs as failed after a server restart.
+
+        When a durable PostgreSQL checkpointer is active, awaiting_input jobs whose
+        checkpoint still has pending tasks/interrupts are preserved for resumption.
+        """
         now = datetime.now(timezone.utc)
         updated_count = 0
+        cleanup_threads: list[str] = []
+        is_durable = bool(getattr(self._app.state, "swarm_checkpointer_durable", False))
+        graph = getattr(self._app.state, "graph", None)
+
         async with db_session_module.async_session() as session:
             stmt = select(TripGenerationJobModel).where(
                 TripGenerationJobModel.status.in_(["running", "awaiting_input"])
             )
             jobs = (await session.execute(stmt)).scalars().all()
             for job in jobs:
+                if job.status == "awaiting_input" and is_durable and graph is not None:
+                    try:
+                        snapshot = await graph.aget_state(
+                            {"configurable": {"thread_id": job.thread_id}}
+                        )
+                        if snapshot and (
+                            bool(getattr(snapshot, "next", None))
+                            or bool(getattr(snapshot, "tasks", None))
+                        ):
+                            logger.info(
+                                "Preserving durable awaiting_input trip job %s (thread=%s)",
+                                job.id,
+                                job.thread_id,
+                            )
+                            continue
+                    except Exception as exc:
+                        logger.warning(
+                            "Could not inspect checkpoint for awaiting_input job %s: %s",
+                            job.id,
+                            exc,
+                        )
                 job.status = "failed"
                 job.error_message = (
                     "Server restarted while trip generation was in progress."
                 )
                 job.completed_at = now
                 job.acknowledged = False
+                cleanup_threads.append(job.thread_id)
                 updated_count += 1
             if updated_count:
                 await session.commit()
+
+        for tid in cleanup_threads:
+            await self._cleanup_thread_checkpoints(tid)
         return updated_count
 
     async def start_job(
@@ -463,8 +501,10 @@ class TripGenerationManager:
             if job.status != "awaiting_input":
                 return "invalid_state", _job_to_dict(job)
 
-            is_abort = (
-                resume_data.get("abort") is True or resume_data.get("approved") is False
+            is_abort = resume_data.get("abort") is True or (
+                resume_data.get("approved") is False
+                and job.interrupt_type != "REPAIR_APPROVAL_REQUIRED"
+                and not resume_data.get("skip_repair")
             )
             if is_abort:
                 job.status = "cancelled"
@@ -476,6 +516,7 @@ class TripGenerationManager:
                 await session.commit()
                 await session.refresh(job)
                 job_dict = _job_to_dict(job)
+                await self._cleanup_thread_checkpoints(job.thread_id)
                 await self._publish_event(
                     {
                         "event": "TRIP_JOB_CANCELLED",
@@ -560,6 +601,7 @@ class TripGenerationManager:
         if active_task and not active_task.done():
             active_task.cancel()
 
+        await self._cleanup_thread_checkpoints(job_dict["thread_id"])
         await self._publish_event(
             {
                 "event": "TRIP_JOB_CANCELLED",
@@ -718,6 +760,7 @@ class TripGenerationManager:
                     )
                     err_list = [str(err) for err in raw_errors]
                     updated = await self._mark_aborted(job_id, err_list)
+                    await self._cleanup_thread_checkpoints(thread_id)
                     if updated:
                         await self._publish_event(
                             {
@@ -737,6 +780,7 @@ class TripGenerationManager:
                 if ev_name == "ERROR":
                     err_msg = ev_status or "Trip generation failed."
                     updated = await self._mark_failed(job_id, err_msg)
+                    await self._cleanup_thread_checkpoints(thread_id)
                     if updated:
                         await self._publish_event(
                             {
@@ -908,6 +952,7 @@ class TripGenerationManager:
                 await session.refresh(job)
                 completed_dict = _job_to_dict(job)
 
+            await self._cleanup_thread_checkpoints(thread_id)
             await self._publish_event(
                 {
                     "event": "TRIP_JOB_COMPLETED",
@@ -940,6 +985,7 @@ class TripGenerationManager:
             logger.exception("Trip generation job %s failed", job_id)
             err_msg = str(exc) or "Trip generation encountered an unexpected error."
             updated = await self._mark_failed(job_id, err_msg)
+            await self._cleanup_thread_checkpoints(thread_id)
             if updated:
                 await self._publish_event(
                     {
