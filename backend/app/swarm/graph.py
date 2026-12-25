@@ -2,7 +2,21 @@ import logging
 
 import httpx
 from app.schemas.itinerary import TravelConstraints
+from app.swarm.agents.day_narrator import (
+    dispatch_narrator,
+    merge_narratives_node,
+    narrate_day_node,
+    narrator_gate_node,
+)
+from app.swarm.agents.llm_prompt_analyzer import llm_prompt_analyzer_node
 from app.swarm.agents.prompt_analyzer import prompt_analyzer_node
+from app.swarm.agents.semantic_critic import (
+    apply_semantic_repairs_node,
+    dispatch_semantic_critic,
+    merge_semantic_critique_node,
+    semantic_critic_day_node,
+    semantic_critic_gate_node,
+)
 from app.swarm.agents.ticket_parser import ticket_parser_node
 from app.swarm.critic import (
     MAX_REFINEMENT_ITERATIONS,
@@ -22,7 +36,7 @@ from app.swarm.state import (
 )
 from app.use_cases.fetch_travel_context import FetchTravelContextUseCase
 from app.use_cases.optimize_daily_itinerary import OptimizeDailyItineraryUseCase
-from langgraph.graph import START, StateGraph
+from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import RetryPolicy
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
@@ -133,7 +147,7 @@ async def planner_optimize_node(
     return {"final_itinerary": final_itinerary}
 
 
-def create_swarm(checkpointer=None):
+def create_swarm(checkpointer=None, store=None):
     workflow = StateGraph(
         SwarmState,
         context_schema=SwarmContext,
@@ -155,6 +169,11 @@ def create_swarm(checkpointer=None):
         retry_policy=IO_RETRY_POLICY,
     )
     workflow.add_node(
+        "llm_prompt_analyzer",
+        llm_prompt_analyzer_node,
+        retry_policy=IO_RETRY_POLICY,
+    )
+    workflow.add_node(
         "planner_scrape",
         planner_scrape_node,
         retry_policy=IO_RETRY_POLICY,
@@ -167,18 +186,48 @@ def create_swarm(checkpointer=None):
         retry_policy=IO_RETRY_POLICY,
     )
     workflow.add_node("confirm_repair", confirm_repair_node)
+    # AI Deep Plan (Send() map-reduce semantic critic + reflection + narrator)
+    workflow.add_node("semantic_critic_gate", semantic_critic_gate_node)
+    workflow.add_node(
+        "semantic_critic_day",
+        semantic_critic_day_node,
+        retry_policy=IO_RETRY_POLICY,
+    )
+    workflow.add_node("merge_semantic_critique", merge_semantic_critique_node)
+    workflow.add_node("apply_semantic_repairs", apply_semantic_repairs_node)
+    workflow.add_node("narrator_gate", narrator_gate_node)
+    workflow.add_node(
+        "narrate_day",
+        narrate_day_node,
+        retry_policy=IO_RETRY_POLICY,
+    )
+    workflow.add_node("merge_narratives", merge_narratives_node)
 
     workflow.add_edge(START, "ticket_parser")
     workflow.add_edge("ticket_parser", "assemble_constraints")
     workflow.add_edge("assemble_constraints", "verify_constraints")
     workflow.add_edge("verify_constraints", "evaluate_guardrails")
-    workflow.add_edge("prompt_analyzer", "planner_scrape")
+    workflow.add_edge("prompt_analyzer", "llm_prompt_analyzer")
+    workflow.add_edge("llm_prompt_analyzer", "planner_scrape")
     workflow.add_edge("planner_scrape", "planner_optimize")
     workflow.add_edge("planner_optimize", "planner_critic")
+    workflow.add_conditional_edges(
+        "semantic_critic_gate",
+        dispatch_semantic_critic,
+        ["semantic_critic_day", "narrator_gate", END],
+    )
+    workflow.add_edge("semantic_critic_day", "merge_semantic_critique")
+    workflow.add_conditional_edges(
+        "narrator_gate",
+        dispatch_narrator,
+        ["narrate_day", "merge_narratives"],
+    )
+    workflow.add_edge("narrate_day", "merge_narratives")
+    workflow.add_edge("merge_narratives", END)
 
     if checkpointer is None:
         from langgraph.checkpoint.memory import MemorySaver
 
         checkpointer = MemorySaver()
 
-    return workflow.compile(checkpointer=checkpointer)
+    return workflow.compile(checkpointer=checkpointer, store=store)

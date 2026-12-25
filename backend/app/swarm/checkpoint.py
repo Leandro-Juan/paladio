@@ -7,6 +7,8 @@ from typing import Any
 import psycopg
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.store.memory import InMemoryStore
+from langgraph.store.postgres import AsyncPostgresStore
 from psycopg_pool import AsyncConnectionPool, PoolTimeout
 
 logger = logging.getLogger(__name__)
@@ -35,10 +37,10 @@ async def delete_thread_checkpoints(checkpointer: Any, thread_id: str) -> None:
 
 
 @asynccontextmanager
-async def swarm_checkpointer_lifespan(database_url: str | None = None):
-    """Yield (checkpointer, is_durable) backed by AsyncPostgresSaver when enabled."""
+async def swarm_persistence_lifespan(database_url: str | None = None):
+    """Yield (checkpointer, store, is_durable) backed by Postgres when enabled."""
     if os.getenv("SWARM_CHECKPOINTER", "").strip().lower() == "memory":
-        yield MemorySaver(), False
+        yield MemorySaver(), InMemoryStore(), False
         return
 
     import app.db.session as db_session_module
@@ -57,6 +59,8 @@ async def swarm_checkpointer_lifespan(database_url: str | None = None):
         opened = True
         saver = AsyncPostgresSaver(pool)
         await saver.setup()
+        store = AsyncPostgresStore(pool)
+        await store.setup()
     except (psycopg.Error, OSError, TimeoutError, PoolTimeout) as exc:
         if opened:
             try:
@@ -65,13 +69,14 @@ async def swarm_checkpointer_lifespan(database_url: str | None = None):
                 pass
         if os.getenv("TESTING") == "1" or "pytest" in sys.modules:
             logger.warning(
-                "Falling back to in-memory swarm checkpointer in test mode: %s", exc
+                "Falling back to in-memory swarm checkpointer/store in test mode: %s",
+                exc,
             )
-            yield MemorySaver(), False
+            yield MemorySaver(), InMemoryStore(), False
             return
         raise
 
     try:
-        yield saver, True
+        yield saver, store, True
     finally:
         await pool.close()

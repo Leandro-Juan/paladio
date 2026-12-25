@@ -7,9 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent import trip_agent_router
+from app.agent.graph import create_concierge_graph
 from app.api.auth import router as auth_router
 from app.api.calendar import router as calendar_router
 from app.api.currency import router as currency_router
+from app.api.guardian import router as guardian_router
 from app.api.locations import router as locations_router
 from app.api.market import router as market_router
 from app.api.pois import router as pois_router
@@ -23,8 +25,10 @@ from app.core.compression import TripJsonGZipMiddleware
 from app.infrastructure.scoring.hybrid_scorer import HybridSovereignScorer
 from app.services.trip_generation_manager import TripGenerationManager
 from app.services.updater_service import get_current_installed_version
-from app.swarm.checkpoint import swarm_checkpointer_lifespan
+from app.swarm.checkpoint import swarm_persistence_lifespan
 from app.swarm.graph import create_swarm
+from app.swarm.guardian import create_guardian_graph
+from app.swarm.reconciler import create_reconciler_graph
 
 try:
     from app.mcp import mcp_lifespan, mount_mcp_app
@@ -40,12 +44,18 @@ async def lifespan(app: FastAPI):
     # Initialize DB connections, LangGraph checkpointers, etc. here
     logger.info("Initializing Semantic Gateway Lifespan...")
     async with AsyncExitStack() as exit_stack:
-        checkpointer, is_durable = await exit_stack.enter_async_context(
-            swarm_checkpointer_lifespan()
+        checkpointer, store, is_durable = await exit_stack.enter_async_context(
+            swarm_persistence_lifespan()
         )
         app.state.swarm_checkpointer = checkpointer
+        app.state.swarm_store = store
         app.state.swarm_checkpointer_durable = is_durable
-        app.state.graph = create_swarm(checkpointer=checkpointer)
+        app.state.graph = create_swarm(checkpointer=checkpointer, store=store)
+        app.state.concierge_graph = create_concierge_graph(
+            checkpointer=checkpointer, store=store
+        )
+        app.state.guardian_graph = create_guardian_graph(checkpointer=checkpointer)
+        app.state.reconciler_graph = create_reconciler_graph(checkpointer=checkpointer)
 
         # Initialize Sovereign Hybrid Recommender in App State
         app.state.ml_model = HybridSovereignScorer()
@@ -231,6 +241,7 @@ app.include_router(transit_router, prefix="/api", tags=["transit"])
 app.include_router(calendar_router, prefix="/api/calendar", tags=["calendar"])
 app.include_router(weather_router, prefix="/api/weather", tags=["weather"])
 app.include_router(system_router, prefix="/api/system", tags=["system"])
+app.include_router(guardian_router, prefix="/api", tags=["guardian"])
 app.include_router(trip_agent_router)
 
 # Mount FastMCP server at /mcp

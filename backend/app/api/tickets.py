@@ -3,7 +3,7 @@ import logging
 import subprocess
 import zipfile
 from contextlib import suppress
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from anthropic import AnthropicError
@@ -50,6 +50,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
 )
@@ -404,3 +405,180 @@ async def delete_ticket_attachment(
 ):
     await delete_attachment(trip_id, ticket_id, attachment_id, current_user, session)
     return {"status": "success", "message": "Attachment deleted"}
+
+
+@router.post(
+    "/{trip_id}/documents/reconcile",
+    summary="Batch-upload travel documents for parallel LangGraph reconciliation",
+)
+async def reconcile_trip_documents(
+    trip_id: str,
+    request: Request,
+    files: Annotated[list[UploadFile], File(...)],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
+):
+    from app.core.access import TripAccessLevel, assert_trip_access
+    from app.db.session import async_session
+    from app.services.workflow_run_service import (
+        WorkflowRunService,
+        serialize_workflow_run,
+    )
+    from app.swarm.llm_gate import check_llm_agent_capability
+    from app.swarm.reconciler.state import ReconcilerContext
+
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+    await assert_trip_access(current_user, trip_id, TripAccessLevel.EDITOR, session)
+
+    if not files or len(files) > 10:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Upload between 1 and 10 documents per batch.",
+        )
+
+    docs_payload: list[dict[str, Any]] = []
+    for f in files:
+        content = await read_wallet_upload(f)
+        fname = f.filename or "document"
+        text_preview = ""
+        try:
+            text_preview = content.decode("utf-8", errors="ignore")
+        except Exception:
+            text_preview = ""
+        docs_payload.append(
+            {
+                "filename": fname,
+                "size": len(content),
+                "text": text_preview[:16000],
+            }
+        )
+
+    cap = await check_llm_agent_capability(session=session)
+    if not cap.available:
+        return {
+            "mode": "deterministic_fallback",
+            "reason": cap.reason,
+            "documents": [
+                {"filename": d["filename"], "size": d["size"]} for d in docs_payload
+            ],
+        }
+
+    graph = getattr(request.app.state, "reconciler_graph", None)
+    if graph is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Document reconciler graph is not initialized.",
+        )
+
+    existing_rows = await list_tickets(trip_id, current_user, session)
+    existing_dicts = [
+        {
+            "id": str(getattr(t, "id", "")),
+            "confirmation_code": getattr(t, "confirmation_code", None),
+        }
+        for t in (existing_rows or [])
+    ]
+
+    run = await WorkflowRunService.create_run(
+        session,
+        trip_id=trip_id,
+        user_id=current_user.id,
+        workflow_type="reconciler",
+        trigger_type="BATCH_UPLOAD",
+        summary=f"Reconciling {len(docs_payload)} uploaded document(s)...",
+    )
+    cfg = {"configurable": {"thread_id": run.thread_id}}
+    r_ctx = ReconcilerContext(session_factory=async_session, user=current_user)
+    res = await graph.ainvoke(
+        {
+            "run_id": run.id,
+            "trip_id": trip_id,
+            "user_id": current_user.id,
+            "documents": docs_payload,
+            "existing_tickets": existing_dicts,
+        },
+        config=cfg,
+        context=r_ctx,
+    )
+    diff = None
+    if isinstance(res, dict) and res.get("__interrupt__"):
+        diff = getattr(res["__interrupt__"][0], "value", None)
+    updated = await WorkflowRunService.get_run_for_trip(session, run.id, trip_id)
+    return {
+        "mode": "langgraph_reconciler",
+        "run": serialize_workflow_run(updated) if updated else {"id": run.id},
+        "diff": diff,
+    }
+
+
+@router.post(
+    "/{trip_id}/documents/reconcile/{run_id}/confirm",
+    summary="Confirm or dismiss a paused batch document reconciliation diff",
+)
+async def confirm_reconciled_documents(
+    trip_id: str,
+    run_id: str,
+    payload: dict[str, Any],
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
+):
+    from langgraph.types import Command
+
+    from app.core.access import TripAccessLevel, assert_trip_access
+    from app.db.session import async_session
+    from app.services.workflow_run_service import (
+        WorkflowRunService,
+        serialize_workflow_run,
+    )
+    from app.swarm.reconciler.state import ReconcilerContext
+
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+    await assert_trip_access(current_user, trip_id, TripAccessLevel.EDITOR, session)
+
+    run = await WorkflowRunService.get_run_for_trip(session, run_id, trip_id)
+    if run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reconciler run not found for this trip.",
+        )
+    if run.status != "awaiting_approval":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Reconciler run is not awaiting approval (status={run.status}).",
+        )
+
+    graph = getattr(request.app.state, "reconciler_graph", None)
+    if graph is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Document reconciler graph is not initialized.",
+        )
+
+    cfg = {"configurable": {"thread_id": run.thread_id}}
+    r_ctx = ReconcilerContext(session_factory=async_session, user=current_user)
+    resumed = await graph.ainvoke(
+        Command(
+            resume={
+                "action": payload.get("action", "confirm"),
+                "selected_item_ids": payload.get("selected_item_ids") or [],
+            }
+        ),
+        config=cfg,
+        context=r_ctx,
+    )
+    updated = await WorkflowRunService.get_run_for_trip(session, run_id, trip_id)
+    return {
+        "run": serialize_workflow_run(updated) if updated else {"id": run_id},
+        "result": (resumed or {}).get("commit_result")
+        if isinstance(resumed, dict)
+        else None,
+    }

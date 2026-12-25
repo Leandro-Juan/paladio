@@ -4794,5 +4794,28 @@
     "waypoint_drop_mode_title": "وضع إسقاط نقطة الارتكاز",
     "waypoint_fallback": "نقطة توقف",
     "website": "الموقع الإلكتروني"
+  },
+  "langgraph": {
+    "deep_plan_group_label": "Planning engine mode",
+    "mode_standard_fast": "Standard (Fast)",
+    "mode_ai_deep_plan": "AI Deep Plan",
+    "deep_plan_tooltip_ready": "Run parallel semantic critique, grounding checks, and day narratives after C++20 optimization.",
+    "deep_plan_tooltip_unavailable": "Configure an LLM in Settings to unlock AI Deep Plan.",
+    "deep_plan_hint_ready": "Using {provider} for semantic review and day narratives.",
+    "deep_plan_hint_unavailable": "Deterministic zero-LLM engine active. Configure an LLM in Settings to enable AI Deep Plan.",
+    "guardian_title": "Trip Guardian",
+    "guardian_default_headline": "Recovery options are ready for review.",
+    "guardian_dismiss": "Dismiss",
+    "guardian_apply_option": "Apply Option",
+    "guardian_walk_delta": "Walk: {mins}m",
+    "guardian_budget_delta": "Budget: {amount}",
+    "reconciler_title": "Batch Document Reconciliation",
+    "reconciler_dismiss": "Dismiss",
+    "reconciler_confirm": "Confirm & Import ({count})",
+    "concierge_mode_label": "Concierge (Multi-Agent)",
+    "concierge_mode_fast": "Fast",
+    "concierge_history": "History",
+    "concierge_rewind": "Rewind",
+    "concierge_no_checkpoints": "No saved checkpoints yet."
   }
 }

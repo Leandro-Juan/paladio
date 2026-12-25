@@ -135,7 +135,9 @@ def apply_repairs(
 
 async def planner_repair_node(
     state: SwarmState, runtime: Runtime[SwarmContext] | None = None
-) -> Command[Literal["planner_optimize", "confirm_repair", "__end__"]]:
+) -> Command[
+    Literal["planner_optimize", "confirm_repair", "semantic_critic_gate", "__end__"]
+]:
     """LangGraph node: Applies targeted repairs to daily POIs data and routes conditionally."""
     daily_pois = state.get("daily_pois_data") or []
     issues = state.get("critic_issues") or []
@@ -209,7 +211,7 @@ async def planner_repair_node(
                 "critic_issues": [],
                 "requires_human_approval": requires_approval,
             },
-            goto=END,
+            goto="semantic_critic_gate" if state.get("ai_deep_plan_active") else END,
         )
 
     if requires_approval and not ctx.auto_verify:

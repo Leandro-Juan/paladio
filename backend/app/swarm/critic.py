@@ -302,7 +302,7 @@ def evaluate_itinerary_quality(
 
 async def planner_critic_node(
     state: SwarmState,
-) -> Command[Literal["planner_repair", "__end__"]]:
+) -> Command[Literal["planner_repair", "semantic_critic_gate", "__end__"]]:
     """LangGraph node: Audits final itinerary, tracks best score monotonically, and routes."""
     final_itin = state.get("final_itinerary")
     constraints_dict = state.get("validated_itinerary") or {}
@@ -353,4 +353,6 @@ async def planner_critic_node(
         return Command(update=update, goto="planner_repair")
 
     update["final_itinerary"] = best_itin
+    if state.get("ai_deep_plan_active"):
+        return Command(update=update, goto="semantic_critic_gate")
     return Command(update=update, goto=END)

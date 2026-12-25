@@ -1,3 +1,4 @@
+import operator
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, TypedDict
 
@@ -18,6 +19,9 @@ class SwarmContext:
     test_data: dict[str, Any] | None = None
     existing_trips: list[dict[str, Any]] | None = None
     force_ticket_parse: bool = False
+    ai_deep_plan: bool = False
+    llm_available: bool = False
+    max_semantic_refinements: int = 2
 
 
 def resolve_swarm_context(runtime: Runtime[SwarmContext] | None) -> SwarmContext:
@@ -49,6 +53,7 @@ class SwarmInput(TypedDict, total=False):
     trip_id: str | None
     participants: list[dict[str, Any]] | None
     taste_profile: dict[str, Any] | None
+    ai_deep_plan: bool | None
 
 
 class SwarmState(SwarmInput, total=False):
@@ -70,6 +75,13 @@ class SwarmState(SwarmInput, total=False):
     requires_human_approval: bool | None
     pending_repaired_pois: list[Any] | None
     repair_summary: dict[str, Any] | None
+    ai_deep_plan_active: bool | None
+    clarification_asked: bool | None
+    vibe_notes: str | None
+    semantic_critic_findings: Annotated[list[dict[str, Any]], operator.add]
+    semantic_refinement_iteration: int | None
+    semantic_repairs_applied: list[dict[str, Any]] | None
+    day_narratives: Annotated[list[dict[str, Any]], operator.add]
 
 
 class SwarmOutput(TypedDict, total=False):
@@ -86,3 +98,6 @@ class SwarmOutput(TypedDict, total=False):
     verification_completed: bool | None
     outbound_flight: dict[str, Any] | None
     return_flight: dict[str, Any] | None
+    ai_deep_plan_active: bool | None
+    semantic_critic_findings: list[dict[str, Any]] | None
+    day_narratives: list[dict[str, Any]] | None

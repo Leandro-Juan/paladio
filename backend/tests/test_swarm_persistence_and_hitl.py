@@ -12,7 +12,7 @@ from app.services.trip_generation_manager import TripGenerationManager
 from app.swarm.checkpoint import (
     delete_thread_checkpoints,
     normalize_postgres_checkpoint_url,
-    swarm_checkpointer_lifespan,
+    swarm_persistence_lifespan,
 )
 from app.swarm.critic import CriticIssue, CriticIssueType
 from app.swarm.graph import create_swarm
@@ -106,7 +106,7 @@ async def test_async_postgres_saver_persists_interrupt_across_graph_instances():
         wf.add_edge("prompt_analyzer", END)
         return wf.compile(checkpointer=checkpointer)
 
-    async with swarm_checkpointer_lifespan(dsn) as (saver, is_durable):
+    async with swarm_persistence_lifespan(dsn) as (saver, _store, is_durable):
         if not is_durable:
             pytest.skip(f"PostgreSQL not reachable at {pg_host}:5432")
 

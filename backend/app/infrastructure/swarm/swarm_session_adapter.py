@@ -142,6 +142,8 @@ class SwarmSessionAdapter(ISwarmSession):
             test_data=data.get("test_data"),
             existing_trips=data.get("existing_trips"),
             force_ticket_parse=bool(data.get("force_ticket_parse", False)),
+            ai_deep_plan=bool(data.get("ai_deep_plan", False)),
+            llm_available=bool(data.get("llm_available", False)),
         )
 
         if action == "resume":
@@ -197,6 +199,16 @@ class SwarmSessionAdapter(ISwarmSession):
                 ):
                     yield {
                         "event": "REPAIR_APPROVAL_REQUIRED",
+                        "status": "awaiting_input",
+                        "data": question,
+                        "thread_id": thread_id,
+                    }
+                elif (
+                    isinstance(question, dict)
+                    and question.get("type") == "CLARIFICATION_REQUIRED"
+                ):
+                    yield {
+                        "event": "CLARIFICATION_REQUIRED",
                         "status": "awaiting_input",
                         "data": question,
                         "thread_id": thread_id,
@@ -315,6 +327,26 @@ class SwarmSessionAdapter(ISwarmSession):
                             "data": "Applying approved itinerary repair...",
                         }
 
+                elif node_name == "merge_narratives":
+                    final_itinerary = state_update.get("final_itinerary")
+                    if (
+                        isinstance(final_itinerary, dict)
+                        and "error" not in final_itinerary
+                    ):
+                        latest_itinerary = final_itinerary
+                        yield {
+                            "event": "GENERATING_NARRATIVES",
+                            "status": "completed",
+                            "data": "Editorial day summaries attached.",
+                        }
+
+                elif node_name == "merge_semantic_critique":
+                    yield {
+                        "event": "SEMANTIC_CRITIQUE",
+                        "status": "completed",
+                        "data": "Semantic realism audit complete.",
+                    }
+
                 elif node_name == "planner_repair":
                     final_itinerary = state_update.get("final_itinerary")
                     if (
@@ -347,6 +379,7 @@ class SwarmSessionAdapter(ISwarmSession):
             "participants": data.get("participants"),
             "booking_anchors": None,
             "booking_text": None,
+            "ai_deep_plan": bool(data.get("ai_deep_plan", False)),
         }
         if data.get("taste_profile") is not None:
             initial_state["taste_profile"] = data["taste_profile"]

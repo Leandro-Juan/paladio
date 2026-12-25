@@ -272,8 +272,10 @@ export function renderMarkdownContent(
   const parseInlineTokens = (rawText: string, linePrefix: string | number): React.ReactNode[] => {
     if (!rawText) return [];
 
-    // Clean stray trailing asterisk after colons (e.g. "Location:*" -> "Location:")
-    let sanitized = rawText.replace(/(\b[A-Za-z0-9_'\s]{1,30}:)\*/g, '$1');
+    // Normalize accidental double-backtick inline code spans (e.g. `` `09:00` `` -> `09:00`)
+    let sanitized = rawText.replace(/``\s*`?([^`]+?)`?\s*``/g, '`$1`');
+    // Clean stray single trailing asterisk after colons without breaking **Bold:**
+    sanitized = sanitized.replace(/(^|\s)([A-Za-z0-9_'\s]{1,30}:)\*(?!\*)/g, '$1$2');
     // Clean any stray literal bullet in inline text
     sanitized = sanitized.replace(/^•\s*/, '');
 
@@ -399,6 +401,16 @@ export function renderMarkdownContent(
       return <div key={i} style={{ minHeight: '8px' }} />;
     }
 
+    // Markdown heading: e.g. "### Day 1 Overview"
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+    if (headingMatch) {
+      return (
+        <div key={i} className={styles.mdHeading}>
+          {parseInlineTokens(headingMatch[2], i)}
+        </div>
+      );
+    }
+
     // Numbered list item: e.g. "1. Place Name" or "  2.  Tokyo Ramen"
     const numberMatch = line.match(/^(\s*)(\d+)\.\s+(.*)$/);
     if (numberMatch) {
@@ -412,8 +424,8 @@ export function renderMarkdownContent(
       );
     }
 
-    // Bullet list item: e.g. "- Item", "* Item", "• Item", "+ Item"
-    const bulletMatch = line.match(/^(\s*)[*\-•+◦]\s*(.*)$/);
+    // Bullet list item: require whitespace after *, -, + so **Bold** is never stripped
+    const bulletMatch = line.match(/^(\s*)(?:[*\-+]\s+|[•◦]\s*)(.*)$/);
     if (bulletMatch) {
       const content = bulletMatch[2];
       return (
