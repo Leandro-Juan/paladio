@@ -278,6 +278,7 @@ Then ask things like _"Check my Kyoto trip for tight transfers or missing meals"
 - **GitHub Wiki:** [github.com/Leandro-Juan/paladio/wiki](https://github.com/Leandro-Juan/paladio/wiki)
 - **In-App Help Center:** Available at `/help` inside any running instance (22 guides across 10 languages)
 - **Standalone Route Solver:** [`Leandro-Juan/paladio-core`](https://github.com/Leandro-Juan/paladio-core) (Apache-2.0, mirrored from [`cpp_core/`](./cpp_core/))
+- **Standalone Agent Skill (`paladio-trip-planner`):** [`skills/paladio-trip-planner/`](./skills/paladio-trip-planner/) (Apache-2.0) — installable in Claude Code, Cursor, Codex, and Agensi.io. Download `paladio-trip-planner.zip` from [GitHub Releases](https://github.com/Leandro-Juan/paladio/releases) (or run `python3 scripts/package_skill.py`) to plan optimized trips with an interactive HTML workspace, A4 PDF dossier, `.ics` calendar, and importable `.trip` archive.
 
 ## Contributing, License & Contact
 
