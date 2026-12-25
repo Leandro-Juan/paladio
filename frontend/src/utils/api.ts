@@ -968,6 +968,9 @@ export interface TripGenerationInterruptPayload {
   constraints?: Record<string, unknown>;
   booking_anchors?: Record<string, unknown>;
   variant?: string;
+  iteration?: number;
+  issues?: Array<{ issue_type?: string; day_index?: number; details?: string }>;
+  current_objective_j?: number;
 }
 
 export interface TripGenerationJob {

@@ -166,6 +166,10 @@ def test_repair_relocates_sight_on_overloaded_day():
 
 @pytest.mark.asyncio
 async def test_repair_terminates_and_increments_iteration():
+    from app.swarm.state import SwarmContext
+    from langgraph.graph import END
+    from langgraph.runtime import Runtime
+
     daily_pois = [[{"name": "Hotel", "category": "HOTEL"}]]
     state = {
         "daily_pois_data": daily_pois,
@@ -173,7 +177,8 @@ async def test_repair_terminates_and_increments_iteration():
         "refinement_iteration": 2,
     }
 
-    result = await planner_repair_node(state, {})
+    result = await planner_repair_node(state, Runtime(context=SwarmContext()))
 
-    assert result["refinement_iteration"] == 3
-    assert result["critic_issues"] == []
+    assert result.goto == END
+    assert result.update["refinement_iteration"] == 3
+    assert result.update["critic_issues"] == []

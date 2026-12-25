@@ -63,6 +63,10 @@ app.conf.update(
             "task": "app.tasks.retrain_taste_profiles_task",
             "schedule": crontab(hour=4, minute=0),  # Daily at 04:00 UTC
         },
+        "guardian-check-active-trips": {
+            "task": "app.tasks.guardian_check_active_trips_task",
+            "schedule": 21600.0,  # every 6 hours (skips zero-LLM / non-opted-in users)
+        },
     },
 )
 

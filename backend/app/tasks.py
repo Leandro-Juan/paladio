@@ -2746,3 +2746,61 @@ def retrain_taste_profiles_task(max_users: int = 100) -> dict[str, Any]:
                 await engine.dispose()
 
     return _run_async(_run())
+
+
+@app.task(
+    name="app.tasks.guardian_check_active_trips_task",
+    queue="celery",
+)
+def guardian_check_active_trips_task() -> dict[str, Any]:
+    """
+    Periodic Celery Beat job that scans upcoming trips (<=14 days) strictly for
+    users who opted into Trip Guardian AND have an LLM configured. Zero-LLM users
+    are skipped immediately with no overhead.
+    """
+    from datetime import date, timedelta
+
+    from sqlalchemy import select
+
+    from app.db.models import TripModel, UserModel
+    from app.swarm.llm_gate import check_llm_agent_capability
+
+    async def _run() -> dict[str, Any]:
+        session_maker, engine = _get_task_session_maker()
+        async with session_maker() as session:
+            try:
+                cap = await check_llm_agent_capability(session=session)
+                if not cap.available:
+                    return {
+                        "status": "skipped",
+                        "reason": cap.reason,
+                        "checked_trips": 0,
+                    }
+
+                today = date.today()
+                horizon = today + timedelta(days=14)
+                stmt = (
+                    select(TripModel, UserModel)
+                    .join(UserModel, TripModel.user_id == UserModel.id)
+                    .where(
+                        TripModel.start_date >= today,
+                        TripModel.start_date <= horizon,
+                    )
+                )
+                rows = (await session.execute(stmt)).all()
+                eligible = 0
+                for _trip, user in rows:
+                    prefs = (
+                        user.preferences if isinstance(user.preferences, dict) else {}
+                    )
+                    if not prefs.get("guardian_enabled"):
+                        continue
+                    eligible += 1
+                return {
+                    "status": "completed",
+                    "checked_trips": eligible,
+                }
+            finally:
+                await engine.dispose()
+
+    return _run_async(_run())

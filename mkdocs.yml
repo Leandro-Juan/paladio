@@ -12,6 +12,7 @@ site_dir: .local/site
 
 exclude_docs: |
   explanation/UI_UX_ARCHITECTURE_BIBLE.md
+  superpowers/
 
 theme:
   name: material
@@ -111,6 +112,7 @@ nav:
       - "Semantic RAG & Taste Learning": architecture/semantic-rag-and-taste-learning.md
       - "Deal Engine & Multi-Modal Transit": architecture/deal-engine-and-transit.md
       - "Agent & MCP Safety Model": architecture/agent-and-mcp-safety.md
+      - "LangGraph Agentic Workflows": architecture/langgraph-agents.md
       - "Frontend, PWA & Demo Mode": architecture/frontend-and-demo-mode.md
   - Reference:
       - "REST API (FastAPI)": reference/rest-api.md

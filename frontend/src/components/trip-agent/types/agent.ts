@@ -1,11 +1,13 @@
 export type ServerEventType =
   | 'history'
   | 'turn_started'
+  | 'agent_stage'
   | 'token'
   | 'tool_call'
   | 'tool_result'
   | 'proposal'
   | 'trip_updated'
+  | 'checkpoints'
   | 'warning'
   | 'error'
   | 'turn_done';
@@ -16,7 +18,9 @@ export type ClientMessageType =
   | 'reject'
   | 'cancel'
   | 'undo'
-  | 'clear';
+  | 'clear'
+  | 'list_checkpoints'
+  | 'rewind';
 
 export interface AgentChangeSet {
   revision?: number;
@@ -96,6 +100,16 @@ export interface AgentServerEvent {
   code?: string;
   final_text?: string;
   tools_called?: string[];
+  specialist?: string;
+  stage_summary?: string;
+  checkpoints?: Array<{
+    checkpoint_id?: string;
+    created_at?: string | null;
+    user_message?: string;
+    last_revision?: number | null;
+    active_specialist?: string | null;
+    tools_called?: string[];
+  }>;
 }
 
 export interface AgentClientMessage {
@@ -105,6 +119,8 @@ export interface AgentClientMessage {
   ui_context?: WorkspaceContextData;
   undo_token?: string;
   revision?: number;
+  mode?: 'concierge' | 'fast';
+  checkpoint_id?: string;
 }
 
 export interface ToolCallItem {

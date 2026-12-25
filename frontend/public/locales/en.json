@@ -1989,7 +1989,12 @@
     "verification_title": "[CONSTRAINTS VERIFICATION] REVIEW TRIP PARAMETERS",
     "verified_hotel_location": "Verified Hotel Location",
     "view_map": "View Map",
-    "you_badge": "You"
+    "you_badge": "You",
+    "repair_approval_title": "[REPAIR APPROVAL] REVIEW SCHEDULE REFINEMENT",
+    "repair_approval_message": "The realism audit flagged schedule issues. Apply the proposed repair pass or keep the current itinerary?",
+    "repair_approval_confirm": "APPLY REPAIR",
+    "repair_approval_keep_current": "KEEP CURRENT ITINERARY",
+    "repair_approval_issues_label": "FLAGGED SCHEDULE ISSUES:"
   },
   "errors": {
     "action_failed": "The requested action could not be completed.",
@@ -4790,5 +4795,28 @@
     "waypoint_drop_mode_title": "Waypoint Drop Mode",
     "waypoint_fallback": "Waypoint",
     "website": "Website"
+  },
+  "langgraph": {
+    "deep_plan_group_label": "Planning engine mode",
+    "mode_standard_fast": "Standard (Fast)",
+    "mode_ai_deep_plan": "AI Deep Plan",
+    "deep_plan_tooltip_ready": "Run parallel semantic critique, grounding checks, and day narratives after C++20 optimization.",
+    "deep_plan_tooltip_unavailable": "Configure an LLM in Settings to unlock AI Deep Plan.",
+    "deep_plan_hint_ready": "Using {provider} for semantic review and day narratives.",
+    "deep_plan_hint_unavailable": "Deterministic zero-LLM engine active. Configure an LLM in Settings to enable AI Deep Plan.",
+    "guardian_title": "Trip Guardian",
+    "guardian_default_headline": "Recovery options are ready for review.",
+    "guardian_dismiss": "Dismiss",
+    "guardian_apply_option": "Apply Option",
+    "guardian_walk_delta": "Walk: {mins}m",
+    "guardian_budget_delta": "Budget: {amount}",
+    "reconciler_title": "Batch Document Reconciliation",
+    "reconciler_dismiss": "Dismiss",
+    "reconciler_confirm": "Confirm & Import ({count})",
+    "concierge_mode_label": "Concierge (Multi-Agent)",
+    "concierge_mode_fast": "Fast",
+    "concierge_history": "History",
+    "concierge_rewind": "Rewind",
+    "concierge_no_checkpoints": "No saved checkpoints yet."
   }
 }

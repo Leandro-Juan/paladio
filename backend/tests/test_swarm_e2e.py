@@ -7,7 +7,8 @@ from langchain_core.messages import HumanMessage
 
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 
-from app.swarm.graph import graph
+from app.swarm.graph import create_swarm
+from app.swarm.state import SwarmContext
 
 
 @pytest.mark.asyncio
@@ -40,18 +41,16 @@ async def test_full_trip_generation():
             ],
         },
         "messages": [HumanMessage(content=prompt)],
-        "auto_verify": True,
-        "error_count": 0,
     }
 
-    config = {
-        "configurable": {
-            "thread_id": "test_offline_e2e",
-            "user_id": "test_offline_user",
-            "engine": MagicMock(),
-            "travel_data_provider": MagicMock(),
-        }
-    }
+    graph = create_swarm()
+    config = {"configurable": {"thread_id": "test_offline_e2e"}}
+    context = SwarmContext(
+        user_id="test_offline_user",
+        engine=MagicMock(),
+        travel_data_provider=MagicMock(),
+        auto_verify=True,
+    )
 
     offline_error = AssertionError(
         "Offline trip generation must not invoke LLM or network"
@@ -91,7 +90,7 @@ async def test_full_trip_generation():
             },
         ),
     ):
-        final_state = await graph.ainvoke(state, config=config)
+        final_state = await graph.ainvoke(state, config=config, context=context)
 
     assert final_state.get("booking_anchors") is not None
     assert final_state["booking_anchors"]["outbound_flight"]["origin_iata"] == "LHR"

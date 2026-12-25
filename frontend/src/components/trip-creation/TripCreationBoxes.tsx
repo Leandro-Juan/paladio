@@ -31,6 +31,8 @@ import { FlagIcon } from '@/components/trip-workspace/costs/FlagIcon';
 import { getCurrencyInfo, CurrencyInfo } from '@/utils/currencyResolver';
 import { ParticipantsManager, SelectedParticipant } from './ParticipantsManager';
 import { PhotoUploadModal } from './PhotoUploadModal';
+import { DeepPlanToggle } from './DeepPlanToggle';
+import { useLlmCapabilities } from '@/hooks/useLlmCapabilities';
 import { DemoLockedButton } from '@/components/common/DemoFeatureGate';
 
 interface TripCreationBoxesProps {
@@ -127,6 +129,9 @@ export function TripCreationBoxes({
   } = draft;
 
   const systemCurrency = (currentUser?.preferences?.default_currency as string) || 'EUR';
+  const { capabilities: llmCaps } = useLlmCapabilities();
+  const [aiDeepPlanChoice, setAiDeepPlanChoice] = useState<boolean | null>(null);
+  const aiDeepPlan = aiDeepPlanChoice ?? llmCaps.available;
 
   // Initialize organizer from logged-in user
   useEffect(() => {
@@ -713,6 +718,7 @@ export function TripCreationBoxes({
       meals,
       accommodation: hotelArea.trim() || undefined,
       hotel: hotelPayload,
+      ai_deep_plan: aiDeepPlan && llmCaps.available,
       manual_constraints: {
         plan_mode: 'estimated',
         title: tripTitle.trim() || t('engine.trip_to_destination', { destination: destination.trim() }),
@@ -1385,9 +1391,16 @@ export function TripCreationBoxes({
                   tooltip={t('demo.locked_engine_create')}
                 />
               ) : selectedMode === 'personalized' ? (
-                <button
-                  type="button"
-                  onClick={handlePersonalizedSubmit}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
+                  <DeepPlanToggle
+                    value={aiDeepPlan}
+                    onChange={setAiDeepPlanChoice}
+                    llmAvailable={llmCaps.available}
+                    providerLabel={llmCaps.provider}
+                  />
+                  <button
+                    type="button"
+                    onClick={handlePersonalizedSubmit}
                   disabled={disabled}
                   style={{
                     width: '100%',
@@ -1412,6 +1425,7 @@ export function TripCreationBoxes({
                   <span>{t('engine.generate_sovereign_trip_plan')}</span>
                   <ArrowRightIcon size={14} />
                 </button>
+                </div>
               ) : (
                 <button
                   type="button"

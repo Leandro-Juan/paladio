@@ -33,3 +33,14 @@ Follow these steps to work safely with the assistant:
 2. Ask a question or request a schedule change (for example, `What issues does Day 2 have?` or `Rebalance stops so Day 3 has less walking`).
 3. Review any **CONFIRMATION REQUIRED** `ProposalCard` diff carefully before clicking **Approve Change** or **Reject**.
 4. Click **Undo** on the post-mutation `ChangeToast` (or ask the agent to `undo_last_change`) if you want to revert immediately, or click **Clear Chat History** to reset the Redis conversation buffer (`paladio:agent:session:{trip_id}:{user_id}`).
+
+## Opt-in LangGraph agentic modes
+
+When an LLM provider is configured (`GET /api/system/llm-capabilities` returns `"available": true`), Paladio unlocks four additional workflows while keeping zero-LLM mode fully intact:
+
+- **AI Deep Plan (`/engine`)**: Above the **Generate Sovereign Trip Plan** button, the **Standard (Fast)** / **AI Deep Plan** segmented toggle adds nuanced intent analysis (with one-time clarification prompts if contradictions exist), parallel day-by-day semantic critique grounded to real candidate POIs, and localized day narratives.
+- **Concierge (Multi-Agent) & History / Rewind (`Plan -> Agent`)**: Switch between **Concierge (Multi-Agent)** and **Fast** using the gliding pill toggle. Concierge delegates across scoped Itinerary, Transit & Weather, Budget, and Bookings specialists, validates mutations automatically, remembers durable preferences across trips, and lets you inspect or **Rewind** prior checkpoints from the **History** timeline card (`Esc` closes).
+- **Proactive Trip Guardian (Trip Workspace)**: For upcoming trips with Guardian enabled (or triggered via `POST /api/trips/{trip_id}/guardian/scan`), Paladio computes parallel recovery options (indoor swap, day swap, deal rebalance) and surfaces a **Trip Guardian** banner with **Apply Option** and **Dismiss** controls.
+- **Batch Document Reconciliation (Wallet API)**: Upload 1–10 bookings or receipts at once to `POST /api/trips/{trip_id}/documents/reconcile` to extract items in parallel, flag duplicate PNRs or flight/hotel date mismatches, and confirm selected entries in a single batch review diff (`BatchReconcileDiff`).
+
+For full architecture diagrams, primitives, and benchmark metrics, see [LangGraph Agentic Workflows](../architecture/langgraph-agents.md).

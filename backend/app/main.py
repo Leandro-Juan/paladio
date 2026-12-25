@@ -7,9 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent import trip_agent_router
+from app.agent.graph import create_concierge_graph
 from app.api.auth import router as auth_router
 from app.api.calendar import router as calendar_router
 from app.api.currency import router as currency_router
+from app.api.guardian import router as guardian_router
 from app.api.locations import router as locations_router
 from app.api.market import router as market_router
 from app.api.pois import router as pois_router
@@ -23,7 +25,10 @@ from app.core.compression import TripJsonGZipMiddleware
 from app.infrastructure.scoring.hybrid_scorer import HybridSovereignScorer
 from app.services.trip_generation_manager import TripGenerationManager
 from app.services.updater_service import get_current_installed_version
+from app.swarm.checkpoint import swarm_persistence_lifespan
 from app.swarm.graph import create_swarm
+from app.swarm.guardian import create_guardian_graph
+from app.swarm.reconciler import create_reconciler_graph
 
 try:
     from app.mcp import mcp_lifespan, mount_mcp_app
@@ -38,127 +43,139 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     # Initialize DB connections, LangGraph checkpointers, etc. here
     logger.info("Initializing Semantic Gateway Lifespan...")
-    app.state.graph = create_swarm()
-
-    # Initialize Sovereign Hybrid Recommender in App State
-    app.state.ml_model = HybridSovereignScorer()
-    app.state.ml_params = app.state.ml_model.init_params()
-
-    # Dynamically fetch live currency exchange rates
-    try:
-        from app.engine.currency import fetch_live_rates
-
-        rates = await fetch_live_rates("USD")
-        app.state.exchange_rate_usd_eur = rates.get("EUR", 1.0)
-        logger.info(
-            f"Dynamically initialized USD to EUR rate: {app.state.exchange_rate_usd_eur}"
-        )
-    except Exception as e:
-        import asyncio
-
-        if isinstance(e, asyncio.CancelledError):
-            raise
-    # Dynamically initialize POI price catalog and city currencies from PostgreSQL
-    try:
-        from app.db.session import async_session
-        from app.services.poi_pricing_service import PoiPricingService
-
-        async with async_session() as db_session:
-            await PoiPricingService.load_catalog_from_db(db_session)
-        logger.info(
-            "Dynamically initialized POI price catalog and city currencies from PostgreSQL"
-        )
-    except (
-        SQLAlchemyError,
-        OSError,
-        ValueError,
-        TypeError,
-        RuntimeError,
-        ImportError,
-    ) as e:
-        logger.warning(f"Could not initialize catalog from DB on startup: {e}")
-
-    # Dynamically initialize active LLM & Embedding configurations from PostgreSQL
-    try:
-        from app.db.session import async_session
-        from app.services.embedding_service import EmbeddingService
-        from app.services.llm_service import LLMService
-
-        async with async_session() as db_session:
-            active_llm_cfg = await LLMService.get_config_from_db(db_session)
-            active_embed_cfg = await EmbeddingService.get_config_from_db(db_session)
-        logger.info(
-            f"Dynamically initialized LLM Service: {active_llm_cfg.provider} / {active_llm_cfg.model}"
-        )
-        logger.info(
-            f"Dynamically initialized Embedding Service: {active_embed_cfg.provider} / {active_embed_cfg.model}"
-        )
-    except (
-        SQLAlchemyError,
-        OSError,
-        ValueError,
-        TypeError,
-        RuntimeError,
-        ImportError,
-    ) as e:
-        logger.warning(
-            f"Could not initialize LLM/Embedding configuration from DB on startup: {e}"
-        )
-
-    # Dynamically initialize external API secrets from PostgreSQL
-    try:
-        from sqlalchemy import select
-
-        from app.db.models import SystemConfigModel
-        from app.db.session import async_session
-        from app.engine.market.config import set_runtime_aviasales_token
-
-        async with async_session() as db_session:
-            res = await db_session.execute(
-                select(SystemConfigModel).where(SystemConfigModel.key == "secrets")
-            )
-            rec = res.scalar_one_or_none()
-            if rec and isinstance(rec.value, dict):
-                av_token = rec.value.get("aviasales", {}).get("token")
-                if av_token is not None:
-                    set_runtime_aviasales_token(av_token)
-                    logger.info(
-                        "Dynamically initialized Aviasales API token from database"
-                    )
-    except (
-        SQLAlchemyError,
-        OSError,
-        ValueError,
-        TypeError,
-        AttributeError,
-        RuntimeError,
-        ImportError,
-    ) as e:
-        logger.warning(f"Could not initialize secrets from DB on startup: {e}")
-
-    app.state.trip_generation_manager = TripGenerationManager(app)
-    try:
-        reconciled = (
-            await app.state.trip_generation_manager.reconcile_interrupted_jobs()
-        )
-        if reconciled:
-            logger.info(
-                f"Reconciled {reconciled} interrupted trip generation job(s) on startup"
-            )
-    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
-        logger.warning(f"Could not reconcile interrupted trip generation jobs: {e}")
-
     async with AsyncExitStack() as exit_stack:
+        checkpointer, store, is_durable = await exit_stack.enter_async_context(
+            swarm_persistence_lifespan()
+        )
+        app.state.swarm_checkpointer = checkpointer
+        app.state.swarm_store = store
+        app.state.swarm_checkpointer_durable = is_durable
+        app.state.graph = create_swarm(checkpointer=checkpointer, store=store)
+        app.state.concierge_graph = create_concierge_graph(
+            checkpointer=checkpointer, store=store
+        )
+        app.state.guardian_graph = create_guardian_graph(checkpointer=checkpointer)
+        app.state.reconciler_graph = create_reconciler_graph(checkpointer=checkpointer)
+
+        # Initialize Sovereign Hybrid Recommender in App State
+        app.state.ml_model = HybridSovereignScorer()
+        app.state.ml_params = app.state.ml_model.init_params()
+
+        # Dynamically fetch live currency exchange rates
+        try:
+            from app.engine.currency import fetch_live_rates
+
+            rates = await fetch_live_rates("USD")
+            app.state.exchange_rate_usd_eur = rates.get("EUR", 1.0)
+            logger.info(
+                f"Dynamically initialized USD to EUR rate: {app.state.exchange_rate_usd_eur}"
+            )
+        except Exception as e:
+            import asyncio
+
+            if isinstance(e, asyncio.CancelledError):
+                raise
+        # Dynamically initialize POI price catalog and city currencies from PostgreSQL
+        try:
+            from app.db.session import async_session
+            from app.services.poi_pricing_service import PoiPricingService
+
+            async with async_session() as db_session:
+                await PoiPricingService.load_catalog_from_db(db_session)
+            logger.info(
+                "Dynamically initialized POI price catalog and city currencies from PostgreSQL"
+            )
+        except (
+            SQLAlchemyError,
+            OSError,
+            ValueError,
+            TypeError,
+            RuntimeError,
+            ImportError,
+        ) as e:
+            logger.warning(f"Could not initialize catalog from DB on startup: {e}")
+
+        # Dynamically initialize active LLM & Embedding configurations from PostgreSQL
+        try:
+            from app.db.session import async_session
+            from app.services.embedding_service import EmbeddingService
+            from app.services.llm_service import LLMService
+
+            async with async_session() as db_session:
+                active_llm_cfg = await LLMService.get_config_from_db(db_session)
+                active_embed_cfg = await EmbeddingService.get_config_from_db(db_session)
+            logger.info(
+                f"Dynamically initialized LLM Service: {active_llm_cfg.provider} / {active_llm_cfg.model}"
+            )
+            logger.info(
+                f"Dynamically initialized Embedding Service: {active_embed_cfg.provider} / {active_embed_cfg.model}"
+            )
+        except (
+            SQLAlchemyError,
+            OSError,
+            ValueError,
+            TypeError,
+            RuntimeError,
+            ImportError,
+        ) as e:
+            logger.warning(
+                f"Could not initialize LLM/Embedding configuration from DB on startup: {e}"
+            )
+
+        # Dynamically initialize external API secrets from PostgreSQL
+        try:
+            from sqlalchemy import select
+
+            from app.db.models import SystemConfigModel
+            from app.db.session import async_session
+            from app.engine.market.config import set_runtime_aviasales_token
+
+            async with async_session() as db_session:
+                res = await db_session.execute(
+                    select(SystemConfigModel).where(SystemConfigModel.key == "secrets")
+                )
+                rec = res.scalar_one_or_none()
+                if rec and isinstance(rec.value, dict):
+                    av_token = rec.value.get("aviasales", {}).get("token")
+                    if av_token is not None:
+                        set_runtime_aviasales_token(av_token)
+                        logger.info(
+                            "Dynamically initialized Aviasales API token from database"
+                        )
+        except (
+            SQLAlchemyError,
+            OSError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            RuntimeError,
+            ImportError,
+        ) as e:
+            logger.warning(f"Could not initialize secrets from DB on startup: {e}")
+
+        app.state.trip_generation_manager = TripGenerationManager(app)
+        try:
+            reconciled = (
+                await app.state.trip_generation_manager.reconcile_interrupted_jobs()
+            )
+            if reconciled:
+                logger.info(
+                    f"Reconciled {reconciled} interrupted trip generation job(s) on startup"
+                )
+        except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
+            logger.warning(f"Could not reconcile interrupted trip generation jobs: {e}")
+
         if mcp_lifespan is not None:
             await exit_stack.enter_async_context(mcp_lifespan())
-        yield
-    # Cleanup here
-    logger.info("Shutting down Semantic Gateway...")
-    if (
-        hasattr(app.state, "trip_generation_manager")
-        and app.state.trip_generation_manager
-    ):
-        await app.state.trip_generation_manager.shutdown()
+        try:
+            yield
+        finally:
+            logger.info("Shutting down Semantic Gateway...")
+            if (
+                hasattr(app.state, "trip_generation_manager")
+                and app.state.trip_generation_manager
+            ):
+                await app.state.trip_generation_manager.shutdown()
 
 
 # Initialize FastAPI App
@@ -224,6 +241,7 @@ app.include_router(transit_router, prefix="/api", tags=["transit"])
 app.include_router(calendar_router, prefix="/api/calendar", tags=["calendar"])
 app.include_router(weather_router, prefix="/api/weather", tags=["weather"])
 app.include_router(system_router, prefix="/api/system", tags=["system"])
+app.include_router(guardian_router, prefix="/api", tags=["guardian"])
 app.include_router(trip_agent_router)
 
 # Mount FastMCP server at /mcp

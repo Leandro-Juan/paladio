@@ -209,6 +209,9 @@ async def test_swarm_nodes_consume_engine_and_swarm_settings(db_session):
         }
         for i in range(3)
     ]
+    from app.swarm.state import SwarmContext
+    from langgraph.runtime import Runtime
+
     critic_out = await planner_critic_node(
         {
             "validated_itinerary": validated,
@@ -224,17 +227,16 @@ async def test_swarm_nodes_consume_engine_and_swarm_settings(db_session):
                     },
                 ]
             },
-        },
-        {},
+        }
     )
     overloaded = [
         issue
-        for issue in critic_out["critic_issues"]
+        for issue in critic_out.update["critic_issues"]
         if issue["issue_type"] == CriticIssueType.DAY_OVERLOADED.value
     ]
     assert len(overloaded) == 2
     # strictness 0.9 scales base penalty 2*2.0*50=200 by (0.9/0.75)=1.2 -> 240; 6*100 - 0*1.5 - 240 = 360.0
-    assert critic_out["current_objective_j"] == 360.0
+    assert critic_out.update["current_objective_j"] == 360.0
 
     # 3. planner_repair_node propagates require_human_approval_on_repair
     repair_out = await planner_repair_node(
@@ -243,9 +245,9 @@ async def test_swarm_nodes_consume_engine_and_swarm_settings(db_session):
             "critic_issues": [],
             "refinement_iteration": 0,
         },
-        {},
+        Runtime(context=SwarmContext()),
     )
-    assert repair_out["requires_human_approval"] is True
+    assert repair_out.update["requires_human_approval"] is True
 
     # 4. ticket_parser_node skips automatic parsing when auto_ticket_ingestion is False
     skipped = await ticket_parser_node(

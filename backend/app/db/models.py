@@ -369,6 +369,40 @@ class AgentActionModel(Base):
     )
 
 
+class AgentWorkflowRunModel(Base):
+    __tablename__ = "agent_workflow_runs"
+
+    id = Column(String(64), primary_key=True, index=True)
+    thread_id = Column(String(128), nullable=False, unique=True, index=True)
+    trip_id = Column(
+        String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = Column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workflow_type = Column(
+        String(32), nullable=False, index=True
+    )  # deep_plan, concierge, guardian, reconciler
+    trigger_type = Column(String(48), nullable=True)
+    status = Column(
+        String(32), nullable=False, default="running", index=True
+    )  # running, awaiting_approval, completed, dismissed, failed
+    summary = Column(Text, nullable=True)
+    interrupt_payload = Column(JSONB, nullable=True)
+    result_payload = Column(JSONB, nullable=True)
+    error_message = Column(Text, nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        onupdate=func.now(),
+        server_default=func.now(),
+        nullable=False,
+    )
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class TripParticipantModel(Base):
     __tablename__ = "trip_participants"
 

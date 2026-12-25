@@ -1989,7 +1989,12 @@
     "verification_title": "[제약 조건 검증] 여행 매개변수 검토",
     "verified_hotel_location": "검증된 호텔 위치",
     "view_map": "지도 보기",
-    "you_badge": "나"
+    "you_badge": "나",
+    "repair_approval_title": "[수정 승인] 일정 조정 검토",
+    "repair_approval_message": "현실성 감사에서 일정 문제가 발견되었습니다. 제안된 수정을 적용할까요, 아니면 현재 일정을 유지할까요?",
+    "repair_approval_confirm": "수정 적용",
+    "repair_approval_keep_current": "현재 일정 유지",
+    "repair_approval_issues_label": "발견된 일정 문제:"
   },
   "errors": {
     "action_failed": "요청한 작업을 완료하지 못했습니다.",
@@ -4790,5 +4795,28 @@
     "waypoint_drop_mode_title": "경유지 배치 모드",
     "waypoint_fallback": "경유지",
     "website": "웹사이트"
+  },
+  "langgraph": {
+    "deep_plan_group_label": "Planning engine mode",
+    "mode_standard_fast": "Standard (Fast)",
+    "mode_ai_deep_plan": "AI Deep Plan",
+    "deep_plan_tooltip_ready": "Run parallel semantic critique, grounding checks, and day narratives after C++20 optimization.",
+    "deep_plan_tooltip_unavailable": "Configure an LLM in Settings to unlock AI Deep Plan.",
+    "deep_plan_hint_ready": "Using {provider} for semantic review and day narratives.",
+    "deep_plan_hint_unavailable": "Deterministic zero-LLM engine active. Configure an LLM in Settings to enable AI Deep Plan.",
+    "guardian_title": "Trip Guardian",
+    "guardian_default_headline": "Recovery options are ready for review.",
+    "guardian_dismiss": "Dismiss",
+    "guardian_apply_option": "Apply Option",
+    "guardian_walk_delta": "Walk: {mins}m",
+    "guardian_budget_delta": "Budget: {amount}",
+    "reconciler_title": "Batch Document Reconciliation",
+    "reconciler_dismiss": "Dismiss",
+    "reconciler_confirm": "Confirm & Import ({count})",
+    "concierge_mode_label": "Concierge (Multi-Agent)",
+    "concierge_mode_fast": "Fast",
+    "concierge_history": "History",
+    "concierge_rewind": "Rewind",
+    "concierge_no_checkpoints": "No saved checkpoints yet."
   }
 }

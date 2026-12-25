@@ -353,6 +353,18 @@ async def unload_local_model(
     }
 
 
+@router.get("/llm-capabilities")
+async def get_llm_capabilities(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _user: Annotated[UserModel | None, Depends(get_optional_user)],
+) -> dict[str, Any]:
+    """Return whether opt-in LLM-backed LangGraph workflows are ready (no secrets)."""
+    from app.swarm.llm_gate import check_llm_agent_capability
+
+    cap = await check_llm_agent_capability(session=session)
+    return cap.model_dump(mode="json")
+
+
 def _build_embedding_config_payload(
     config: Any,
     configured_providers: dict[str, dict[str, Any]],
