@@ -24,8 +24,8 @@ Every outbound JSON frame contains `"event"` (and typically `"status"`, `"data"`
 | `HEARTBEAT` | Every `15s` | Keepalive ping |
 | `PONG` | `"ping"` action | Keepalive acknowledgement |
 | `TRIP_JOB_STARTED` | `TripGenerationManager` start | Background swarm job initialized |
-| `TRIP_JOB_PROGRESS` | Swarm stage transition (`stage`) | Reports `STARTING_INFERENCE`, `PARSING_TICKETS`, `EXTRACTING_CONSTRAINTS`, `VERIFYING_CONSTRAINTS`, `VERIFICATION_COMPLETED`, `EVALUATING_GUARDRAILS`, `GUARDRAILS_PASSED`, `ANALYZING_PROMPT`, `SCRAPING_DYNAMIC_DATA`, `RETRIEVING_CONTEXT`, `EVALUATING_ROUTES`, or `SAVING_TRIP` |
-| `TRIP_JOB_AWAITING_INPUT` | `verify_constraints` or `guardrails` `interrupt()` | Pauses for user input (`interrupt_type`: `VERIFICATION_REQUIRED`, `TRIP_OVERLAP_WARNING`, or `CLARIFICATION_NEEDED`) |
+| `TRIP_JOB_PROGRESS` | Swarm stage transition (`stage`) | Reports `STARTING_INFERENCE`, `PARSING_TICKETS`, `EXTRACTING_CONSTRAINTS`, `VERIFYING_CONSTRAINTS`, `VERIFICATION_COMPLETED`, `EVALUATING_GUARDRAILS`, `GUARDRAILS_PASSED`, `ANALYZING_PROMPT`, `SCRAPING_DYNAMIC_DATA`, `RETRIEVING_CONTEXT`, `EVALUATING_ROUTES`, `SEMANTIC_CRITIQUE`, `GENERATING_NARRATIVES`, or `SAVING_TRIP` |
+| `TRIP_JOB_AWAITING_INPUT` | `verify_constraints`, `guardrails`, `planner_repair`, or `llm_prompt_analyzer` `interrupt()` | Pauses for user input (`interrupt_type`: `VERIFICATION_REQUIRED`, `TRIP_OVERLAP_WARNING`, `REPAIR_APPROVAL_REQUIRED`, `CLARIFICATION_NEEDED`, or `CLARIFICATION_REQUIRED`) |
 | `TRIP_JOB_ABORTED` / `TRIP_JOB_FAILED` / `TRIP_JOB_CANCELLED` | Guardrail abort, error, or cancellation | Terminal non-success state |
 | `TRIP_JOB_COMPLETED` | Swarm finished and saved trip | Terminal success carrying generated trip summary |
 | `DEAL_PROPOSAL` | `RedisWebSocketNotifier` | New verified Deal Engine candidate broadcast |
@@ -41,11 +41,13 @@ Every inbound JSON message validates against `AgentClientMessage` (`backend/app/
 
 | `type` | Additional fields | Behavior |
 | :--- | :--- | :--- |
-| `"user_message"` | `message`, optional `ui_context` (tab, day, stop ID, viewport bounds) | Starts an exclusive `TripAgentRunner` turn (90s Redis lock) |
-| `"approve"` | `proposal_id` | Re-executes the stored Tier C MCP tool with `confirmed=True` and consumes the proposal |
-| `"reject"` | `proposal_id` | Discards the pending Redis proposal and emits a warning confirmation |
+| `"user_message"` | `message`, optional `ui_context` (tab, day, stop ID, viewport bounds), optional `mode` (`"concierge"` or `"fast"`) | Starts an exclusive `TripAgentRunner` turn (90s Redis lock) using either the Multi-Agent LangGraph Concierge or single-agent Fast mode |
+| `"approve"` | `proposal_id` | Resumes a paused LangGraph `interrupt()` proposal (`Command(resume={"approved": True})`) or re-executes the stored Tier C Redis proposal with `confirmed=True` |
+| `"reject"` | `proposal_id` | Resumes a paused LangGraph `interrupt()` proposal as rejected or discards the pending Redis proposal |
 | `"cancel"` | None | Triggers the active `asyncio.Event` cancellation token for `trip_id` |
 | `"undo"` | Optional `revision` (schema also declares `undo_token`) | Calls `TripService.undo_to_revision` or `TripService.undo_last_change` |
+| `"list_checkpoints"` | None | Returns recent LangGraph checkpoint snapshots for the trip concierge thread |
+| `"rewind"` | `checkpoint_id` | Forks the concierge thread back to `checkpoint_id` and restores its linked trip revision if recorded |
 
 ### Server-to-client `AgentServerEvent` frames
 
@@ -54,6 +56,8 @@ Every outbound JSON frame serializes `AgentServerEvent` (`event`, `turn_id`, `ti
 | `event` | Payload fields | Purpose |
 | :--- | :--- | :--- |
 | `"turn_started"` | `turn_id` | Signals agent turn start |
+| `"agent_stage"` | `specialist`, `stage_summary` | Reports the active specialist subgraph during Multi-Agent Concierge routing |
+| `"checkpoints"` | `checkpoints` | Lists recent LangGraph checkpoints for the **History / Rewind** UI |
 | `"token"` | `token` | Streams partial assistant response tokens |
 | `"tool_call"` | `call_id`, `tool`, `args` | Reports tool invocation start |
 | `"tool_result"` | `tool`, `ok`, `summary`, `change_set`, `data` | Delivers structured tool execution output |

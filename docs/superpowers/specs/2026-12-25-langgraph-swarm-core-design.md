@@ -1,8 +1,9 @@
 # LangGraph Swarm Core, State Hygiene & Concurrency — Design Spec
 
 **Date:** 2026-12-25
+**Issue:** #202
 **Phase:** Sub-Project 1 of 3 — LangGraph Improvement Roadmap
-**Status:** Draft — Pending Review
+**Status:** Approved
 
 ## 1. Context & Roadmap Position
 
@@ -78,7 +79,7 @@ Plain JSON-serializable dicts/lists/scalars for clean msgpack/JSON serialization
 
 Caller-facing output schema hiding internal scratchpad fields:
 
-- Exposed: `validated_itinerary`, `final_itinerary`, `guardrail_status`, `guardrail_errors`, `prompt_analysis`, `critic_issues`, `current_objective_j`, `best_objective_j`, `refinement_iteration`, `verification_completed`, `outbound_flight`, `return_flight`.
+- Exposed: `booking_anchors`, `validated_itinerary`, `final_itinerary`, `guardrail_status`, `guardrail_errors`, `prompt_analysis`, `critic_issues`, `current_objective_j`, `best_objective_j`, `refinement_iteration`, `verification_completed`, `outbound_flight`, `return_flight`.
 - Omitted: `daily_pois_data`, `overlapping_trip`, `best_itinerary`, `requires_human_approval`, and input-only fields.
 
 ### 2.5 Removals
