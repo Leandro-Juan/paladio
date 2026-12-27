@@ -4016,6 +4016,10 @@ async def export_trip(
     Exports a trip as a self-contained, air-gappable .trip file.
     Supports 'full_vault' (all data & attachments) and 'community_shareable' (sanitized).
     """
+    trip = await assert_trip_access(
+        current_user, trip_id, TripAccessLevel.VIEWER, session
+    )
+
     resolved_profile = profile
     if resolved_profile is None:
         vault_cfg = await SettingsService.get_domain_settings(session, "vault")
@@ -4023,14 +4027,6 @@ async def export_trip(
             "community_shareable"
             if vault_cfg.get("export_anonymized_trips")
             else "full_vault"
-        )
-
-    result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
-    trip = result.scalar_one_or_none()
-    if not trip:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Trip with ID {trip_id} not found",
         )
 
     res_p = await session.execute(
