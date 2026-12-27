@@ -4,6 +4,7 @@ import uuid
 import zipfile
 
 import pytest
+from app.core.security import create_access_token
 from app.db.models import (
     TripCollectionItemModel,
     TripCollectionModel,
@@ -11,6 +12,7 @@ from app.db.models import (
     TripModel,
     TripParticipantModel,
     TripTicketModel,
+    UserModel,
 )
 from app.trip_package import (
     MIMETYPE_STR,
@@ -19,6 +21,7 @@ from app.trip_package import (
     TripUnpacker,
 )
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.fixture
@@ -410,3 +413,114 @@ async def test_trip_export_endpoint_integration(async_client: AsyncClient, monke
     finally:
         if os.path.exists(temp_export_path):
             os.unlink(temp_export_path)
+
+
+@pytest.mark.asyncio
+async def test_export_trip_enforces_trip_access_control(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    uid = uuid.uuid4().hex[:8]
+    owner = UserModel(
+        id=f"usr_owner_{uid}",
+        email=f"owner_{uid}@example.com",
+        username=f"owner_{uid}",
+        hashed_password="pw",
+        role="user",
+        is_active=True,
+    )
+    participant_user = UserModel(
+        id=f"usr_part_{uid}",
+        email=f"part_{uid}@example.com",
+        username=f"part_{uid}",
+        hashed_password="pw",
+        role="user",
+        is_active=True,
+    )
+    stranger = UserModel(
+        id=f"usr_stranger_{uid}",
+        email=f"stranger_{uid}@example.com",
+        username=f"stranger_{uid}",
+        hashed_password="pw",
+        role="user",
+        is_active=True,
+    )
+    owned_trip = TripModel(
+        id=f"trip_owned_{uid}",
+        user_id=owner.id,
+        destination="Osaka, Japan",
+        start_date="2026-12-10",
+        end_date="2026-12-12",
+        itinerary_data={"days": []},
+    )
+    unowned_trip = TripModel(
+        id=f"trip_unowned_{uid}",
+        user_id=None,
+        destination="Porto, Portugal",
+        start_date="2026-12-15",
+        end_date="2026-12-17",
+        itinerary_data={"days": []},
+    )
+    participant = TripParticipantModel(
+        id=f"part_{uid}",
+        trip_id=owned_trip.id,
+        user_id=participant_user.id,
+        name="Linked Participant",
+    )
+    db_session.add_all([owner, participant_user, stranger])
+    await db_session.flush()
+    db_session.add_all([owned_trip, unowned_trip])
+    await db_session.flush()
+    db_session.add(participant)
+    await db_session.commit()
+
+    owner_headers = {
+        "Authorization": f"Bearer {create_access_token(subject=owner.id, extra_claims={'role': 'user'})}"
+    }
+    participant_headers = {
+        "Authorization": f"Bearer {create_access_token(subject=participant_user.id, extra_claims={'role': 'user'})}"
+    }
+    stranger_headers = {
+        "Authorization": f"Bearer {create_access_token(subject=stranger.id, extra_claims={'role': 'user'})}"
+    }
+
+    # 1. Non-existent trip ID (unauthenticated): 404
+    missing_res = await async_client.get(f"/api/trips/nonexistent_{uid}/export")
+    assert missing_res.status_code == 404
+
+    # 2. Owned trip without auth header: 401 (with full_vault params and without query params)
+    anon_vault_res = await async_client.get(
+        f"/api/trips/{owned_trip.id}/export?profile=full_vault&include_attachments=true&include_photos=true"
+    )
+    assert anon_vault_res.status_code == 401
+    anon_default_res = await async_client.get(f"/api/trips/{owned_trip.id}/export")
+    assert anon_default_res.status_code == 401
+
+    # 3. Owned trip with unrelated user auth header: 403
+    stranger_res = await async_client.get(
+        f"/api/trips/{owned_trip.id}/export?profile=full_vault&include_attachments=true&include_photos=true",
+        headers=stranger_headers,
+    )
+    assert stranger_res.status_code == 403
+
+    # 4. Owned trip with linked participant auth header: 200
+    participant_res = await async_client.get(
+        f"/api/trips/{owned_trip.id}/export?profile=full_vault",
+        headers=participant_headers,
+    )
+    assert participant_res.status_code == 200
+    assert participant_res.headers.get("content-type") == MIMETYPE_STR
+
+    # 5. Owned trip with owner auth header: 200
+    owner_res = await async_client.get(
+        f"/api/trips/{owned_trip.id}/export?profile=full_vault",
+        headers=owner_headers,
+    )
+    assert owner_res.status_code == 200
+    assert owner_res.headers.get("content-type") == MIMETYPE_STR
+
+    # 6. Unowned local trip without auth header: 200
+    unowned_res = await async_client.get(
+        f"/api/trips/{unowned_trip.id}/export?profile=full_vault"
+    )
+    assert unowned_res.status_code == 200
+    assert unowned_res.headers.get("content-type") == MIMETYPE_STR
