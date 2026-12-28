@@ -1,5 +1,8 @@
 """Transit, GTFS routing, and mobility MCP tools."""
 
+from dataclasses import asdict, is_dataclass
+from typing import Any
+
 from mcp.server.fastmcp import Context
 
 from app.adapters.repositories.sql_transit_repository import SQLTransitRepository
@@ -365,15 +368,88 @@ async def get_transit_pass_advice(
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
     doc = TripService.get_document(trip)
+    itinerary_data = doc.to_dict() if hasattr(doc, "to_dict") else {}
+    days = itinerary_data.get("days") if isinstance(itinerary_data, dict) else []
+    days = days if isinstance(days, list) else []
 
     fare_info = await TransitFareService.get_city_transit_fare_async(
         trip.destination, db=u_ctx.session
     )
-    savings = TransitFareService.evaluate_daily_transit_savings(
-        itinerary_data=doc.to_dict(),
-        city=trip.destination,
-        fare=fare_info,
-    )
+    daily_analysis: list[dict[str, Any]] = []
+    pass_days: list[int] = []
+
+    def _serialize_model(obj: Any) -> Any:
+        if hasattr(obj, "model_dump"):
+            return obj.model_dump(mode="json")
+        if is_dataclass(obj) and not isinstance(obj, type):
+            return asdict(obj)
+        return obj
+
+    for idx, day_obj in enumerate(days, start=1):
+        if not isinstance(day_obj, dict):
+            continue
+        day_num = day_obj.get("day", idx)
+        day_itin = day_obj.get("itinerary")
+        path = (
+            day_itin.get("path", [])
+            if isinstance(day_itin, dict)
+            else day_obj.get("path", [])
+        )
+        path = path if isinstance(path, list) else []
+
+        leg_costs: list[float] = []
+        has_airport_leg = False
+        for k in range(1, len(path)):
+            curr = path[k] if isinstance(path[k], dict) else {}
+            prev = path[k - 1] if isinstance(path[k - 1], dict) else {}
+            transit = curr.get("transit_from_previous")
+            if not isinstance(transit, dict):
+                continue
+            cost_val = transit.get("cost_eur")
+            if (
+                isinstance(cost_val, (int, float))
+                and not isinstance(cost_val, bool)
+                and cost_val > 0
+            ):
+                leg_costs.append(float(cost_val))
+            surcharge_val = transit.get("airport_surcharge_eur")
+            curr_poi = curr.get("poi") if isinstance(curr.get("poi"), dict) else {}
+            prev_poi = prev.get("poi") if isinstance(prev.get("poi"), dict) else {}
+            if (
+                curr_poi.get("category") == "AIRPORT"
+                or prev_poi.get("category") == "AIRPORT"
+                or (
+                    isinstance(surcharge_val, (int, float))
+                    and not isinstance(surcharge_val, bool)
+                    and surcharge_val > 0
+                )
+            ):
+                has_airport_leg = True
+
+        rec = TransitFareService.evaluate_daily_transit_savings(
+            city=trip.destination,
+            leg_costs=leg_costs,
+            has_airport_leg=has_airport_leg,
+            fare=fare_info,
+        )
+        rec_data = _serialize_model(rec)
+        if isinstance(rec_data, dict):
+            daily_analysis.append({"day": day_num, **rec_data})
+            if rec_data.get("type") == "24H_PASS_RECOMMENDED":
+                pass_days.append(day_num)
+        else:
+            daily_analysis.append({"day": day_num, "recommendation": str(rec_data)})
+
+    if not daily_analysis:
+        rec = TransitFareService.evaluate_daily_transit_savings(
+            city=trip.destination,
+            leg_costs=[],
+            has_airport_leg=False,
+            fare=fare_info,
+        )
+        analysis: Any = _serialize_model(rec)
+    else:
+        analysis = daily_analysis
 
     await log_agent_action(
         session=u_ctx.session,
@@ -385,13 +461,20 @@ async def get_transit_pass_advice(
         revision=trip.revision,
     )
 
-    rec = (
-        savings.get("recommendation", "Single tickets are optimal.")
-        if isinstance(savings, dict)
-        else str(savings)
-    )
+    if pass_days:
+        days_label = ", ".join(str(d) for d in pass_days)
+        summary = f"Transit advice: 24h pass recommended for day(s) {days_label}."
+    elif isinstance(analysis, dict) and analysis.get("message"):
+        summary = f"Transit advice: {analysis['message']}"
+    else:
+        summary = "Transit advice: Single tickets are optimal."
+
     return ToolResult(
         ok=True,
-        summary=f"Transit advice: {rec}",
-        data={"fare_info": fare_info, "analysis": savings},
+        summary=summary,
+        data={
+            "fare_info": _serialize_model(fare_info),
+            "daily_analysis": daily_analysis,
+            "analysis": analysis,
+        },
     )
