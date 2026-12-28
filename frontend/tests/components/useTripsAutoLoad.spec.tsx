@@ -3,7 +3,7 @@ import React from 'react';
 import { TripsAutoLoadProbe } from './TripsAutoLoadProbe';
 
 async function mockTripList(page: import('@playwright/test').Page, onRequest: () => void) {
-  await page.route('**/api/trips/', async (route) => {
+  await page.route(/\/api\/trips\/(?:\?|$)/, async (route) => {
     onRequest();
     await route.fulfill({
       status: 200,
