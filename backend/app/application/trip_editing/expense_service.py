@@ -4,13 +4,13 @@ import asyncio
 import logging
 import math
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import TripExpenseModel, TripParticipantModel, UserModel
 from app.domain.schemas.itinerary_document import ItineraryDocument, read_trip_budget
 from app.engine.currency import convert_currency
+from app.utils.timezone_utils import resolve_trip_today
 from app.wallet.service import get_ticket_model
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -114,7 +114,7 @@ class ExpenseService:
         expense_date: str | None = None,
         wallet_ticket_id: str | None = None,
     ) -> TripExpenseModel:
-        await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)
+        trip = await assert_trip_access(user, trip_id, TripAccessLevel.EDITOR, session)
 
         ticket = None
         if wallet_ticket_id is not None:
@@ -204,8 +204,7 @@ class ExpenseService:
             category=category or "other",
             split_type=split_type or "equal",
             splits=computed_splits,
-            expense_date=expense_date
-            or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            expense_date=(expense_date or "").strip() or resolve_trip_today(trip)[0],
         )
         session.add(new_expense)
         if ticket is not None:

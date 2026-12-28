@@ -6,6 +6,7 @@ from typing import Any
 from app.application.trip_editing.schemas import ChangeWarning
 from app.db.models import TripModel
 from app.domain.schemas.itinerary_document import ItineraryDocument, read_trip_budget
+from app.utils.timezone_utils import resolve_trip_today
 
 SYSTEM_PROMPT = """You are Paladio Trip Agent, an expert tactical itinerary co-pilot.
 Your mission is to assist travelers in planning, adjusting, optimizing, and organizing their trips with mathematical precision.
@@ -29,7 +30,7 @@ Core Invariants:
    - Format with clean standard Markdown. Wrap recommended place names in bold **Place Name** so they link to interactive map chips in the UI.
    - Use standard markdown for lists (`- ` or `1. `) and bold for attribute labels (e.g. **Location:**, **Why it's great:**). Never output literal bullet characters (•) or mix asterisks with colons.
 4. Safe Mutations: Destructive or large-scale actions (such as removing stops, swapping entire days, or re-optimizing the entire trip) will trigger a proposal for the user to confirm.
-5. Context Awareness: Pay attention to the injected trip digest and UI context (e.g. selected day or stop). Resolve relative phrases like "move this to tomorrow" using the active selection.
+5. Context Awareness: Pay attention to the injected trip digest and UI context (e.g. selected day or stop). Resolve relative phrases like "move this to tomorrow" using the active selection, and resolve relative calendar dates like "today" or "yesterday" using the digest's `Current date`.
 
 When an operation completes, summarize the outcome in 1-2 concise sentences.
 """
@@ -69,10 +70,12 @@ def build_trip_digest(
         )
         or trip.destination
     )
+    current_date_iso, current_date_tz = resolve_trip_today(trip)
     lines = [
         "--- CURRENT TRIP DIGEST ---",
         f"Trip: {trip_title} (ID: {trip.id}, Revision: {trip.revision or 0})",
         f"Destination: {trip.destination} | Dates: {trip.start_date or 'TBD'} to {trip.end_date or 'TBD'}",
+        f"Current date: {current_date_iso} ({current_date_tz})",
     ]
     if requester is not None:
         lines.append(
