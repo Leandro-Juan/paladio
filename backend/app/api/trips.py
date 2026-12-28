@@ -60,6 +60,7 @@ from app.trip_package import (
     TripPackageValidationError,
     TripUnpacker,
 )
+from app.utils.timezone_utils import resolve_trip_timezone as _resolve_trip_timezone
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -480,27 +481,6 @@ class TripRevisionListResponse(BaseModel):
     trip_id: str
     current_revision: int
     items: list[TripRevisionItemResponse]
-
-
-def _resolve_trip_timezone(trip: TripModel) -> str | None:
-    try:
-        from app.services.airport_service import get_airport_service
-
-        svc = get_airport_service()
-        itin = trip.itinerary_data if isinstance(trip.itinerary_data, dict) else {}
-        tc = itin.get("travel_constraints") or {}
-        dest_iata = tc.get("destination_iata")
-        if dest_iata:
-            tz = svc.get_timezone_from_iata(dest_iata).key
-            if tz and tz != "UTC":
-                return tz
-        if trip.destination:
-            aps = svc.get_airports_for_city(trip.destination)
-            if aps and aps[0].timezone:
-                return aps[0].timezone
-    except Exception:
-        pass
-    return None
 
 
 def _populate_corridor_constraints(

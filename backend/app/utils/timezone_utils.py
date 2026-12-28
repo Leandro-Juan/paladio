@@ -1,5 +1,6 @@
 import logging
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.services.airport_service import get_airport_service
@@ -37,6 +38,75 @@ def get_timezone_for_iata(iata_code: str | None) -> ZoneInfo:
     if iata_code:
         return get_airport_service().get_timezone_from_iata(iata_code)
     return ZoneInfo("UTC")
+
+
+def resolve_trip_timezone(trip: Any) -> str | None:
+    """Resolves the destination IANA timezone string for a trip, or None."""
+    try:
+        svc = get_airport_service()
+        itin = getattr(trip, "itinerary_data", None)
+        itin = itin if isinstance(itin, dict) else {}
+        tc = itin.get("travel_constraints") or {}
+        dest_iata = tc.get("destination_iata") if isinstance(tc, dict) else None
+        if dest_iata:
+            tz = svc.get_timezone_from_iata(dest_iata).key
+            if tz and tz != "UTC":
+                return tz
+        destination = getattr(trip, "destination", None)
+        if destination:
+            aps = svc.get_airports_for_city(destination)
+            if aps and aps[0].timezone:
+                return aps[0].timezone
+    except Exception:
+        pass
+    return None
+
+
+def _parse_trip_start_date(raw_start: Any) -> date | None:
+    if isinstance(raw_start, datetime):
+        return raw_start.date()
+    if isinstance(raw_start, date):
+        return raw_start
+    if isinstance(raw_start, str):
+        prefix = raw_start.strip()[:10]
+        if len(prefix) == 10:
+            try:
+                return date.fromisoformat(prefix)
+            except ValueError:
+                return None
+    return None
+
+
+def resolve_trip_today(trip: Any, now_utc: datetime | None = None) -> tuple[str, str]:
+    """
+    Returns (YYYY-MM-DD, timezone_label) for "today".
+    Uses the trip's destination timezone once the trip has started in that zone;
+    falls back to UTC before the trip starts or when no timezone can be resolved.
+    """
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
+
+    utc_fallback = (now.date().isoformat(), "UTC")
+    start_date = _parse_trip_start_date(getattr(trip, "start_date", None))
+    if start_date is None:
+        return utc_fallback
+
+    tz_name = resolve_trip_timezone(trip)
+    if not tz_name:
+        return utc_fallback
+
+    try:
+        tz = ZoneInfo(tz_name)
+    except Exception:
+        return utc_fallback
+
+    dest_date = now.astimezone(tz).date()
+    if dest_date >= start_date:
+        return (dest_date.isoformat(), tz_name)
+    return utc_fallback
 
 
 def parse_flexible_datetime(dt_str: str) -> tuple[datetime, str]:
