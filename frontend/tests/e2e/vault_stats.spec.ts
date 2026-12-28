@@ -52,7 +52,7 @@ test('Vault page displays travel stats tab on left, removes cluster badge, and z
   });
 
   // Provide realistic trips matching the user's database: Sevilla, Porto, Madrid x2 (completed), Tokyo (upcoming)
-  await page.route(/.*\/api(\/v1)?\/trips\/?$/, async (route) => {
+  await page.route(/.*\/api(\/v1)?\/trips\/?(\?.*)?$/, async (route) => {
     await route.fulfill({
       status: 200,
       headers: getCorsHeaders(route),

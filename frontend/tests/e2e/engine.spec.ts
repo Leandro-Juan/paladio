@@ -185,7 +185,7 @@ test.describe('Engine Trip Preparation Cockpit', () => {
       });
     });
 
-    await page.route(/.*\/api(\/v1)?\/trips\/?$/, async (route) => {
+    await page.route(/.*\/api(\/v1)?\/trips\/?(\?.*)?$/, async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,
@@ -429,7 +429,7 @@ test.describe('Engine Trip Preparation Cockpit', () => {
       }, 150);
     });
 
-    await page.route(/.*\/api(\/v1)?\/trips\/created-trip-999\/?$/, async (route) => {
+    await page.route(/.*\/api(\/v1)?\/trips\/created-trip-999\/?(\?.*)?$/, async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -443,7 +443,7 @@ test.describe('Engine Trip Preparation Cockpit', () => {
       });
     });
 
-    await page.route(/.*\/api(\/v1)?\/trips\/?$/, async (route) => {
+    await page.route(/.*\/api(\/v1)?\/trips\/?(\?.*)?$/, async (route) => {
       if (route.request().method() === 'OPTIONS') {
         await route.fallback();
         return;
@@ -602,7 +602,7 @@ test.describe('Engine Trip Preparation Cockpit', () => {
         ]),
       });
     });
-    await page.route(/.*\/api(\/v1)?\/trips\/rome-blank-1\/?$/, async (route) => {
+    await page.route(/.*\/api(\/v1)?\/trips\/rome-blank-1\/?(\?.*)?$/, async (route) => {
       await route.fulfill({
         status: 200,
         headers: { 'Access-Control-Allow-Origin': '*' },
@@ -616,7 +616,7 @@ test.describe('Engine Trip Preparation Cockpit', () => {
         }),
       });
     });
-    await page.route(/.*\/api(\/v1)?\/trips\/?$/, async (route) => {
+    await page.route(/.*\/api(\/v1)?\/trips\/?(\?.*)?$/, async (route) => {
       if (route.request().method() === 'POST') {
         capturedTripPost = route.request().postDataJSON() as Record<string, unknown>;
         await route.fulfill({
