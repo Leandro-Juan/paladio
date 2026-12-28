@@ -388,3 +388,35 @@ async def test_convert_currency_zero_amount_and_same_currency(monkeypatch):
     assert zero.data["exchange_rate"] == 0.026
     assert same.ok
     assert same.data["exchange_rate"] == 1.0
+
+
+@pytest.mark.asyncio
+async def test_get_budget_breakdown_summary_uses_total_spent(monkeypatch):
+    """The tool summary should report total_spent returned by ExpenseService."""
+    breakdown = {
+        "trip_id": "trip_1",
+        "target_currency": "EUR",
+        "budget_limit": 1500.0,
+        "total_spent": 425.5,
+        "remaining": 1074.5,
+        "categories": {"food": 125.5, "attractions": 300.0},
+    }
+    monkeypatch.setattr(
+        expense_tools.ExpenseService,
+        "get_budget_breakdown",
+        AsyncMock(return_value=breakdown),
+    )
+    monkeypatch.setattr(
+        expense_tools,
+        "get_user_context",
+        AsyncMock(return_value=_user_context(_FakeSession(None))),
+    )
+    monkeypatch.setattr(expense_tools, "log_agent_action", AsyncMock())
+
+    result = await expense_tools.get_budget_breakdown(
+        trip_id="trip_1", target_currency="EUR"
+    )
+
+    assert result.ok
+    assert result.summary == "Total trip cost: 425.50 EUR."
+    assert result.data["total_spent"] == 425.5
