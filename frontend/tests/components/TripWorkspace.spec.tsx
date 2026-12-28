@@ -358,6 +358,26 @@ test.describe('Trip Workspace Renovated Components', () => {
     expect(currentTab).toBe('config');
   });
 
+  test('TripWorkspaceHeader fits within a 360px phone viewport without horizontal overflow', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const component = await mount(
+      <TripWorkspaceHeader
+        tripId="trip-mobile"
+        destination="Iceland: The Ring Road"
+        activeTab="plan"
+        onTabChange={() => {}}
+      />
+    );
+
+    const overflow = await component.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+    await expect(component.getByRole('button', { name: 'Plan' })).toBeVisible();
+    await expect(component.getByRole('button', { name: 'Configuration' })).toBeVisible();
+  });
+
   test('TripSpeedDial renders circular FAB and pops up Edit Mode, Day Resolver, and View switch', async ({ mount }) => {
     let editMode = false;
     let resolved = false;

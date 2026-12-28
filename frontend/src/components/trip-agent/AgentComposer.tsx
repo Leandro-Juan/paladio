@@ -104,9 +104,12 @@ export function AgentComposer({
 
   // Auto-grow textarea
   useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
+    const el = textareaRef.current;
+    if (el) {
+      el.style.height = 'auto';
+      const nextHeight = Math.min(el.scrollHeight, 120);
+      el.style.height = `${nextHeight}px`;
+      el.style.overflowY = el.scrollHeight > 120 ? 'auto' : 'hidden';
     }
   }, [text]);
 
@@ -243,6 +246,7 @@ export function AgentComposer({
     clearAttachments();
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.overflowY = 'hidden';
     }
   };
 

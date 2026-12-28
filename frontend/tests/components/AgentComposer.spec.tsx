@@ -190,4 +190,24 @@ test.describe('AgentComposer voice input', () => {
     expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(360);
     expect(await component.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
   });
+
+  test('hides textarea scrollbar when text fits and enables scrolling past 120px', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const component = await mount(
+      <AgentComposer
+        onSendMessage={() => {}}
+        onCancel={() => {}}
+        isWorking={false}
+      />
+    );
+
+    const textarea = component.locator('textarea');
+    await expect(textarea).toHaveCSS('overflow-y', 'hidden');
+
+    await textarea.fill('Single short line');
+    await expect(textarea).toHaveCSS('overflow-y', 'hidden');
+
+    await textarea.fill('Line\n'.repeat(20));
+    await expect(textarea).toHaveCSS('overflow-y', 'auto');
+  });
 });

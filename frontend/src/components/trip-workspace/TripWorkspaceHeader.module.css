@@ -1,0 +1,139 @@
+.header {
+  height: 56px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 1.25rem;
+  background: var(--color-surface-card);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  z-index: 1200;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.leftSection {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-main);
+  border: 1px solid var(--color-border);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.tabNav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--color-bg-main);
+  padding: 3px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tabButton {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.82rem;
+  transition: color var(--transition-fast), transform var(--transition-fast);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.tabLabel {
+  display: inline;
+}
+
+.rightSection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.shareLabel {
+  display: inline;
+}
+
+@media (max-width: 640px) {
+  .header {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .leftSection {
+    gap: 6px;
+    flex: 0 1 auto;
+  }
+
+  .backLink {
+    padding: 4px 6px;
+    gap: 0;
+  }
+
+  .backLabel {
+    display: none;
+  }
+
+  .tabNav {
+    padding: 2px;
+    gap: 1px;
+  }
+
+  .tabButton {
+    padding: 6px 8px;
+    gap: 0;
+  }
+
+  .tabLabel {
+    display: none;
+  }
+
+  .rightSection {
+    gap: 4px;
+  }
+
+  .shareButton {
+    padding: 0 8px !important;
+    gap: 0 !important;
+  }
+
+  .shareLabel {
+    display: none;
+  }
+}

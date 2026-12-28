@@ -345,3 +345,32 @@ test('allows clearing a ticket price and linking an existing expense', async ({ 
   await page.getByRole('button', { name: /update pass/i }).click();
   await expect.poll(() => saved).toMatchObject({ price: null, expense_id: 'flight-payment' });
 });
+
+test('collapses main costs layout to a single column on narrow phone screens', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const trip = {
+    id: 'test-trip-mobile',
+    destination: 'Bangkok, Thailand',
+    start_date: '2026-12-01',
+    end_date: '2026-12-02',
+    itinerary_data: { travel_constraints: { budget: 300, currency: 'USD' } },
+  };
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/auth/setup-status') return route.fulfill({ json: { setup_required: false } });
+    if (path === '/api/trips/') return route.fulfill({ json: [trip] });
+    if (path === `/api/trips/${trip.id}/expenses`) return route.fulfill({ json: [] });
+    if (path === `/api/trips/${trip.id}/settlement`) return route.fulfill({ json: { balances: [], transfers: [] } });
+    if (path === `/api/trips/${trip.id}/tickets`) return route.fulfill({ json: { tickets: [] } });
+    return route.fulfill({ json: {} });
+  });
+
+  const view = await mount(<AuthProvider><TripCostsView trip={trip} /></AuthProvider>);
+  await expect(view.getByText('By category')).toBeVisible();
+  const cols = await view.evaluate((el) => {
+    const grids = Array.from(el.querySelectorAll('div')).filter((d) => getComputedStyle(d).display === 'grid');
+    return grids.map((g) => getComputedStyle(g).gridTemplateColumns);
+  });
+  expect(cols.some((c) => c.includes('380px'))).toBe(false);
+  expect(await view.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});
