@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { apiFetch, getApiBaseUrl } from '@/utils/api';
+import { apiFetch, getApiBaseUrl, withNetworkOnlyQuery } from '@/utils/api';
 import { isTripCompleted } from '@/utils/tripParser';
 import { TripPhotoItem } from '@/types/domain';
 import {
+  captureOfflineSession,
   getOfflineExpenses,
   getOfflineTrip,
+  isOfflineSessionCurrent,
   listOfflineTrips,
   saveOfflineExpenses,
   saveOfflineTrip,
@@ -176,18 +178,22 @@ export function useTrips(options: UseTripsOptions = {}) {
     if (!autoLoad) return;
     const controller = new AbortController();
     async function load() {
+      const binding = captureOfflineSession();
       try {
-        const data = await apiFetch<Trip[]>(listEndpoint, { signal: controller.signal });
+        const data = await apiFetch<Trip[]>(withNetworkOnlyQuery(listEndpoint), { signal: controller.signal });
+        if (binding && !isOfflineSessionCurrent(binding)) return;
         setTrips(data);
-        if (!summary) {
+        if (!summary && binding && isOfflineSessionCurrent(binding)) {
           data.forEach((t) => {
-            void saveOfflineTrip(t);
+            void saveOfflineTrip(t, undefined, binding);
           });
         }
         setLoading(false);
       } catch (e: unknown) {
         if (controller.signal.aborted) return;
-        const cached = await listOfflineTrips();
+        if (binding && !isOfflineSessionCurrent(binding)) return;
+        const cached = binding ? await listOfflineTrips(binding) : [];
+        if (binding && !isOfflineSessionCurrent(binding)) return;
         if (cached.length > 0) {
           setTrips(cached);
         } else {
@@ -203,17 +209,21 @@ export function useTrips(options: UseTripsOptions = {}) {
   }, [autoLoad, listEndpoint, summary]);
 
   const fetchTrips = useCallback(async (signal?: AbortSignal) => {
+    const binding = captureOfflineSession();
     try {
-      const data = await apiFetch<Trip[]>(listEndpoint, { signal });
+      const data = await apiFetch<Trip[]>(withNetworkOnlyQuery(listEndpoint), { signal });
+      if (binding && !isOfflineSessionCurrent(binding)) return;
       setTrips(data);
-      if (!summary) {
+      if (!summary && binding && isOfflineSessionCurrent(binding)) {
         data.forEach((t) => {
-          void saveOfflineTrip(t);
+          void saveOfflineTrip(t, undefined, binding);
         });
       }
     } catch (e: unknown) {
       if (signal?.aborted) return;
-      const cached = await listOfflineTrips();
+      if (binding && !isOfflineSessionCurrent(binding)) return;
+      const cached = binding ? await listOfflineTrips(binding) : [];
+      if (binding && !isOfflineSessionCurrent(binding)) return;
       if (cached.length > 0) {
         setTrips(cached);
       } else {
@@ -238,13 +248,19 @@ export function useTrips(options: UseTripsOptions = {}) {
   }, [autoLoad, fetchTrips]);
 
   const getTrip = useCallback(async (id: string, signal?: AbortSignal): Promise<Trip | null> => {
+    const binding = captureOfflineSession();
     try {
-      const trip = await apiFetch<Trip>(`/trips/${id}`, { signal });
-      void saveOfflineTrip(trip);
+      const trip = await apiFetch<Trip>(withNetworkOnlyQuery(`/trips/${id}`), { signal });
+      if (binding && !isOfflineSessionCurrent(binding)) return null;
+      if (binding) {
+        void saveOfflineTrip(trip, undefined, binding);
+      }
       return trip;
     } catch (e: unknown) {
       if (signal?.aborted) return null;
-      const cached = await getOfflineTrip(id);
+      if (binding && !isOfflineSessionCurrent(binding)) return null;
+      const cached = binding ? await getOfflineTrip(id, binding) : null;
+      if (binding && !isOfflineSessionCurrent(binding)) return null;
       if (cached) return cached;
       console.error("Failed to fetch trip", e);
     }

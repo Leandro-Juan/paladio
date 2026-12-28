@@ -24,6 +24,7 @@ import { CurrencyWheelPicker } from './costs/CurrencyWheelPicker';
 import { getCostCategoryMeta } from './costs/costsCategories';
 import { useTranslation } from '@/hooks/useTranslation';
 import { extractTripBudget } from '@/utils/tripParser';
+import styles from './TripCostsView.module.css';
 
 interface TripCostsViewProps {
   trip: Trip;
@@ -803,15 +804,7 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
       />
 
       {/* Main 2-Column Responsive Layout */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) 380px',
-          gap: '32px',
-          alignItems: 'start',
-        }}
-        className="max-lg:!grid-cols-1"
-      >
+      <div className={styles.mainGrid}>
         {/* Left Column: Expenses Feed */}
         <div>
           <CostsFilterToolbar

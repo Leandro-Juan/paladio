@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
+  AgentAttachmentChoice,
   AgentChatMessage,
   AgentClientMessage,
   AgentHistoryMessage,
@@ -13,7 +14,7 @@ import {
 import { parseAgentError } from './errorParser';
 import { translate } from '@/stores/localeStore';
 import { notify } from '@/utils/notify';
-import { getAuthToken, getWsBaseUrl } from '@/utils/api';
+import { getApiBaseUrl, getAuthToken, getWsBaseUrl } from '@/utils/api';
 
 interface UseTripAgentProps {
   tripId: string;
@@ -366,11 +367,46 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
     };
   }, [connectWs]);
 
+  // Stage a receipt photo; OCR runs server-side when the message is sent.
+  const uploadAttachment = useCallback(
+    async (file: File): Promise<string> => {
+      if (!tripId) throw new Error('Trip is not loaded.');
+      const formData = new FormData();
+      formData.append('file', file);
+      const token = getAuthToken();
+      const res = await fetch(`${getApiBaseUrl()}/trip-agent/${tripId}/attachments`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (!res.ok) {
+        let detail = '';
+        try {
+          const body = (await res.json()) as { detail?: string };
+          detail = body.detail || '';
+        } catch {
+          // Ignore non-JSON error bodies
+        }
+        throw new Error(detail || `Upload failed (${res.status})`);
+      }
+      const body = (await res.json()) as { upload_id?: string };
+      if (!body.upload_id) throw new Error('Upload failed.');
+      return body.upload_id;
+    },
+    [tripId]
+  );
+
   // Send message
   const sendMessage = useCallback(
-    (text: string, mode?: 'concierge' | 'fast') => {
+    (
+      text: string,
+      attachmentIds?: string[],
+      attachmentChoice?: AgentAttachmentChoice,
+      mode?: 'concierge' | 'fast'
+    ) => {
       const clean = text.trim();
-      if (!clean) return;
+      const attachments = attachmentIds?.filter(Boolean) ?? [];
+      if (!clean && attachments.length === 0) return;
 
       // Optimistic user message
       setMessages((prev) => [
@@ -378,15 +414,24 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
         {
           id: `usr_${Date.now()}`,
           role: 'user',
-          content: clean,
+          content: clean || translate('trip_agent.photo_only_message'),
           timestamp: Date.now(),
         },
       ]);
       setIsWorking(true);
 
+      const photoChoice =
+        attachments.length > 0 ? (attachmentChoice?.mode ?? 'ocr') : undefined;
       const payload: AgentClientMessage = {
         type: 'user_message',
         message: clean,
+        attachment_ids: attachments.length ? attachments : undefined,
+        attachment_mode: photoChoice,
+        vision_provider:
+          photoChoice === 'vision' ? attachmentChoice?.provider : undefined,
+        vision_model: photoChoice === 'vision' ? attachmentChoice?.model : undefined,
+        vision_destination_id:
+          photoChoice === 'vision' ? attachmentChoice?.destinationId : undefined,
         ui_context: uiContext,
         ...(mode ? { mode } : {}),
       };
@@ -495,6 +540,7 @@ export function useTripAgent({ tripId, uiContext, onTripUpdated }: UseTripAgentP
     activeStage,
     checkpoints,
     sendMessage,
+    uploadAttachment,
     approveProposal,
     rejectProposal,
     cancelTurn,
