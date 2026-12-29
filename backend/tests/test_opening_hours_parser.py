@@ -143,3 +143,55 @@ def test_parse_overlapping_and_seasonal_hours():
         assert res.open_time_mins_by_day[day] == 600
         assert res.close_time_mins_by_day[day] == 1260
         assert res.daily_windows[day] == [(600, 1260)]
+
+
+def test_parse_off_substring_and_quoted_comments_do_not_mark_closed():
+    res_coffee = parse_osm_opening_hours('Mo-Fr 08:00-18:00 "coffee bar"')
+    assert res_coffee.hours_known is True
+    for day in range(5):
+        assert res_coffee.open_time_mins_by_day[day] == 480
+        assert res_coffee.close_time_mins_by_day[day] == 1080
+
+    res_office = parse_osm_opening_hours("Mo-Fr 09:00-17:00 ticket office")
+    assert res_office.hours_known is True
+    for day in range(5):
+        assert res_office.open_time_mins_by_day[day] == 540
+        assert res_office.close_time_mins_by_day[day] == 1020
+
+    res_comment = parse_osm_opening_hours('Mo-Fr 09:00-17:00 "off season"')
+    assert res_comment.hours_known is True
+    for day in range(5):
+        assert res_comment.open_time_mins_by_day[day] == 540
+        assert res_comment.close_time_mins_by_day[day] == 1020
+
+
+def test_parse_later_rule_reopens_previously_closed_day():
+    res_sat = parse_osm_opening_hours("Mo-Su off; Sa 10:00-14:00")
+    assert res_sat.hours_known is True
+    for day in [0, 1, 2, 3, 4, 6]:
+        assert res_sat.open_time_mins_by_day[day] == -1
+        assert res_sat.close_time_mins_by_day[day] == -1
+        assert res_sat.daily_windows[day] == []
+    assert res_sat.open_time_mins_by_day[5] == 600
+    assert res_sat.close_time_mins_by_day[5] == 840
+    assert res_sat.daily_windows[5] == [(600, 840)]
+
+    res_sun = parse_osm_opening_hours("Mo-Fr 09:00-17:00; Sa-Su off; Su 10:00-12:00")
+    assert res_sun.hours_known is True
+    assert res_sun.open_time_mins_by_day[5] == -1
+    assert res_sun.close_time_mins_by_day[5] == -1
+    assert res_sun.daily_windows[5] == []
+    assert res_sun.open_time_mins_by_day[6] == 600
+    assert res_sun.close_time_mins_by_day[6] == 720
+    assert res_sun.daily_windows[6] == [(600, 720)]
+
+
+def test_parse_month_or_holiday_rule_does_not_reopen_closed_days():
+    res_ph = parse_osm_opening_hours("Mo-Fr 09:00-17:00; Sa-Su off; PH 10:00-14:00")
+    assert res_ph.open_time_mins_by_day[5:] == [-1, -1]
+    assert res_ph.daily_windows[5] == []
+    assert res_ph.daily_windows[6] == []
+
+    res_dec = parse_osm_opening_hours("Tu-Su 10:00-18:00; Mo off; Dec 24 10:00-14:00")
+    assert res_dec.open_time_mins_by_day[0] == -1
+    assert res_dec.daily_windows[0] == []

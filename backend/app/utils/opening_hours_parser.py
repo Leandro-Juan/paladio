@@ -96,12 +96,15 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
     }
 
     for rule in rules:
-        is_closed = any(kw in rule for kw in ["closed", "off"])
+        rule_no_comments = re.sub(r'"[^"]*"', " ", rule)
+        is_closed = bool(re.search(r"\b(?:closed|off)\b", rule_no_comments))
         applicable_days: list[int] = []
-        working_rule = rule
+        working_rule = rule_no_comments
 
         # 1. Check all day ranges: e.g. mo-fr, tu-sa, sa-su
-        for range_match in re.finditer(r"\b([a-z]{2})\s*-\s*([a-z]{2})\b", rule):
+        for range_match in re.finditer(
+            r"\b([a-z]{2})\s*-\s*([a-z]{2})\b", rule_no_comments
+        ):
             d_start, d_end = range_match.group(1), range_match.group(2)
             if d_start in DAY_INDEX_MAP and d_end in DAY_INDEX_MAP:
                 start_idx = DAY_INDEX_MAP[d_start]
@@ -125,16 +128,18 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
                     applicable_days.append(idx)
 
         has_month_or_holiday = any(
-            re.search(rf"\b{m}\b", rule) for m in MONTH_HOLIDAY_KEYWORDS
+            re.search(rf"\b{m}\b", rule_no_comments) for m in MONTH_HOLIDAY_KEYWORDS
         )
 
         # If no specific days mentioned:
+        has_explicit_days = bool(applicable_days)
         if not applicable_days:
             # Date/holiday closure (e.g. Dec 28-Jan 01 off) should NOT wipe out the weekly schedule!
             if is_closed and has_month_or_holiday:
                 continue
             # Seasonal or general time range with no specific day constraints applies to all 7 days
             applicable_days = list(range(7))
+        can_reopen = has_explicit_days or not has_month_or_holiday
 
         if is_closed:
             for d in applicable_days:
@@ -146,10 +151,13 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
         # Extract all time ranges: e.g. 13:00-16:30, 20:00-23:45 or sunrise-sunset
         time_matches = re.findall(
             r"(sunrise|sunset|\d{1,2}:\d{2})\s*-\s*(sunrise|sunset|\d{1,2}:\d{2})",
-            rule,
+            rule_no_comments,
         )
         if time_matches:
             matched_any = True
+            if can_reopen:
+                for d in applicable_days:
+                    closed_days.discard(d)
             for t_open, t_close in time_matches:
                 o_min = parse_time_to_minutes(t_open)
                 c_min = parse_time_to_minutes(t_close)
@@ -157,7 +165,9 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
                     c_min += 1440
                 interval = (o_min, c_min)
                 for d in applicable_days:
-                    if d not in closed_days and interval not in daily_windows[d]:
+                    if (
+                        can_reopen or d not in closed_days
+                    ) and interval not in daily_windows[d]:
                         daily_windows[d].append(interval)
 
     if not matched_any:
