@@ -43,7 +43,7 @@ async def list_collections(
                     "id": it.id,
                     "poi_id": it.poi_id,
                     "notes": it.notes,
-                    "position": it.position,
+                    "order_index": it.order_index,
                 }
                 for it in (c.items or [])
             ],
