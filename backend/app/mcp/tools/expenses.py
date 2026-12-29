@@ -315,7 +315,7 @@ async def get_budget_breakdown(
         args={"trip_id": trip_id, "target_currency": target_currency},
     )
 
-    total = breakdown.get("total_budget", 0.0)
+    total = breakdown.get("total_spent", 0.0)
     return ToolResult(
         ok=True,
         summary=f"Total trip cost: {total:.2f} {target_currency}.",
