@@ -132,12 +132,14 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
         )
 
         # If no specific days mentioned:
+        has_explicit_days = bool(applicable_days)
         if not applicable_days:
             # Date/holiday closure (e.g. Dec 28-Jan 01 off) should NOT wipe out the weekly schedule!
             if is_closed and has_month_or_holiday:
                 continue
             # Seasonal or general time range with no specific day constraints applies to all 7 days
             applicable_days = list(range(7))
+        can_reopen = has_explicit_days or not has_month_or_holiday
 
         if is_closed:
             for d in applicable_days:
@@ -153,8 +155,9 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
         )
         if time_matches:
             matched_any = True
-            for d in applicable_days:
-                closed_days.discard(d)
+            if can_reopen:
+                for d in applicable_days:
+                    closed_days.discard(d)
             for t_open, t_close in time_matches:
                 o_min = parse_time_to_minutes(t_open)
                 c_min = parse_time_to_minutes(t_close)
@@ -162,7 +165,9 @@ def parse_osm_opening_hours(hours_str: str | None) -> ParsedWeeklySchedule:
                     c_min += 1440
                 interval = (o_min, c_min)
                 for d in applicable_days:
-                    if interval not in daily_windows[d]:
+                    if (
+                        can_reopen or d not in closed_days
+                    ) and interval not in daily_windows[d]:
                         daily_windows[d].append(interval)
 
     if not matched_any:

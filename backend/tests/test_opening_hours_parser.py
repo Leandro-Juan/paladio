@@ -184,3 +184,14 @@ def test_parse_later_rule_reopens_previously_closed_day():
     assert res_sun.open_time_mins_by_day[6] == 600
     assert res_sun.close_time_mins_by_day[6] == 720
     assert res_sun.daily_windows[6] == [(600, 720)]
+
+
+def test_parse_month_or_holiday_rule_does_not_reopen_closed_days():
+    res_ph = parse_osm_opening_hours("Mo-Fr 09:00-17:00; Sa-Su off; PH 10:00-14:00")
+    assert res_ph.open_time_mins_by_day[5:] == [-1, -1]
+    assert res_ph.daily_windows[5] == []
+    assert res_ph.daily_windows[6] == []
+
+    res_dec = parse_osm_opening_hours("Tu-Su 10:00-18:00; Mo off; Dec 24 10:00-14:00")
+    assert res_dec.open_time_mins_by_day[0] == -1
+    assert res_dec.daily_windows[0] == []
