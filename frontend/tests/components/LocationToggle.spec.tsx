@@ -78,19 +78,37 @@ test.beforeEach(async ({ page }) => {
 test('off by default, then on sends coordinates and off clears the watch', async ({ mount, page }) => {
   const component = await mount(<LocationToggleHarness />);
 
-  await expect(component.getByRole('button', { name: 'Location off' })).toHaveAttribute(
-    'aria-pressed',
-    'false'
-  );
+  const offBtn = component.getByRole('button', { name: 'Activate location' });
+  await expect(offBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(offBtn).toHaveAttribute('data-tooltip', 'Activate location');
+  await expect(offBtn).toHaveText('');
+  const box = await offBtn.boundingBox();
+  expect(box).not.toBeNull();
+  expect(Math.round(box!.width)).toBe(32);
+  expect(Math.round(box!.height)).toBe(32);
+  const borderRadius = await offBtn.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius));
+  expect(borderRadius).toBeGreaterThanOrEqual(16);
+
   await expect(component.getByTestId('probe')).toHaveText('off:no-position');
   expect(await page.evaluate(() => window.__geo.watchCalls.length)).toBe(0);
 
-  await component.getByRole('button', { name: 'Location off' }).click();
+  await offBtn.click();
 
-  await expect(component.getByRole('button', { name: 'Location on' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  const onBtn = component.getByRole('button', { name: 'Deactivate location' });
+  await expect(onBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(onBtn).toHaveAttribute('data-tooltip', 'Deactivate location');
+  const activeColors = await onBtn.evaluate((el) => {
+    const btnBg = getComputedStyle(el).backgroundColor;
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--color-accent-primary)';
+    document.body.appendChild(probe);
+    const accentBg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { btnBg, accentBg };
+  });
+  expect(activeColors.btnBg).toBe(activeColors.accentBg);
+  expect(activeColors.btnBg).not.toBe('rgb(37, 99, 235)');
+
   await expect.poll(() => page.evaluate(() => window.__geo.watchCalls.length)).toBe(1);
   expect(
     await page.evaluate(() => window.__geo.watchCalls[0].enableHighAccuracy)
@@ -101,7 +119,7 @@ test('off by default, then on sends coordinates and off clears the watch', async
   );
   await expect(component.getByTestId('probe')).toHaveText('on:35.68,139.76');
 
-  await component.getByRole('button', { name: 'Location on' }).click();
+  await onBtn.click();
 
   await expect(component.getByTestId('probe')).toHaveText('off:no-position');
   expect(await page.evaluate(() => window.__geo.clearCalls)).toEqual([7]);
@@ -118,7 +136,7 @@ test('restores stored ON after remount without a tap and starts watching', async
 
   const component = await mount(<LocationToggleHarness />);
 
-  await expect(component.getByRole('button', { name: 'Location on' })).toHaveAttribute(
+  await expect(component.getByRole('button', { name: 'Deactivate location' })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
@@ -135,7 +153,7 @@ test('stored ON watches only on trip workspace routes and clears the fix when le
   });
 
   const component = await mount(<LocationToggleHarness pathname="/vault/mock-trip-123" />);
-  await expect(component.getByRole('button', { name: 'Location on' })).toHaveAttribute(
+  await expect(component.getByRole('button', { name: 'Deactivate location' })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
@@ -161,8 +179,8 @@ test('stored ON watches only on trip workspace routes and clears the fix when le
 
 test('first-enable provider notice is not shown again after remount', async ({ mount, page }) => {
   const first = await mount(<LocationToggleHarness />);
-  await first.getByRole('button', { name: 'Location off' }).click();
-  await expect(first.getByRole('button', { name: 'Location on' })).toBeVisible();
+  await first.getByRole('button', { name: 'Activate location' }).click();
+  await expect(first.getByRole('button', { name: 'Deactivate location' })).toBeVisible();
   expect(
     await page.evaluate(() => localStorage.getItem('paladio-location-notice-seen'))
   ).toBe('1');
@@ -173,7 +191,7 @@ test('first-enable provider notice is not shown again after remount', async ({ m
 
   await first.unmount();
   const second = await mount(<LocationToggleHarness />);
-  await expect(second.getByRole('button', { name: 'Location on' })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Deactivate location' })).toBeVisible();
   expect(
     await page.evaluate(
       () => JSON.parse(localStorage.getItem('paladio_notifications_guest') || '[]').length
@@ -188,12 +206,12 @@ test('revoked permission on resume flips off, stores off, and stops watching', a
   });
 
   const component = await mount(<LocationToggleHarness />);
-  await expect(component.getByRole('button', { name: 'Location on' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Deactivate location' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__geo.watchCalls.length)).toBe(1);
 
   await page.evaluate(() => window.__geo.fail(1));
 
-  await expect(component.getByRole('button', { name: 'Location off' })).toHaveAttribute(
+  await expect(component.getByRole('button', { name: 'Activate location' })).toHaveAttribute(
     'aria-pressed',
     'false'
   );
@@ -207,7 +225,7 @@ test('revoked permission on resume flips off, stores off, and stops watching', a
 test('a fix moving less than 50 m keeps the current position', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('paladio-location-enabled', '1'));
   const component = await mount(<LocationToggleHarness />);
-  await expect(component.getByRole('button', { name: 'Location on' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Deactivate location' })).toBeVisible();
 
   await page.evaluate(() =>
     window.__geo.emit({ latitude: 35.68, longitude: 139.76, accuracy: 10 })
@@ -228,11 +246,11 @@ test('a fix moving less than 50 m keeps the current position', async ({ mount, p
 test('POSITION_UNAVAILABLE keeps the toggle on and does not store OFF', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('paladio-location-enabled', '1'));
   const component = await mount(<LocationToggleHarness />);
-  await expect(component.getByRole('button', { name: 'Location on' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Deactivate location' })).toBeVisible();
 
   await page.evaluate(() => window.__geo.fail(2));
 
-  await expect(component.getByRole('button', { name: 'Location on' })).toHaveAttribute(
+  await expect(component.getByRole('button', { name: 'Deactivate location' })).toHaveAttribute(
     'aria-pressed',
     'true'
   );

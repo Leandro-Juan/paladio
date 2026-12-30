@@ -2653,8 +2653,8 @@
     "zh-CN": "중국어 (간체)"
   },
   "location": {
-    "toggle_on": "위치 켜짐",
-    "toggle_off": "위치 꺼짐",
+    "toggle_on": "위치 비활성화",
+    "toggle_off": "위치 활성화",
     "first_enable_title": "위치가 켜졌습니다",
     "first_enable_body": "위치 관련 에이전트 요청 시 정확한 좌표가 설정된 모델 제공업체로 전송될 수 있습니다.",
     "unavailable_title": "위치를 사용할 수 없음",

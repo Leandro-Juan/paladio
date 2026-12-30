@@ -2653,8 +2653,8 @@
     "zh-CN": "Chinese (Simplified)"
   },
   "location": {
-    "toggle_on": "Location on",
-    "toggle_off": "Location off",
+    "toggle_on": "Deactivate location",
+    "toggle_off": "Activate location",
     "first_enable_title": "Location enabled",
     "first_enable_body": "Precise coordinates may be sent to your configured model provider for location-related agent requests.",
     "unavailable_title": "Location unavailable",

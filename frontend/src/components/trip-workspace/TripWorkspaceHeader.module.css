@@ -21,7 +21,7 @@
   align-items: center;
   gap: 0.85rem;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   overflow: hidden;
 }
 
@@ -82,12 +82,34 @@
 .rightSection {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  flex-shrink: 0;
+  flex: 1 1 0;
+  min-width: max-content;
 }
 
 .shareLabel {
   display: inline;
+}
+
+@media (max-width: 960px) {
+  .backLink {
+    padding: 4px 6px;
+    gap: 0;
+  }
+
+  .backLabel {
+    display: none;
+  }
+
+  .shareButton {
+    padding: 0 8px !important;
+    gap: 0 !important;
+  }
+
+  .shareLabel {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
@@ -99,15 +121,6 @@
   .leftSection {
     gap: 6px;
     flex: 0 1 auto;
-  }
-
-  .backLink {
-    padding: 4px 6px;
-    gap: 0;
-  }
-
-  .backLabel {
-    display: none;
   }
 
   .tabNav {
@@ -126,14 +139,7 @@
 
   .rightSection {
     gap: 4px;
-  }
-
-  .shareButton {
-    padding: 0 8px !important;
-    gap: 0 !important;
-  }
-
-  .shareLabel {
-    display: none;
+    flex: 0 0 auto;
+    min-width: 0;
   }
 }

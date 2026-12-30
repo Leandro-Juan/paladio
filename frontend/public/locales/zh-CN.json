@@ -2653,8 +2653,8 @@
     "zh-CN": "简体中文"
   },
   "location": {
-    "toggle_on": "位置已开启",
-    "toggle_off": "位置已关闭",
+    "toggle_on": "关闭位置",
+    "toggle_off": "开启位置",
     "first_enable_title": "位置已开启",
     "first_enable_body": "与位置相关的智能体请求可能会将精确坐标发送至已配置的模型提供商。",
     "unavailable_title": "位置不可用",
