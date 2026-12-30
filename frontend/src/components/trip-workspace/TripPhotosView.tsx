@@ -423,7 +423,7 @@ export function TripPhotosView({
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          alignItems: 'flex-end',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: '1rem',
           paddingBottom: '1.25rem',
