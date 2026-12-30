@@ -378,6 +378,33 @@ test.describe('Trip Workspace Renovated Components', () => {
     await expect(component.getByRole('button', { name: 'Configuration' })).toBeVisible();
   });
 
+  test('TripWorkspaceHeader centers tab navigation on desktop and avoids overflow on tablet', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const component = await mount(
+      <TripWorkspaceHeader
+        tripId="trip-desktop"
+        destination="Tokyo"
+        activeTab="plan"
+        onTabChange={() => {}}
+      />
+    );
+
+    const headerBox = await component.boundingBox();
+    const navBox = await component.getByRole('tablist').boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(navBox).not.toBeNull();
+    const headerCenter = headerBox!.x + headerBox!.width / 2;
+    const navCenter = navBox!.x + navBox!.width / 2;
+    expect(Math.abs(navCenter - headerCenter)).toBeLessThanOrEqual(2);
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const tabletOverflow = await component.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(tabletOverflow.scrollWidth).toBeLessThanOrEqual(tabletOverflow.clientWidth);
+  });
+
   test('TripSpeedDial renders circular FAB and pops up Edit Mode, Day Resolver, and View switch', async ({ mount }) => {
     let editMode = false;
     let resolved = false;

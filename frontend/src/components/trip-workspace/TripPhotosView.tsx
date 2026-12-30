@@ -358,24 +358,6 @@ export function TripPhotosView({
     return { colSpan: 1, rowSpan: 1 };
   };
 
-  // Stats for the header subtitle
-  const stats = useMemo(() => {
-    let photosCount = 0;
-    let videosCount = 0;
-    let landscape = 0;
-    let portrait = 0;
-    let square = 0;
-    normalizedPhotos.forEach((p) => {
-      if (p.mediaType === 'video') videosCount++;
-      else photosCount++;
-      const ar = p.aspectRatio || 1;
-      if (ar > 1.15) landscape++;
-      else if (ar < 0.85) portrait++;
-      else square++;
-    });
-    return { photosCount, videosCount, landscape, portrait, square };
-  }, [normalizedPhotos]);
-
   const activePhoto = lightboxIndex !== null ? normalizedPhotos[lightboxIndex] : null;
 
   return (
@@ -441,7 +423,7 @@ export function TripPhotosView({
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          alignItems: 'flex-end',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: '1rem',
           paddingBottom: '1.25rem',
@@ -475,22 +457,6 @@ export function TripPhotosView({
               </span>
             )}
           </div>
-          <p className="font-mono text-muted text-xs mt-1" style={{ letterSpacing: '0.04em' }}>
-            {normalizedPhotos.length > 0
-              ? stats.videosCount > 0
-                ? t('photos.stats_with_videos', {
-                    photos: stats.photosCount,
-                    videos: stats.videosCount,
-                    landscape: stats.landscape,
-                    portrait: stats.portrait,
-                  })
-                : t('photos.stats_photos_only', {
-                    photos: stats.photosCount,
-                    landscape: stats.landscape,
-                    portrait: stats.portrait,
-                  })
-              : t('photos.vault_subtitle_empty')}
-          </p>
         </div>
 
         {/* Action Controls */}

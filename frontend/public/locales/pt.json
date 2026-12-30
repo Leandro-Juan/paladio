@@ -2653,8 +2653,8 @@
     "zh-CN": "Chinês (Simplificado)"
   },
   "location": {
-    "toggle_on": "Localização ativada",
-    "toggle_off": "Localização desativada",
+    "toggle_on": "Desativar localização",
+    "toggle_off": "Ativar localização",
     "first_enable_title": "Localização ativada",
     "first_enable_body": "Coordenadas precisas podem ser enviadas ao provedor de modelos configurado para pedidos do agente relacionados com a localização.",
     "unavailable_title": "Localização indisponível",
