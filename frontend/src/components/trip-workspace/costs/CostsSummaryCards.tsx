@@ -6,6 +6,7 @@ import { FlagIcon } from './FlagIcon';
 import { ArrowRightIcon } from '@/components/icons';
 import { DisplayExpenseItem } from './ExpenseRow';
 import { useTranslation } from '@/hooks/useTranslation';
+import { formatCostAmount, formatCostMoneyParts, isSuffixCurrency } from './costFormatting';
 
 interface SummaryCardProps {
   label: string;
@@ -16,56 +17,6 @@ interface SummaryCardProps {
   icon: React.ReactNode;
   tone: 'owe' | 'owed' | 'neutral' | 'total';
   foot: React.ReactNode;
-}
-
-function formatMoneyParts(amount: number, currency: string = 'EUR', intlLocale: string = 'en-US') {
-  const cur = (currency || 'EUR').toUpperCase();
-  const safeAmount = amount || 0;
-  try {
-    const currencyDigits =
-      new Intl.NumberFormat(intlLocale, {
-        style: 'currency',
-        currency: cur,
-      }).resolvedOptions().maximumFractionDigits ?? 2;
-    const maxFractionDigits = Math.min(2, currencyDigits);
-    const hasFraction = maxFractionDigits > 0 && Math.abs(safeAmount - Math.round(safeAmount)) >= 0.005;
-    const formatter = new Intl.NumberFormat(intlLocale, {
-      style: 'currency',
-      currency: cur,
-      minimumFractionDigits: hasFraction ? maxFractionDigits : 0,
-      maximumFractionDigits: maxFractionDigits,
-    });
-    const parts = formatter.formatToParts(safeAmount);
-    const firstMainIdx = parts.findIndex((p) => p.type === 'integer' || p.type === 'group');
-    let lastMainIdx = -1;
-    for (let i = parts.length - 1; i >= 0; i--) {
-      if (parts[i].type === 'integer' || parts[i].type === 'group') {
-        lastMainIdx = i;
-        break;
-      }
-    }
-    const leadingPart =
-      firstMainIdx > 0 ? parts.slice(0, firstMainIdx).map((p) => p.value).join('') : '';
-    const integerPart =
-      firstMainIdx >= 0 && lastMainIdx >= firstMainIdx
-        ? parts.slice(firstMainIdx, lastMainIdx + 1).map((p) => p.value).join('')
-        : '0';
-    const trailingPart =
-      lastMainIdx >= 0 && lastMainIdx < parts.length - 1
-        ? parts.slice(lastMainIdx + 1).map((p) => p.value).join('')
-        : '';
-    const formatted = parts.map((p) => p.value).join('');
-
-    return { leadingPart, integerPart, trailingPart, formatted };
-  } catch {
-    const rounded = Math.round(safeAmount);
-    return {
-      leadingPart: '',
-      integerPart: `${rounded}`,
-      trailingPart: ` ${cur}`,
-      formatted: `${rounded} ${cur}`,
-    };
-  }
 }
 
 function formatExchangeRate(rate: number): string {
@@ -88,7 +39,7 @@ function SummaryCard({ label, sub, amount, targetAmount, currency = 'EUR', icon,
       ? 'var(--color-accent-teal, #0D9488)'
       : undefined;
 
-  const { leadingPart, integerPart, trailingPart } = formatMoneyParts(amount, currency, intlLocale);
+  const { leadingPart, integerPart, trailingPart } = formatCostMoneyParts(amount, currency, intlLocale);
 
   return (
     <div
@@ -209,7 +160,7 @@ function SummaryCard({ label, sub, amount, targetAmount, currency = 'EUR', icon,
                 marginLeft: '6px',
               }}
             >
-              / {formatMoneyParts(targetAmount, currency, intlLocale).formatted}
+              / {formatCostMoneyParts(targetAmount, currency, intlLocale).formatted}
             </span>
           )}
         </div>
@@ -248,8 +199,8 @@ function SplitDebtCard({
 }) {
   const { t, locale } = useTranslation();
   const intlLocale = locale === 'en' ? 'en-US' : locale;
-  const oweParts = formatMoneyParts(owe, currency, intlLocale);
-  const owedParts = formatMoneyParts(owed, currency, intlLocale);
+  const oweParts = formatCostMoneyParts(owe, currency, intlLocale);
+  const owedParts = formatCostMoneyParts(owed, currency, intlLocale);
 
   return (
     <div
@@ -526,9 +477,9 @@ function DailyExpensesGraph({
 
   const totalSpentAcrossPoints = useMemo(() => points.reduce((acc, p) => acc + p.amount, 0), [points]);
   const avgSpent = points.length > 0 ? totalSpentAcrossPoints / points.length : 0;
-  const avgParts = formatMoneyParts(avgSpent, activeCurrency, intlLocale);
-  const targetParts = formatMoneyParts(dailyAllowance, activeCurrency, intlLocale);
-  const totalSpendParts = formatMoneyParts(totalSpend ?? totalSpentAcrossPoints, activeCurrency, intlLocale);
+  const avgParts = formatCostMoneyParts(avgSpent, activeCurrency, intlLocale);
+  const targetParts = formatCostMoneyParts(dailyAllowance, activeCurrency, intlLocale);
+  const totalSpendParts = formatCostMoneyParts(totalSpend ?? totalSpentAcrossPoints, activeCurrency, intlLocale);
 
   return (
     <div
@@ -596,7 +547,7 @@ function DailyExpensesGraph({
                 color: hoveredPoint.isOverTarget ? 'var(--color-danger, #E63946)' : 'var(--color-text-main)',
               }}
             >
-              {formatMoneyParts(hoveredPoint.amount, activeCurrency, intlLocale).formatted}
+              {formatCostMoneyParts(hoveredPoint.amount, activeCurrency, intlLocale).formatted}
             </span>
             <span style={{ color: 'var(--color-text-muted)' }}>
               {hoveredPoint.expenseCount === 1
@@ -669,7 +620,7 @@ function DailyExpensesGraph({
           {points.map((p, idx) => {
             const isHovered = hoveredIdx === idx;
             const barHeightPct = targetCeiling > 0 ? Math.min(100, Math.round((p.amount / targetCeiling) * 100)) : 0;
-            const money = formatMoneyParts(p.amount, activeCurrency, intlLocale);
+            const money = formatCostMoneyParts(p.amount, activeCurrency, intlLocale);
 
             return (
               <div
@@ -1203,7 +1154,6 @@ function CurrencyConverterDoubleCard({
   onToggleMode?: (mode: 'pace' | 'fx') => void;
 }) {
   const { t, locale } = useTranslation();
-  const intlLocale = locale === 'en' ? 'en-US' : locale;
   const [testAmount, setTestAmount] = useState<string>('100');
   const numAmount = parseFloat(testAmount) || 0;
 
@@ -1407,7 +1357,9 @@ function CurrencyConverterDoubleCard({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>{destInfo.symbol}</span>
+                {!isSuffixCurrency(destInfo.code) && (
+                  <span style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>{destInfo.symbol}</span>
+                )}
                 <input
                   type="number"
                   min="0"
@@ -1425,6 +1377,9 @@ function CurrencyConverterDoubleCard({
                     outline: 'none',
                   }}
                 />
+                {isSuffixCurrency(destInfo.code) && (
+                  <span style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>{destInfo.symbol}</span>
+                )}
               </div>
 
               <span style={{ color: 'var(--color-text-muted)', margin: '0 4px' }}>=</span>
@@ -1433,14 +1388,9 @@ function CurrencyConverterDoubleCard({
                 data-testid="costs-converted-amount"
                 style={{ fontWeight: 700, color: 'var(--color-accent-teal-deep, #0F4C5C)' }}
               >
-                {convertedAmount !== null ? (
-                  <>
-                    {activeInfo.symbol}
-                    {convertedAmount.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </>
-                ) : (
-                  '—'
-                )}
+                {convertedAmount !== null
+                  ? formatCostAmount(convertedAmount, activeCurrency, { locale })
+                  : '—'}
               </div>
             </div>
           </div>
@@ -1536,7 +1486,7 @@ export function CostsSummaryCards({
   const intlLocale = locale === 'en' ? 'en-US' : locale;
   const currency = totals.currency || activeCurrency || 'EUR';
   const ticketSpend = totals.ticketSpend ?? 0;
-  const ticketMoney = formatMoneyParts(ticketSpend, currency, intlLocale);
+  const ticketMoney = formatCostMoneyParts(ticketSpend, currency, intlLocale);
 
   // Default to the converter; a mode the user picked survives currency changes.
   const [cardMode, setCardMode] = useState<'pace' | 'fx'>('fx');
@@ -1719,7 +1669,7 @@ export function CostsSummaryCards({
               <span>
                 {(() => {
                   const [before, after] = t('costs.paid_with_amount', { amount: '__AMT__' }).split('__AMT__');
-                  const p = formatMoneyParts(totals.totalSpend, currency, intlLocale);
+                  const p = formatCostMoneyParts(totals.totalSpend, currency, intlLocale);
                   return (
                     <>
                       {before}
@@ -1735,7 +1685,7 @@ export function CostsSummaryCards({
               <span>
                 {(() => {
                   const [before, after] = t('costs.unpaid_with_amount', { amount: '__AMT__' }).split('__AMT__');
-                  const p = formatMoneyParts(totals.outstanding ?? 0, currency, intlLocale);
+                  const p = formatCostMoneyParts(totals.outstanding ?? 0, currency, intlLocale);
                   return (
                     <>
                       {before}
@@ -1753,7 +1703,7 @@ export function CostsSummaryCards({
               <span>
                 {(() => {
                   const [before, after] = t('costs.your_share_with_amount', { amount: '__AMT__' }).split('__AMT__');
-                  const p = formatMoneyParts(totals.myShare, currency, intlLocale);
+                  const p = formatCostMoneyParts(totals.myShare, currency, intlLocale);
                   return (
                     <>
                       {before}
@@ -1769,7 +1719,7 @@ export function CostsSummaryCards({
               <span>
                 {(() => {
                   const [before, after] = t('costs.you_paid_with_amount', { amount: '__AMT__' }).split('__AMT__');
-                  const p = formatMoneyParts(totals.myPaid, currency, intlLocale);
+                  const p = formatCostMoneyParts(totals.myPaid, currency, intlLocale);
                   return (
                     <>
                       {before}

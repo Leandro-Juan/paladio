@@ -118,7 +118,7 @@ test.describe('CostsSummaryCards Component - Expenses By Day Graph', () => {
     await expect(fx.getByText('LIVE ECB')).toHaveCount(0);
   });
 
-  test('renders currency symbol before the number and pads decimal fractions', async ({ mount, page }) => {
+  test('renders euro symbol after the number and pads decimal fractions', async ({ mount, page }) => {
     await mount(
       <CostsSummaryCards
         totals={{
@@ -136,13 +136,35 @@ test.describe('CostsSummaryCards Component - Expenses By Day Graph', () => {
       />
     );
 
+    const renderedText = await page.locator('body').innerText();
+    const rawText = (await page.locator('body').textContent()) ?? '';
+    expect(renderedText).not.toMatch(/\d\s*€\.\d/);
+    expect(renderedText).not.toMatch(/€[ \t]*\d/);
+    expect(rawText).toContain('1,133.40€');
+    expect(rawText).toContain('6,324.40€');
+    expect(rawText).toContain('/ 3,163.30€');
+    expect(rawText).toContain('854.60€');
+    expect(rawText).toContain('1,988€');
+    expect(rawText).toContain('2,930€');
+  });
+
+  test('keeps prefix symbol for non-EUR currencies', async ({ mount, page }) => {
+    await mount(
+      <CostsSummaryCards
+        totals={{
+          owe: 0,
+          owed: 1133.4,
+          totalSpend: 1133.4,
+          myShare: 1133.4,
+          myPaid: 1133.4,
+          currency: 'USD',
+        }}
+        activeCurrency="USD"
+        destinationCurrency="USD"
+      />
+    );
+
     const bodyText = (await page.locator('body').textContent()) ?? '';
-    expect(bodyText).not.toMatch(/\d\s*€\.\d/);
-    expect(bodyText).toContain('€1,133.40');
-    expect(bodyText).toContain('€6,324.40');
-    expect(bodyText).toContain('/ €3,163.30');
-    expect(bodyText).toContain('€854.60');
-    expect(bodyText).toContain('€1,988');
-    expect(bodyText).toContain('€2,930');
+    expect(bodyText).toContain('$1,133.40');
   });
 });

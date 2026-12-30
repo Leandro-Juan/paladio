@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { getCostCategoryMeta } from './costsCategories';
-import { getCurrencyInfo } from '@/utils/currencyResolver';
+import { formatCostAmount } from './costFormatting';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export interface DisplayExpenseItem {
@@ -43,7 +43,6 @@ export function ExpenseRow({
   onMarkUnpaid,
 }: ExpenseRowProps) {
   const { t, locale } = useTranslation();
-  const intlLocale = locale === 'en' ? 'en-US' : locale;
   const meta = getCostCategoryMeta(item.category);
   const Icon = meta.icon;
   const isWallet = item.source === 'wallet';
@@ -51,8 +50,6 @@ export function ExpenseRow({
   const isUnfinished = !isWallet && (item.isUnfinished || !item.payerId || item.source === 'itinerary');
   const currency = item.currency || 'EUR';
   const viewCurrency = activeCurrency || 'EUR';
-  const activeCurInfo = getCurrencyInfo(viewCurrency);
-  const origCurInfo = getCurrencyInfo(currency);
   const displayAmount = typeof item.convertedAmount === 'number' ? item.convertedAmount : item.amount;
   const isDifferentCurrency = currency.toUpperCase() !== viewCurrency.toUpperCase();
 
@@ -249,7 +246,7 @@ export function ExpenseRow({
               letterSpacing: '-0.02em',
             }}
           >
-            {activeCurInfo.symbol}{displayAmount.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatCostAmount(displayAmount, viewCurrency, { locale })}
           </div>
           <div
             style={{
@@ -260,7 +257,7 @@ export function ExpenseRow({
           >
             {isDifferentCurrency
               ? t('costs.paid_original_currency', {
-                  amount: `${origCurInfo.symbol}${item.amount.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`,
+                  amount: `${formatCostAmount(item.amount, currency, { locale })} ${currency}`,
                 })
               : viewCurrency}
           </div>

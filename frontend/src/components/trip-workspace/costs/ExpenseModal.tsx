@@ -9,6 +9,7 @@ import { DisplayExpenseItem } from './ExpenseRow';
 import { CurrencyWheelPicker } from './CurrencyWheelPicker';
 import { FlagIcon } from './FlagIcon';
 import { getCurrencyInfo, fetchLiveExchangeRate } from '@/utils/currencyResolver';
+import { formatCostAmount, isSuffixCurrency } from './costFormatting';
 import { getApiBaseUrl, getAuthToken } from '@/utils/api';
 import { CalendarIcon, CloseIcon } from '@/components/icons';
 import { PaladioSingleDatePicker } from '@/components/trip-creation/PaladioSingleDatePicker';
@@ -167,7 +168,6 @@ export function ExpenseModal({
   };
 
   const curInfo = getCurrencyInfo(currency);
-  const defaultCurInfo = getCurrencyInfo(resolvedDefaultCurrency);
   const numAmount = parseFloat(amount) || 0;
   const effectiveFxRate = currency === resolvedDefaultCurrency ? 1.0 : fxRateToDefault || 1.0;
   const convertedAmount = numAmount * effectiveFxRate;
@@ -220,8 +220,8 @@ export function ExpenseModal({
       if (Math.abs(sum - parsed) > 0.05) {
         setError(
           t('costs.err_custom_split_mismatch', {
-            splitTotal: `${curInfo.symbol}${sum.toFixed(2)}`,
-            expenseAmount: `${curInfo.symbol}${parsed.toFixed(2)}`,
+            splitTotal: formatCostAmount(sum, currency, { locale }),
+            expenseAmount: formatCostAmount(parsed, currency, { locale }),
           })
         );
         return;
@@ -467,21 +467,31 @@ export function ExpenseModal({
                       <polyline points="6 9 12 15 18 9" />
                     </svg>
                   </button>
-                  <div style={{ position: 'relative', flex: 1 }}>
-                    <span
-                      style={{
-                        position: 'absolute',
-                        left: '10px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        color: 'var(--color-text-muted)',
-                        fontFamily: 'var(--font-mono, monospace)',
-                        fontSize: '0.88rem',
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      {curInfo.symbol}
-                    </span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flex: 1,
+                      padding: '0 12px',
+                      gap: '6px',
+                      borderRadius: '10px',
+                      border: '1px solid var(--color-border-subtle)',
+                      background: 'var(--color-surface-card)',
+                    }}
+                  >
+                    {!isSuffixCurrency(currency) && (
+                      <span
+                        style={{
+                          color: 'var(--color-text-muted)',
+                          fontFamily: 'var(--font-mono, monospace)',
+                          fontSize: '0.88rem',
+                          pointerEvents: 'none',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {curInfo.symbol}
+                      </span>
+                    )}
                     <input
                       type="number"
                       step="any"
@@ -490,19 +500,32 @@ export function ExpenseModal({
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       style={{
-                        width: '100%',
-                        padding: '10px 12px 10px 28px',
-                        borderRadius: '10px',
-                        border: '1px solid var(--color-border-subtle)',
+                        flex: 1,
+                        minWidth: 0,
+                        padding: '10px 0',
+                        border: 'none',
                         fontSize: '0.9rem',
                         outline: 'none',
-                        background: 'var(--color-surface-card)',
+                        background: 'transparent',
                         color: 'var(--color-text-main)',
                         fontFamily: 'var(--font-mono, monospace)',
                         fontFeatureSettings: '"tnum"',
                         boxSizing: 'border-box',
                       }}
                     />
+                    {isSuffixCurrency(currency) && (
+                      <span
+                        style={{
+                          color: 'var(--color-text-muted)',
+                          fontFamily: 'var(--font-mono, monospace)',
+                          fontSize: '0.88rem',
+                          pointerEvents: 'none',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {curInfo.symbol}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {currency !== resolvedDefaultCurrency && numAmount > 0 && (
@@ -519,8 +542,7 @@ export function ExpenseModal({
                   >
                     <span>≈</span>
                     <span>
-                      {defaultCurInfo.symbol}
-                      {convertedAmount.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {formatCostAmount(convertedAmount, resolvedDefaultCurrency, { locale })}
                     </span>
                     <span style={{ color: 'var(--color-text-muted)' }}>
                       {t('costs.in_default_currency', { currency: resolvedDefaultCurrency })}
