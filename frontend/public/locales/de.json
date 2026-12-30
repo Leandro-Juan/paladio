@@ -2653,8 +2653,8 @@
     "zh-CN": "Chinesisch (vereinfacht)"
   },
   "location": {
-    "toggle_on": "Standort an",
-    "toggle_off": "Standort aus",
+    "toggle_on": "Standort deaktivieren",
+    "toggle_off": "Standort aktivieren",
     "first_enable_title": "Standort aktiviert",
     "first_enable_body": "Genaue Koordinaten können für ortsbezogene Agentenanfragen an den konfigurierten Modellanbieter gesendet werden.",
     "unavailable_title": "Standort nicht verfügbar",

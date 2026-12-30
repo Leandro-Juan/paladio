@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SettlementTransfer } from '@/hooks/useTrips';
-import { getCurrencyInfo } from '@/utils/currencyResolver';
+import { formatCostAmount } from './costFormatting';
 import { ArrowRightIcon } from '@/components/icons';
 import { useTranslation } from '@/hooks/useTranslation';
 
@@ -23,8 +23,7 @@ export function SettleUpWidget({
   onAddPayment,
   onSettleFlow,
 }: SettleUpWidgetProps) {
-  const { t } = useTranslation();
-  const curInfo = getCurrencyInfo(currency);
+  const { t, locale } = useTranslation();
   const isSettled = transfers.length === 0;
 
   return (
@@ -204,7 +203,7 @@ export function SettleUpWidget({
                     color: 'var(--color-danger)',
                   }}
                 >
-                  {curInfo.symbol}{tr.amount.toFixed(2)}
+                  {formatCostAmount(tr.amount, currency, { locale })}
                 </span>
 
                 {onSettleFlow && (

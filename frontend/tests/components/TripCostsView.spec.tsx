@@ -47,10 +47,10 @@ test('includes wallet prices once in paid spend and the budget comparison', asyn
 
   const view = await mount(<AuthProvider><TripCostsView trip={trip} /></AuthProvider>);
   const summary = view.getByText('Total trip spend', { exact: true }).locator('../../../..');
-  await expect(summary).toContainText(/€\s*295\s*\/\s*€\s*250/);
-  await expect(summary).toContainText(/Paid:\s*€\s*295/);
-  await expect(summary).toContainText(/Unpaid:\s*€\s*0/);
-  await expect(summary).toContainText(/Tickets:\s*€\s*175/);
+  await expect(summary).toContainText(/295\s*€\s*\/\s*250\s*€/);
+  await expect(summary).toContainText(/Paid:\s*295\s*€/);
+  await expect(summary).toContainText(/Unpaid:\s*0\s*€/);
+  await expect(summary).toContainText(/Tickets:\s*175\s*€/);
   await expect(view.getByText('Unrelated dinner')).toBeVisible();
   await expect(view.getByText('Hotel booking')).toBeVisible();
   await expect(view.getByText('Bus pass')).toBeVisible();
@@ -71,10 +71,10 @@ test('includes wallet prices once in paid spend and the budget comparison', asyn
   await expect(view.getByText('Private booking')).toHaveCount(0);
   await expect(view.getByText('Wallet · Payer and split missing').first()).toBeVisible();
   await expect(view.getByText('BY CATEGORY')).toBeVisible();
-  await expect(view.getByText('Transport', { exact: true }).locator('../..')).toContainText('€60');
-  await expect(view.getByText('Accommodation', { exact: true }).locator('../..')).toContainText('€100');
-  await expect(view.getByText('Flights', { exact: true }).locator('../..')).toContainText('€5');
-  await expect(view.getByText('Activities', { exact: true }).locator('../..')).toContainText('€10');
+  await expect(view.getByText('Transport', { exact: true }).locator('../..')).toContainText('60€');
+  await expect(view.getByText('Accommodation', { exact: true }).locator('../..')).toContainText('100€');
+  await expect(view.getByText('Flights', { exact: true }).locator('../..')).toContainText('5€');
+  await expect(view.getByText('Activities', { exact: true }).locator('../..')).toContainText('10€');
 });
 
 test('assigning a Wallet row records and links one expense without changing totals', async ({ mount, page }) => {
@@ -138,8 +138,8 @@ test('assigning a Wallet row records and links one expense without changing tota
 
   const view = await mount(<AuthProvider><TripCostsView trip={trip} /></AuthProvider>);
   const summary = view.getByText('Total trip spend', { exact: true }).locator('../../../..');
-  await expect(summary).toContainText(/€\s*100\s*\/\s*€\s*250/);
-  await expect(summary).toContainText(/Tickets:\s*€\s*100/);
+  await expect(summary).toContainText(/100\s*€\s*\/\s*250\s*€/);
+  await expect(summary).toContainText(/Tickets:\s*100\s*€/);
   await expect(view.getByText('Hotel booking')).toBeVisible();
   await view.getByRole('button', { name: 'Assign' }).click();
   const dialog = page.getByRole('dialog');
@@ -168,9 +168,14 @@ test('assigning a Wallet row records and links one expense without changing tota
   });
   await expect(view.getByText('Hotel booking', { exact: true })).toHaveCount(1);
   await expect(view.getByText('Wallet · Payer and split missing')).toHaveCount(0);
-  await expect(summary).toContainText(/€\s*100\s*\/\s*€\s*250/);
-  await expect(summary).toContainText(/You paid:\s*€\s*100/);
+  await expect(summary).toContainText(/100\s*€\s*\/\s*250\s*€/);
+  await expect(summary).toContainText(/You paid:\s*100\s*€/);
   await expect(summary).not.toContainText('Tickets:');
+  const assignedViewText = await view.innerText();
+  expect(assignedViewText).toContain('100.00€');
+  expect(assignedViewText).toContain('+100.00€');
+  expect(assignedViewText).toContain('-100.00€');
+  expect(assignedViewText).not.toMatch(/€[ \t]*\d/);
   expect(expenses).toHaveLength(1);
 });
 
@@ -293,7 +298,7 @@ test('never shows the previous pair rate while a new converter rate loads', asyn
 
   const view = await mount(<AuthProvider><TripCostsView trip={trip} /></AuthProvider>);
   const fx = view.getByTestId('costs-currency-converter-card');
-  await expect(fx.getByTestId('costs-converted-amount')).toHaveText('€0.60');
+  await expect(fx.getByTestId('costs-converted-amount')).toHaveText('0.60€');
   await expect(fx).toContainText('1 JPY = 0.0060 EUR');
 
   await fx.getByTestId('costs-currency-dial-btn').click();

@@ -15,11 +15,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   useDestinationCurrency,
   fetchLiveExchangeRate,
-  getCurrencyInfo,
   convertCurrency,
   fetchEurRates,
   BASELINE_EUR_RATES,
 } from '@/utils/currencyResolver';
+import { formatCostAmount } from './costs/costFormatting';
 import { CurrencyWheelPicker } from './costs/CurrencyWheelPicker';
 import { getCostCategoryMeta } from './costs/costsCategories';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -918,7 +918,7 @@ export function TripCostsView({ trip, itinerary, onTripUpdated }: TripCostsViewP
                       }}
                     >
                       {t('costs.amount_spent', {
-                        amount: `${getCurrencyInfo(activeCurrency).symbol}${group.subtotal.toFixed(2)}`,
+                        amount: formatCostAmount(group.subtotal, activeCurrency, { locale }),
                       })}
                     </span>
                   </div>

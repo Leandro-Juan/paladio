@@ -2653,8 +2653,8 @@
     "zh-CN": "中国語（簡体字）"
   },
   "location": {
-    "toggle_on": "位置情報オン",
-    "toggle_off": "位置情報オフ",
+    "toggle_on": "位置情報を無効にする",
+    "toggle_off": "位置情報を有効にする",
     "first_enable_title": "位置情報を有効にしました",
     "first_enable_body": "位置情報に関連するエージェントのリクエストでは、正確な座標が設定済みのモデルプロバイダーに送信される場合があります。",
     "unavailable_title": "位置情報を利用できません",

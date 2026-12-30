@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { COST_CATEGORY_LIST, getCostCategoryMeta } from './costsCategories';
 import { DisplayExpenseItem } from './ExpenseRow';
-import { getCurrencyInfo } from '@/utils/currencyResolver';
+import { formatCostAmount } from './costFormatting';
 import { useTranslation } from '@/hooks/useTranslation';
 
 interface CategoryBreakdownWidgetProps {
@@ -41,10 +41,7 @@ function describeDonutArc(
 
 export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBreakdownWidgetProps) {
   const { t, locale } = useTranslation();
-  const intlLocale = locale === 'en' ? 'en-US' : locale;
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const currencyInfo = getCurrencyInfo(currency);
-  const currencySymbol = currencyInfo.symbol;
 
   // Aggregate total spent per category
   const categoryTotals = useMemo(() => {
@@ -75,12 +72,12 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
     return categoryTotals.find((c) => c.key === hoveredKey) || null;
   }, [categoryTotals, hoveredKey]);
 
-  const formatCost = (amt: number) => {
-    return amt.toLocaleString(intlLocale, {
+  const formatCost = (amt: number) =>
+    formatCostAmount(amt, currency, {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
+      locale,
     });
-  };
 
   // Compute circular slices geometry
   const slices = useMemo(() => {
@@ -174,7 +171,7 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
               return (
                 <>
                   {before}
-                  <b style={{ color: 'var(--color-text-primary, #0F172A)' }}>{currencySymbol}{formatCost(grandTotal)}</b>
+                  <b style={{ color: 'var(--color-text-primary, #0F172A)' }}>{formatCost(grandTotal)}</b>
                   {after}
                 </>
               );
@@ -220,7 +217,7 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
                 const rInner = isHovered ? 45 : 48;
                 const tooltipText = t('costs.category_slice_tooltip', {
                   label: slice.label,
-                  amount: `${currencySymbol}${formatCost(slice.total)}`,
+                  amount: formatCost(slice.total),
                   pct: slice.sharePct,
                 });
 
@@ -305,7 +302,7 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
                         fill: 'var(--color-text-primary, #0F172A)',
                       }}
                     >
-                      {currencySymbol}{formatCost(activeCategory.total)}
+                      {formatCost(activeCategory.total)}
                     </text>
                     <text
                       x={90}
@@ -349,7 +346,7 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
                         fill: 'var(--color-text-primary, #0F172A)',
                       }}
                     >
-                      {currencySymbol}{formatCost(grandTotal)}
+                      {formatCost(grandTotal)}
                     </text>
                     <text
                       x={90}
@@ -382,7 +379,7 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
               const isHovered = hoveredKey === cat.key;
               const tooltipText = t('costs.category_slice_tooltip', {
                 label: catLabel,
-                amount: `${currencySymbol}${formatCost(cat.total)}`,
+                amount: formatCost(cat.total),
                 pct: shareOfTotal,
               });
 
@@ -451,7 +448,7 @@ export function CategoryBreakdownWidget({ items, currency = 'EUR' }: CategoryBre
                       color: 'var(--color-text-primary, #0F172A)',
                     }}
                   >
-                    {currencySymbol}{formatCost(cat.total)}
+                    {formatCost(cat.total)}
                   </span>
 
                   {/* Horizontal bar */}

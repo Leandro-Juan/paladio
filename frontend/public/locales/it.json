@@ -2653,8 +2653,8 @@
     "zh-CN": "Cinese (Semplificato)"
   },
   "location": {
-    "toggle_on": "Posizione attiva",
-    "toggle_off": "Posizione disattivata",
+    "toggle_on": "Disattiva posizione",
+    "toggle_off": "Attiva posizione",
     "first_enable_title": "Posizione attivata",
     "first_enable_body": "Le coordinate precise possono essere inviate al provider di modelli configurato per le richieste dell'agente relative alla posizione.",
     "unavailable_title": "Posizione non disponibile",

@@ -152,5 +152,40 @@ test.describe('Mobile headers at 360x740', () => {
     await page.waitForTimeout(250);
     const shareHoverBorder = await share.evaluate((el) => getComputedStyle(el).borderColor);
     expect(toggleHoverBorder).toBe(shareHoverBorder);
+
+    // Desktop toggle remains a 32x32 round icon button with a dynamic Paladio tooltip.
+    const desktopToggleBox = await toggle.boundingBox();
+    expect(desktopToggleBox).not.toBeNull();
+    expect(Math.round(desktopToggleBox!.width)).toBe(32);
+    expect(Math.round(desktopToggleBox!.height)).toBe(32);
+    const desktopRadius = await toggle.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius));
+    expect(desktopRadius).toBeGreaterThanOrEqual(16);
+    await expect(toggle).toHaveAttribute('data-tooltip', 'Activate location');
+
+    await toggle.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Activate location');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('data-tooltip', 'Deactivate location');
+    const activeBgMatch = await header.evaluate((el) => {
+      const btn = el.querySelector<HTMLElement>('[data-testid="location-toggle"]');
+      const pill = el.querySelector<HTMLElement>('.paladio-sliding-pill');
+      return {
+        btnBg: btn ? getComputedStyle(btn).backgroundColor : '',
+        pillBg: pill ? getComputedStyle(pill).backgroundColor : '',
+      };
+    });
+    expect(activeBgMatch.btnBg).toBe(activeBgMatch.pillBg);
+    await toggle.click();
+
+    // Tab navigation is horizontally centered inside the desktop header.
+    const headerBox = await header.boundingBox();
+    const navBox = await header.getByRole('tablist').boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(navBox).not.toBeNull();
+    const headerCenter = headerBox!.x + headerBox!.width / 2;
+    const navCenter = navBox!.x + navBox!.width / 2;
+    expect(Math.abs(navCenter - headerCenter)).toBeLessThanOrEqual(2);
   });
 });
