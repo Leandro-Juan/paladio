@@ -285,7 +285,7 @@ Then ask things like _"Check my Kyoto trip for tight transfers or missing meals"
 
 ## Contributing, License & Contact
 
-- **Contributing:** Pull requests and bug reports are welcome — see [`CONTRIBUTING.md`](./.github/CONTRIBUTING.md) (commits require DCO sign-off via `git commit -s`), [`CODE_OF_CONDUCT.md`](./.github/CODE_OF_CONDUCT.md), and the [Developer Guide](./docs/contributing/developer-guide.md).
+- **Contributing:** Pull requests and bug reports are welcome — see [`CONTRIBUTING.md`](./.github/CONTRIBUTING.md) (commits require DCO sign-off via `git commit -s`), [`CODE_OF_CONDUCT.md`](./.github/CODE_OF_CONDUCT.md), [`ACCESSIBILITY.md`](./.github/ACCESSIBILITY.md), and the [Developer Guide](./docs/contributing/developer-guide.md).
 - **License:** Released under the [GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE). Created and maintained by [Leandro Juan](https://github.com/Leandro-Juan); original copyright and UI attribution notices must remain intact per AGPLv3 Sections 4 & 7.
 - **Contact & Security:** Ask questions in [GitHub Discussions](https://github.com/Leandro-Juan/paladio/discussions), file bugs in [GitHub Issues](https://github.com/Leandro-Juan/paladio/issues), and report security issues privately via [`SECURITY.md`](./.github/SECURITY.md).
 
