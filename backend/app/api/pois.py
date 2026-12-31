@@ -23,7 +23,7 @@ import httpx
 import redis
 from app.adapters.repositories.sql_city_repository import SqlCityRepository
 from app.adapters.repositories.sql_user_repository import SqlUserRepository
-from app.api.deps import get_optional_user
+from app.api.deps import get_current_user, get_optional_user
 from app.db.models import (
     AttractionModel,
     CityModel,
@@ -39,6 +39,7 @@ from app.engine.retrieval.hybrid_retriever import (
 )
 from app.engine.retrieval.query_rewriter import QueryRewriter
 from app.services.embedding_service import EmbeddingService
+from app.services.google_place_search import search_google_places
 from app.services.wikimedia_photo_resolver import (
     WikimediaPhotoResolver,
     effective_poi_cache_key,
@@ -51,7 +52,7 @@ from google.genai.errors import APIError
 from kombu.exceptions import KombuError
 from openai import OpenAIError
 from primp import PrimpError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.exceptions import RedisError
 from sqlalchemy import Float, and_, case, cast, delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -83,6 +84,13 @@ class PoiSearchItem(BaseModel):
     photo_url: str | None = None
     thumbnail_url: str | None = None
     transit_info: dict[str, Any] | None = None
+    source: str | None = None
+    address: str | None = None
+    review_count: int | None = None
+    hours: list[str] | None = None
+    hours_summary: str | None = None
+    cost_known: bool = True
+    duration_known: bool = True
 
 
 class PoiSearchResponse(BaseModel):
@@ -96,6 +104,25 @@ class PoiSearchResponse(BaseModel):
     total: int | None = None
     city_total_pois: int = 0
     is_hydrating: bool = False
+    search_source: str = "catalog"
+
+
+class GooglePlaceSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(..., min_length=1, max_length=160)
+    city: str = Field(..., min_length=1, max_length=80)
+    limit: int = Field(20, ge=1, le=20)
+
+    @field_validator("query", "city")
+    @classmethod
+    def _clean_text(cls, value: str) -> str:
+        if "!" in value or any(ord(char) < 32 for char in value):
+            raise ValueError("contains unsupported characters")
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("must not be blank")
+        return cleaned
 
 
 class PoiPhotoItem(BaseModel):
@@ -769,6 +796,67 @@ async def _enrich_items_with_photos(items: list[PoiSearchItem], city: str = "") 
             RuntimeError,
         ) as e:
             logger.debug(f"Failed to check photo cache for {item.name}: {e}")
+
+
+@router.post("/google-search", response_model=PoiSearchResponse)
+async def search_google_place_results(
+    payload: GooglePlaceSearchRequest,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+) -> PoiSearchResponse:
+    """Search Google Maps for an explicit typed query, with no stored results."""
+    city_name = payload.city
+    center: tuple[float, float] | None = None
+    try:
+        city_obj = await SqlCityRepository(session).find_by_name_or_alias(city_name)
+    except (SQLAlchemyError, OSError, ValueError, TypeError, LookupError):
+        city_obj = None
+    # Release the read transaction before waiting on either external service.
+    await session.rollback()
+    if city_obj:
+        city_name = city_obj.name
+        center = (city_obj.center_lat, city_obj.center_lon)
+    else:
+        try:
+            from app.infrastructure.providers.osm_city_ingest import geocode_city
+
+            geo = await asyncio.wait_for(geocode_city(payload.city), timeout=3.0)
+            center = (float(geo.lat), float(geo.lon))
+        except Exception as exc:  # external geocoder boundary
+            logger.debug("Google place city geocode failed: %s", type(exc).__name__)
+
+    if center is None:
+        return PoiSearchResponse(
+            city=city_name,
+            query=payload.query,
+            search_type="google_maps_unavailable",
+            exact_match_found=False,
+            results=[],
+            total=0,
+            search_source="google",
+        )
+
+    try:
+        results = await search_google_places(
+            payload.query,
+            city_name,
+            center[0],
+            center[1],
+            limit=payload.limit,
+        )
+    except (ValueError, TypeError):
+        results = []
+
+    return PoiSearchResponse(
+        city=city_name,
+        query=payload.query,
+        search_type="google_maps" if results else "google_maps_empty",
+        exact_match_found=False,
+        exact_match=None,
+        results=results,
+        total=len(results),
+        search_source="google",
+    )
 
 
 @router.get("/search", response_model=PoiSearchResponse)
