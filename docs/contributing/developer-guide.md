@@ -1,6 +1,6 @@
 # Developer guide and contributing conventions
 
-This guide covers Paladio's codebase layout, non-negotiable engineering and security invariants, scoped test commands, extension recipes, and docs build workflow. For licensing, DCO 1.1 sign-off, and pull request rules, see [CONTRIBUTING.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/CONTRIBUTING.md), [SECURITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/SECURITY.md), and the [Code of Conduct](https://github.com/Leandro-Juan/paladio/blob/main/.github/CODE_OF_CONDUCT.md). For local toolchain setup, see [Local development](../getting-started/local-development.md).
+This guide covers Paladio's codebase layout, non-negotiable engineering and security invariants, scoped test commands, extension recipes, and docs build workflow. For licensing, DCO 1.1 sign-off, and pull request rules, see [CONTRIBUTING.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/CONTRIBUTING.md), [SECURITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/SECURITY.md), [ACCESSIBILITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/ACCESSIBILITY.md), and the [Code of Conduct](https://github.com/Leandro-Juan/paladio/blob/main/.github/CODE_OF_CONDUCT.md). For local toolchain setup, see [Local development](../getting-started/local-development.md).
 
 ## Repository map
 
