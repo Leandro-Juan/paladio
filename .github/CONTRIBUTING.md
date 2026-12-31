@@ -2,7 +2,7 @@
 
 Thanks for your interest in Paladio, a self-hosted travel planner with a deterministic C++20 route solver. Bug reports, fixes, docs, translations and features are all welcome.
 
-By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, following [SECURITY.md](SECURITY.md), never in a public issue or PR.
+By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). See [ACCESSIBILITY.md](ACCESSIBILITY.md) for accessibility standards and reporting, and report security problems privately following [SECURITY.md](SECURITY.md), never in a public issue or PR.
 
 ## Before you start
 
