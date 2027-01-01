@@ -10,41 +10,41 @@ Paladio is a self-hosted travel planning, route optimization, and fare telemetry
 
 <div class="grid cards" markdown>
 
--   :material-rocket-launch:{ .lg .middle } **Getting started**
+-   **Getting started**
 
     Deploy the Docker Compose stack (7 long-running services plus one-shot `migrate`), run first-time provisioning at `/setup`, calibrate your 8-axis Taste Star, and compile `paladio_core` locally.
 
-    [:octicons-arrow-right-24: Start with installation](getting-started/installation.md)
+    [Start with installation →](getting-started/installation.md)
 
--   :material-compass-outline:{ .lg .middle } **User guide**
+-   **User guide**
 
     Explore Control Center, New Trip creation, the Trip Workspace map and Speed Dial, public transit GTFS, the Bookings Wallet, Route Monitoring (experimental), Costs, Trip Archive, and the optional AI assistant.
 
-    [:octicons-arrow-right-24: Explore the user guide](user-guide/control-center-and-taste.md)
+    [Explore the user guide →](user-guide/control-center-and-taste.md)
 
--   :material-server-security:{ .lg .middle } **Self-hosting and operations**
+-   **Self-hosting and operations**
 
     Configure `.env` bootstrap keys and `/config` dynamic settings, manage city POI and GTFS storage, set up reverse proxies, integrate Immich or Synology, and maintain backups.
 
-    [:octicons-arrow-right-24: Read operator runbooks](self-hosting/configuration.md)
+    [Read operator runbooks →](self-hosting/configuration.md)
 
--   :material-sitemap-outline:{ .lg .middle } **System architecture**
+-   **System architecture**
 
     Inspect the 8-stage deterministic Itinerary v2 pipeline, 9-node LangGraph swarm, C++20 TCOPTW branch-and-bound solver, CPU ONNX retrieval, and Deal Engine architecture.
 
-    [:octicons-arrow-right-24: Study the architecture](architecture/system-overview.md)
+    [Study the architecture →](architecture/system-overview.md)
 
--   :material-book-open-page-variant-outline:{ .lg .middle } **Technical reference**
+-   **Technical reference**
 
     Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 55 database tables, 19 Celery tasks, C++20/Python signatures, and the `.trip` archive schema.
 
-    [:octicons-arrow-right-24: Browse technical reference](reference/rest-api.md)
+    [Browse technical reference →](reference/rest-api.md)
 
--   :material-code-braces:{ .lg .middle } **Contributing**
+-   **Contributing**
 
     Follow Paladio's dynamic-data and zero-legacy engineering rules, 10-locale translation parity checks, pre-commit hooks, and GitHub Wiki sync workflow.
 
-    [:octicons-arrow-right-24: Read the developer guide](contributing/developer-guide.md)
+    [Read the developer guide →](contributing/developer-guide.md)
 
 </div>
 
