@@ -1142,7 +1142,13 @@ async def test_audit_fixes_group_intersections_collection_and_market_feedback(
     monkeypatch.setattr(
         mcp_trip_mod,
         "get_user_context",
-        AsyncMock(return_value=MagicMock(user=MagicMock(id="u1"), session=MagicMock())),
+        AsyncMock(
+            return_value=MagicMock(
+                user=MagicMock(id="u1"),
+                session=MagicMock(),
+                check_access=AsyncMock(),
+            )
+        ),
     )
     res = await forget_taste_preference(target="shopping", trip_id="trip-123")
     assert res.ok is True

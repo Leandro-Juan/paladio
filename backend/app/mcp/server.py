@@ -84,7 +84,7 @@ mcp.tool(
 mcp.tool(
     name="export_trip_package",
     description="Exports the trip as a self-contained .trip archive container (profile: full_vault or community_shareable).",
-    annotations=make_annotations(read_only=True),
+    annotations=make_annotations(read_only=False, destructive=True),
 )(tools.export_trip_package)
 
 mcp.tool(
