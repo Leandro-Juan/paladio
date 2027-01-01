@@ -30,13 +30,13 @@ Paladio is a self-hosted travel planning, route optimization, and fare telemetry
 
 -   **System architecture**
 
-    Inspect the 8-stage deterministic Itinerary v2 pipeline, 9-node LangGraph swarm, C++20 TCOPTW branch-and-bound solver, CPU ONNX retrieval, and Deal Engine architecture.
+    Inspect the 8-stage deterministic Itinerary v2 pipeline, 4 durable LangGraph workflows (Generation Swarm + AI Deep Plan, Multi-Agent Concierge, Trip Guardian, Multi-Document Reconciler), C++20 TCOPTW branch-and-bound solver, CPU ONNX retrieval, and Deal Engine architecture.
 
     [Study the architecture →](architecture/system-overview.md)
 
 -   **Technical reference**
 
-    Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 55 database tables, 19 Celery tasks, C++20/Python signatures, and the `.trip` archive schema.
+    Look up exact REST endpoints, WebSocket message schemas, all 82 MCP tools, 56 database tables, 20 Celery tasks, C++20/Python signatures, and the `.trip` archive schema.
 
     [Browse technical reference →](reference/rest-api.md)
 
@@ -58,13 +58,13 @@ flowchart LR
     MCPClient["External MCP Clients"] <-->|"Streamable HTTP / stdio"| MCP["FastMCP Server (82 tools)"]
 
     subgraph Core["Deterministic Trip Engine (Zero LLM)"]
-        Swarm["9-Node LangGraph Swarm"] --> Pipe["8-Stage Itinerary v2 Pipeline"]
-        Pipe --> RAG["768-D EmbeddingService + Hybrid RRF"]
+        Swarm["Trip Generation Graph (19 Nodes, Zero-LLM Default)"] --> Pipe["8-Stage Itinerary v2 Pipeline"]
+        Pipe --> RAG["768-D EmbeddingService (ONNX Default) + Hybrid RRF"]
         Pipe --> CPP["C++20 paladio_core (TCOPTW / TSPTW)"]
     end
 
-    subgraph OptionalAI["Optional Chat Assistant"]
-        Agent["TripAgentRunner (13 LLM Providers)"] --> MCP
+    subgraph OptionalAI["Opt-In LangGraph AI Layer (13 LLM Providers)"]
+        Agent["Multi-Agent Concierge, AI Deep Plan, Guardian & Reconciler"] --> MCP
     end
 
     API <--> Core
@@ -81,12 +81,12 @@ flowchart LR
 
 | Capability | Runtime engine | Key implementation detail |
 | :--- | :--- | :--- |
-| **Deterministic trip generation** | LangGraph Swarm + Itinerary v2 + `paladio_core` | 9 LLM-free swarm nodes, 2 human-in-the-loop checkpoints, C++20 branch-and-bound TCOPTW solver (`N <= 64`) |
+| **Deterministic trip generation** | LangGraph Workflows + Itinerary v2 + `paladio_core` | 19-node generation graph (zero-LLM core + opt-in AI Deep Plan) & 4 durable LangGraph workflows with PostgreSQL HITL checkpoints, C++20 branch-and-bound TCOPTW solver (`N <= 64`) |
 | **Semantic POI search and taste learning** | `EmbeddingService` (`fastembed` ONNX default) + `TasteRankerModel` | 768-D L2 vectors (`nomic-ai/nomic-embed-text-v1.5-Q` default or 6 optional providers) + pgvector HNSW + 4-way SQL RRF + 8-D `Beta` & 14-feature Bradley-Terry ranker |
 | **Multi-modal street and transit routing** | Self-hosted Valhalla + Transitous + local GTFS | Compiled OSM road graphs, 13 derived PostgreSQL GTFS schedules (+ `transit_cache`), 5-tier fare resolution |
 | **Bookings Wallet and document scanning** | `zxing-cpp` + Tesseract OCR + Fernet | Parses PDFs, images, `.pkpass` bundles, and IATA BCBP barcodes locally with encrypted ticket secrets |
 | **Route price and hotel telemetry** | TimescaleDB + Celery Beat + `ProviderRouter` / `LodgingAggregator` | Sweeps Aviasales, Ryanair, Google Flights, Booking, Google Travel, Agoda, and Trip.com against P10/P50 baselines |
-| **Interactive AI assistant and MCP** | `pydantic-ai` (`TripAgentRunner`) + FastMCP | Optional across 13 LLM providers; 82 tools, 6 resources, 6 prompts, Tier C confirmation proposals, and revision undo |
+| **Interactive AI assistant and MCP** | 4 Opt-In LangGraph Workflows + `pydantic-ai` (`TripAgentRunner`) + FastMCP | Optional across 13 LLM providers (`Multi-Agent Concierge`, `AI Deep Plan`, `Trip Guardian`, `Multi-Document Reconciler`); 82 tools, 6 resources, 6 prompts, Tier C confirmation proposals, and revision undo |
 | **Portability, offline PWA, and sync** | `.trip` ZIP archives + IndexedDB + Vault Sync | `Full Vault` or sanitized `Shareable` `.trip` packages, `.pdf`/`.ics`/`.gpx`/`.json` exports, Immich and Synology sync |
 
 ## Documentation portals
