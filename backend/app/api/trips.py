@@ -2966,10 +2966,9 @@ async def get_trip(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
-    trip = result.scalar_one_or_none()
-    if not trip:
-        raise HTTPException(status_code=404, detail="Trip not found")
+    trip = await assert_trip_access(
+        current_user, trip_id, TripAccessLevel.VIEWER, session
+    )
 
     parts_models = await _ensure_trip_participants(trip, session)
     parts = [_participant_to_response(p) for p in parts_models]
@@ -3234,10 +3233,9 @@ async def reoptimize_trip_route(
     ),
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
-    trip = result.scalar_one_or_none()
-    if not trip:
-        raise HTTPException(status_code=404, detail="Trip not found")
+    trip = await assert_trip_access(
+        current_user, trip_id, TripAccessLevel.EDITOR, session
+    )
 
     from app.services.trip_reoptimization_service import TripReoptimizationService
 
@@ -3829,6 +3827,8 @@ async def upgrade_trip_transit(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
+    await assert_trip_access(current_user, trip_id, TripAccessLevel.EDITOR, session)
+
     from app.services.transit_service import TransitRoutingError
     from app.use_cases.upgrade_trip_transit import UpgradeTripTransitUseCase
 
@@ -3867,10 +3867,9 @@ async def upload_trip_photos(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
-    trip = result.scalar_one_or_none()
-    if not trip:
-        raise HTTPException(status_code=404, detail="Trip not found")
+    trip = await assert_trip_access(
+        current_user, trip_id, TripAccessLevel.EDITOR, session
+    )
 
     if not files:
         raise HTTPException(status_code=400, detail="No files provided")
@@ -3953,10 +3952,9 @@ async def delete_trip_photo(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
-    trip = result.scalar_one_or_none()
-    if not trip:
-        raise HTTPException(status_code=404, detail="Trip not found")
+    trip = await assert_trip_access(
+        current_user, trip_id, TripAccessLevel.EDITOR, session
+    )
 
     itin_data = (
         dict(trip.itinerary_data) if isinstance(trip.itinerary_data, dict) else {}

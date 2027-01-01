@@ -618,6 +618,8 @@ async def forget_taste_preference(
             ok=False,
             summary="Authenticated user required to modify taste profile.",
         )
+    if trip_id:
+        await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     profile = await TasteService.forget_user_preference(
         session=u_ctx.session, user_id=u_ctx.user.id, target=target

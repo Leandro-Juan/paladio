@@ -784,7 +784,7 @@ async def update_trip_collection(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    await _get_trip_or_404(trip_id, session, current_user)
+    await _get_trip_or_404(trip_id, session, current_user, level=TripAccessLevel.EDITOR)
 
     stmt = (
         select(TripCollectionModel)
@@ -841,7 +841,7 @@ async def delete_trip_collection(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    await _get_trip_or_404(trip_id, session, current_user)
+    await _get_trip_or_404(trip_id, session, current_user, level=TripAccessLevel.EDITOR)
 
     stmt = select(TripCollectionModel).where(
         TripCollectionModel.id == collection_id,
@@ -870,7 +870,7 @@ async def add_item_to_collection(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    await _get_trip_or_404(trip_id, session, current_user)
+    await _get_trip_or_404(trip_id, session, current_user, level=TripAccessLevel.EDITOR)
 
     col_stmt = select(TripCollectionModel).where(
         TripCollectionModel.id == collection_id,
@@ -987,7 +987,7 @@ async def update_collection_item(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    await _get_trip_or_404(trip_id, session, current_user)
+    await _get_trip_or_404(trip_id, session, current_user, level=TripAccessLevel.EDITOR)
 
     item_stmt = select(TripCollectionItemModel).where(
         TripCollectionItemModel.collection_id == collection_id,
@@ -1047,7 +1047,7 @@ async def remove_item_from_collection(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    await _get_trip_or_404(trip_id, session, current_user)
+    await _get_trip_or_404(trip_id, session, current_user, level=TripAccessLevel.EDITOR)
 
     col_stmt = select(TripCollectionModel).where(
         TripCollectionModel.id == collection_id,
@@ -1102,7 +1102,7 @@ async def toggle_poi_in_collection(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    await _get_trip_or_404(trip_id, session, current_user)
+    await _get_trip_or_404(trip_id, session, current_user, level=TripAccessLevel.EDITOR)
 
     col_stmt = select(TripCollectionModel).where(
         TripCollectionModel.id == payload.collection_id,

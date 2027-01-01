@@ -1,6 +1,10 @@
 """Market, weather, and external context MCP tools."""
 
+from datetime import date, datetime, timezone
+from typing import Any
+
 from mcp.server.fastmcp import Context
+from sqlalchemy import desc, select
 
 from app.api.pois import search_pois as api_search_pois
 from app.api.weather import get_weather_forecast as api_get_weather
@@ -8,6 +12,12 @@ from app.application.trip_editing.recompute import RecomputeService
 from app.application.trip_editing.schemas import Change, ChangeSet
 from app.application.trip_editing.trip_service import TripService
 from app.core.access import TripAccessLevel
+from app.db.models import (
+    DealWatchAlertModel,
+    MarketPriceTickModel,
+    RouteBaselineModel,
+)
+from app.engine.market.baselines import resolve_route_baseline_quantiles
 from app.mcp.audit import log_agent_action
 from app.mcp.context import get_user_context
 from app.mcp.proposals import create_proposal
@@ -110,26 +120,251 @@ async def suggest_weather_swaps(
     )
 
 
+def _parse_trip_depart_date(value: Any) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            return date.fromisoformat(value.strip()[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def _rate_price(
+    latest: float | None, p10: float | None, p25: float | None, p75: float | None
+) -> str | None:
+    if latest is None or p10 is None or p25 is None or p75 is None:
+        return None
+    if latest <= p10:
+        return "great"
+    if latest <= p25:
+        return "good"
+    if latest <= p75:
+        return "fair"
+    return "high"
+
+
 async def get_route_price_history(
     trip_id: str,
     corridor: str | None = None,
     ctx: Context | None = None,
 ) -> ToolResult:
-    """Retrieves monitored flight or transit corridor price statistics."""
+    """Retrieves monitored flight or transit corridor price statistics from PostgreSQL/TimescaleDB."""
     u_ctx = await get_user_context(ctx)
     await u_ctx.check_access(trip_id, TripAccessLevel.VIEWER)
 
     trip = await TripService.get_trip(trip_id, u_ctx.user, u_ctx.session)
 
-    # Inspect deal watch alerts or market history
+    origin_token: str | None = None
+    dest_tokens: list[str] = []
+
+    if corridor and corridor.strip():
+        raw_corridor = corridor.strip()
+        if "-" in raw_corridor:
+            parts = [p.strip().upper() for p in raw_corridor.split("-", 1) if p.strip()]
+            if len(parts) == 2:
+                origin_token, dest_tok = parts
+                dest_tokens.append(dest_tok)
+        else:
+            dest_tokens.append(raw_corridor.upper())
+
+    itin = trip.itinerary_data if isinstance(trip.itinerary_data, dict) else {}
+    outbound = (
+        itin.get("outbound_flight")
+        if isinstance(itin.get("outbound_flight"), dict)
+        else {}
+    )
+    if not origin_token and outbound.get("origin_iata"):
+        origin_token = str(outbound["origin_iata"]).strip().upper() or None
+    if outbound.get("destination_iata"):
+        flight_dest = str(outbound["destination_iata"]).strip().upper()
+        if flight_dest and flight_dest not in dest_tokens:
+            dest_tokens.append(flight_dest)
+    if trip.destination:
+        dest_raw = trip.destination.strip()
+        for candidate in (dest_raw, dest_raw.upper(), dest_raw.lower()):
+            if candidate and candidate not in dest_tokens:
+                dest_tokens.append(candidate)
+
+    # Find a matching active deal watch alert (prefer current user's alert first)
+    alert_stmt = select(DealWatchAlertModel).where(
+        DealWatchAlertModel.is_active.is_(True)
+    )
+    if origin_token:
+        alert_stmt = alert_stmt.where(DealWatchAlertModel.origin_iata == origin_token)
+    alerts = list((await u_ctx.session.execute(alert_stmt)).scalars().all())
+    if u_ctx.user:
+        alerts.sort(key=lambda a: 0 if a.user_id == u_ctx.user.id else 1)
+
+    lower_tokens = {t.lower() for t in dest_tokens}
+    matched_alert: DealWatchAlertModel | None = None
+    matched_dest_code: str | None = None
+    for alert in alerts:
+        dest_list = alert.destinations or []
+        for dest in dest_list:
+            if isinstance(dest, str) and dest.lower() in lower_tokens:
+                matched_alert = alert
+                matched_dest_code = dest
+                break
+        if matched_alert:
+            break
+
+    origin_iata = matched_alert.origin_iata if matched_alert else origin_token
+    destination_code = matched_dest_code or (dest_tokens[0] if dest_tokens else "")
+    currency = (
+        matched_alert.currency if matched_alert and matched_alert.currency else "EUR"
+    )
+
+    depart_date = (
+        _parse_trip_depart_date(trip.start_date)
+        or (matched_alert.earliest_date if matched_alert else None)
+        or datetime.now(timezone.utc).date()
+    )
+    today = datetime.now(timezone.utc).date()
+
+    quantiles: dict[str, int] | None = None
+    b_conf: str | None = None
+    if origin_iata and destination_code:
+        quantiles, _b_level, b_conf = await resolve_route_baseline_quantiles(
+            session=u_ctx.session,
+            origin_iata=origin_iata,
+            destination_code=destination_code,
+            depart_date=depart_date,
+            observation_date=today,
+            currency=currency,
+        )
+
+    if not quantiles and dest_tokens:
+        base_filters = [
+            RouteBaselineModel.asset_type == "flight",
+            RouteBaselineModel.destination_code.in_(dest_tokens),
+        ]
+        if origin_iata:
+            base_filters.append(RouteBaselineModel.origin_iata == origin_iata)
+        base_stmt = (
+            select(RouteBaselineModel)
+            .where(*base_filters)
+            .order_by(RouteBaselineModel.n_rows.desc())
+            .limit(1)
+        )
+        base_row = (await u_ctx.session.execute(base_stmt)).scalars().first()
+        if base_row:
+            origin_iata = base_row.origin_iata or origin_iata
+            destination_code = base_row.destination_code
+            currency = base_row.currency or currency
+            b_conf = base_row.confidence
+            quantiles = {
+                "q10": base_row.q10,
+                "q25": base_row.q25,
+                "q50": base_row.q50,
+                "q75": base_row.q75,
+                "q90": base_row.q90,
+            }
+
+    tick_filters = (
+        [MarketPriceTickModel.destination_code.in_(dest_tokens)] if dest_tokens else []
+    )
+    if origin_iata:
+        tick_filters.append(MarketPriceTickModel.origin_iata == origin_iata)
+    if matched_dest_code:
+        tick_filters = [MarketPriceTickModel.destination_code == matched_dest_code]
+        if origin_iata:
+            tick_filters.append(MarketPriceTickModel.origin_iata == origin_iata)
+
+    latest_tick = None
+    lowest_tick = None
+    if tick_filters:
+        latest_tick = (
+            (
+                await u_ctx.session.execute(
+                    select(MarketPriceTickModel)
+                    .where(*tick_filters)
+                    .order_by(desc(MarketPriceTickModel.observed_at))
+                    .limit(1)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        lowest_tick = (
+            (
+                await u_ctx.session.execute(
+                    select(MarketPriceTickModel)
+                    .where(*tick_filters)
+                    .order_by(MarketPriceTickModel.base_price_cents.asc())
+                    .limit(1)
+                )
+            )
+            .scalars()
+            .first()
+        )
+
+    if not quantiles and not latest_tick and not lowest_tick:
+        await log_agent_action(
+            session=u_ctx.session,
+            tool="get_route_price_history",
+            outcome="not_found",
+            user_id=u_ctx.user.id if u_ctx.user else None,
+            trip_id=trip_id,
+            args={"trip_id": trip_id, "corridor": corridor},
+            revision=trip.revision,
+        )
+        return ToolResult(
+            ok=False,
+            summary=f"No monitored route price history found for {trip.destination}.",
+            data={
+                "destination": trip.destination,
+                "corridor": corridor,
+                "monitored": False,
+            },
+        )
+
+    if latest_tick and not matched_alert and latest_tick.currency:
+        currency = latest_tick.currency
+    if latest_tick and latest_tick.destination_code:
+        destination_code = latest_tick.destination_code
+    if latest_tick and latest_tick.origin_iata and not origin_iata:
+        origin_iata = latest_tick.origin_iata
+
+    def _to_major(cents: int | None) -> float | None:
+        return round(cents / 100.0, 2) if cents is not None else None
+
+    p10 = _to_major(quantiles.get("q10") if quantiles else None)
+    p25 = _to_major(quantiles.get("q25") if quantiles else None)
+    p50 = _to_major(quantiles.get("q50") if quantiles else None)
+    p75 = _to_major(quantiles.get("q75") if quantiles else None)
+    p90 = _to_major(quantiles.get("q90") if quantiles else None)
+    latest_price = _to_major(latest_tick.base_price_cents) if latest_tick else None
+    lowest_price = (
+        _to_major(lowest_tick.base_price_cents) if lowest_tick else latest_price
+    )
+    lowest_date = (
+        lowest_tick.depart_date.isoformat()
+        if lowest_tick and lowest_tick.depart_date
+        else None
+    )
+
     history = {
         "destination": trip.destination,
-        "corridor": corridor or f"home-{trip.destination.lower()}",
-        "currency": "EUR",
-        "current_median_price": 145.0,
-        "typical_low": 98.0,
-        "typical_high": 220.0,
-        "deal_rating": "fair",
+        "corridor": corridor
+        or (f"{origin_iata}-{destination_code}" if origin_iata else destination_code),
+        "origin_iata": origin_iata,
+        "destination_code": destination_code,
+        "currency": currency,
+        "monitored": True,
+        "latest_price": latest_price,
+        "lowest_price": lowest_price,
+        "lowest_date": lowest_date,
+        "p10": p10,
+        "p25": p25,
+        "p50": p50,
+        "p75": p75,
+        "p90": p90,
+        "baseline_confidence": b_conf,
+        "deal_rating": _rate_price(latest_price, p10, p25, p75),
     }
 
     await log_agent_action(
@@ -144,7 +379,7 @@ async def get_route_price_history(
 
     return ToolResult(
         ok=True,
-        summary=f"Retrieved price history for {trip.destination} corridor.",
+        summary=f"Retrieved price history for {history['corridor']} corridor.",
         data=history,
     )
 

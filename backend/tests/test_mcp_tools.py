@@ -653,3 +653,143 @@ async def test_mcp_search_pois_unpacking(seeded_mcp_trip, db_session: AsyncSessi
         assert "name" in first_poi
         assert "category" in first_poi
         assert "coordinates" in first_poi
+
+
+@pytest.mark.asyncio
+async def test_get_route_price_history_unmonitored_returns_not_found(
+    seeded_mcp_trip, db_session: AsyncSession
+):
+    """Unmonitored routes must fail cleanly instead of returning hardcoded prices."""
+    from app.mcp.tools.market import get_route_price_history
+
+    trip_id = seeded_mcp_trip["trip_id"]
+    owner = seeded_mcp_trip["owner"]
+
+    async with with_user_context(user=owner, session=db_session):
+        res = await get_route_price_history(
+            trip_id=trip_id,
+            corridor=f"ZZZ-YYY{seeded_mcp_trip['suffix'][:3].upper()}",
+        )
+        assert res.ok is False
+        assert res.data is not None
+        assert res.data["monitored"] is False
+        assert "current_median_price" not in res.data
+
+
+@pytest.mark.asyncio
+async def test_get_route_price_history_reads_real_market_tables(
+    seeded_mcp_trip, db_session: AsyncSession
+):
+    """Reads monitored alert, baseline quantiles, and market ticks from PostgreSQL."""
+    from datetime import date, datetime, timezone
+
+    from app.db.models import (
+        DealWatchAlertModel,
+        MarketPriceTickModel,
+        RouteBaselineModel,
+    )
+    from app.mcp.tools.market import get_route_price_history
+
+    trip_id = seeded_mcp_trip["trip_id"]
+    owner = seeded_mcp_trip["owner"]
+    suffix = seeded_mcp_trip["suffix"]
+    origin = "BCN"
+    dest = f"T{suffix[:2].upper()}"
+    today = datetime.now(timezone.utc).date()
+
+    alert = DealWatchAlertModel(
+        id=f"alert_mcp_{suffix}",
+        user_id=owner.id,
+        origin_iata=origin,
+        destinations=[dest],
+        earliest_date=today,
+        latest_date=today,
+        max_budget_cents=50000,
+        currency="EUR",
+        is_active=True,
+    )
+    baseline = RouteBaselineModel(
+        asset_type="flight",
+        origin_iata=origin,
+        destination_code=dest,
+        depart_month=0,
+        lead_bucket="all",
+        source_class="cache",
+        currency="EUR",
+        level="drop_month",
+        n_rows=30,
+        n_obs_days=15,
+        n_depart_dates=10,
+        q02=4000,
+        q05=4500,
+        q10=5000,
+        q25=7000,
+        q50=10000,
+        q75=14000,
+        q90=18000,
+        confidence="high",
+        window_start=today,
+        window_end=today,
+    )
+    tick_low = MarketPriceTickModel(
+        id=f"tick_low_{suffix}",
+        observed_at=datetime.now(timezone.utc),
+        asset_type="flight",
+        origin_iata=origin,
+        destination_code=dest,
+        depart_date=date(2026, 11, 15),
+        lead_time_days=30,
+        market="es",
+        currency="EUR",
+        base_price_cents=4800,
+        source="aviasales",
+        source_class="cache",
+        content_hash=f"low_{suffix}".encode()[:32],
+    )
+    db_session.add_all([alert, baseline, tick_low])
+    await db_session.commit()
+
+    async with with_user_context(user=owner, session=db_session):
+        res = await get_route_price_history(
+            trip_id=trip_id, corridor=f"{origin}-{dest}"
+        )
+        assert res.ok is True
+        assert res.data is not None
+        assert res.data["monitored"] is True
+        assert res.data["origin_iata"] == origin
+        assert res.data["destination_code"] == dest
+        assert res.data["latest_price"] == 48.0
+        assert res.data["lowest_price"] == 48.0
+        assert res.data["p10"] == 50.0
+        assert res.data["p50"] == 100.0
+        assert res.data["p75"] == 140.0
+        assert res.data["deal_rating"] == "great"
+
+
+def test_export_trip_package_annotations_not_read_only():
+    """export_trip_package writes archives and gates community_shareable as Tier C."""
+    from app.mcp.server import mcp
+
+    tool = mcp._tool_manager.get_tool("export_trip_package")
+    assert tool is not None
+    assert tool.annotations is not None
+    assert tool.annotations.readOnlyHint is False
+    assert tool.annotations.destructiveHint is True
+
+
+@pytest.mark.asyncio
+async def test_forget_taste_preference_checks_trip_access(
+    seeded_mcp_trip, db_session: AsyncSession
+):
+    """forget_taste_preference enforces trip access when trip_id is supplied."""
+    from fastapi import HTTPException
+
+    from app.mcp.tools.trip import forget_taste_preference
+
+    trip_id = seeded_mcp_trip["trip_id"]
+    stranger = seeded_mcp_trip["stranger"]
+
+    async with with_user_context(user=stranger, session=db_session):
+        with pytest.raises(HTTPException) as exc:
+            await forget_taste_preference(target="museum", trip_id=trip_id)
+        assert exc.value.status_code == 403
