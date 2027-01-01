@@ -18,7 +18,7 @@ flowchart TB
     API["app/api & app/agent & app/mcp (Transport)"] --> App["app/application & app/use_cases & app/services"]
     App --> Domain["app/domain (Entities & ABC Ports)"]
     App --> Engine["app/engine (Itinerary v2, Scoring, NLP, Market)"]
-    Swarm["app/swarm (9-Node Deterministic Graph)"] --> App
+    Swarm["app/swarm & app/agent/graph (4 Durable LangGraph Workflows)"] --> App
     Adapters["app/adapters & app/infrastructure & app/db (SQL, ONNX, Valhalla, Fares)"] --> Domain
     Engine -->|"optimize_itinerary (TCOPTW)"| CPP["paladio_core (C++20 TCOPTW / TSPTW / TSP)"]
     App -->|"solve_tsptw / solve_tsp_tour"| CPP

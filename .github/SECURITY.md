@@ -70,4 +70,4 @@ If you act in good faith, test only against your own instance (never against oth
 - Leave `ALLOW_PUBLIC_REGISTRATION=false` unless you need it.
 - Update regularly; GitHub Security Alerts monitor dependencies, and security fixes ship in versioned releases and container images.
 
-See [Reverse proxy and security](../docs/self-hosting/reverse-proxy-and-security.md) and [Self-Hosting configuration](../docs/self-hosting/configuration.md) for details.
+See [Reverse proxy and security](https://github.com/Leandro-Juan/paladio/blob/main/docs/self-hosting/reverse-proxy-and-security.md) and [Self-Hosting configuration](https://github.com/Leandro-Juan/paladio/blob/main/docs/self-hosting/configuration.md) for details.

@@ -276,7 +276,7 @@ def build_home_page(
 ) -> str:
     nav_rows: list[str] = []
     for sec_title, pages in sections:
-        links = "<br>".join(f"• [[{p_title}|{slug}]]" for p_title, _, slug in pages)
+        links = "<br>".join(f"• [{p_title}]({slug})" for p_title, _, slug in pages)
         first_slug = pages[0][2]
         nav_rows.append(f"| **[{sec_title}]({first_slug})** | {links} |")
     nav_table = "\n".join(nav_rows)
@@ -284,7 +284,7 @@ def build_home_page(
     return f"""# Paladio Technical Wiki
 
 > **Self-Hosted Travel Intelligence & Combinatorial Optimization**
-> Deterministic C++20 routing (`paladio_core`) &bull; 9-node LLM-free LangGraph swarm &bull; CPU ONNX semantic search (`fastembed`) &bull; TimescaleDB Deal Engine &bull; Optional 13-provider AI assistant and 82-tool MCP server.
+> Deterministic C++20 routing (`paladio_core`) &bull; 4 durable LangGraph workflows (19-node zero-LLM generation core + opt-in AI Deep Plan, Concierge, Guardian, Reconciler) &bull; 768-D semantic search (`EmbeddingService` CPU ONNX default + 6 optional providers) &bull; TimescaleDB Deal Engine &bull; Optional 13-provider AI layer and 82-tool MCP server.
 
 ## Platform architecture overview
 
@@ -296,13 +296,13 @@ flowchart LR
     MCPClient["External MCP Clients"] <-->|"Streamable HTTP / stdio"| MCP["FastMCP Server (82 tools)"]
 
     subgraph Core["Deterministic Trip Engine (Zero LLM)"]
-        Swarm["9-Node LangGraph Swarm"] --> Pipe["8-Stage Itinerary v2 Pipeline"]
-        Pipe --> RAG["CPU ONNX fastembed + Hybrid RRF"]
+        Swarm["Trip Generation Graph (19 Nodes, Zero-LLM Default)"] --> Pipe["8-Stage Itinerary v2 Pipeline"]
+        Pipe --> RAG["768-D EmbeddingService (ONNX Default) + Hybrid RRF"]
         Pipe --> CPP["C++20 paladio_core (TCOPTW / TSPTW)"]
     end
 
-    subgraph OptionalAI["Optional Chat Assistant"]
-        Agent["TripAgentRunner (13 LLM Providers)"] --> MCP
+    subgraph OptionalAI["Opt-In LangGraph AI Layer (13 LLM Providers)"]
+        Agent["Multi-Agent Concierge, AI Deep Plan, Guardian & Reconciler"] --> MCP
     end
 
     API <--> Core
@@ -323,13 +323,13 @@ flowchart LR
 
 ## Quickstart with Docker Compose
 
-Launch the 8-service stack (`api`, `frontend`, `db`, `redis`, `valhalla`, `worker`, `beat`, plus one-shot `migrate`) with a single command (generates `.env` secrets and downloads prebuilt multi-arch GHCR images):
+Launch the 7 long-running services (`api`, `frontend`, `db`, `redis`, `valhalla`, `worker`, `beat`) plus one-shot `migrate` with a single command (generates `.env` secrets and downloads prebuilt multi-arch GHCR images):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Leandro-Juan/paladio/main/scripts/install/install.sh | bash
 ```
 
-Read [[Install with Docker|Install-with-Docker]] for hardware sizing, Windows PowerShell instructions, database migrations, and `/setup` provisioning.
+Read [Install with Docker](Install-with-Docker) for hardware sizing, Windows PowerShell instructions, database migrations, and `/setup` provisioning.
 
 ## Portals and links
 

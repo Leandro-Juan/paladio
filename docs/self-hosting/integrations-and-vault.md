@@ -6,17 +6,17 @@ Connect self-hosted **Immich** and **Synology Photos** servers for automated tri
 
 Paladio syncs trip galleries bidirectionally against self-hosted photo vaults from **Settings** (`/config` under **Data Vault & Backups -> Photo Sync**), storing configuration safely in PostgreSQL `system_config`.
 
-=== "Immich"
+### Immich
 
-    1. Generate an Immich API key from your Immich **Account Settings -> API Keys**.
-    2. In Paladio **Settings -> Data Vault & Backups -> Photo Sync**, enable **Immich**, enter your Immich server base URL (`immich_url`) and API key (`immich_api_key`), and specify the target album name (`immich_album_name`, default `Paladio Vault`).
-    3. Click **Test Connection** (`POST /api/system/photo-sync/test`), then run **Sync All Vault Photos** (`POST /api/system/photo-sync/sync-all`) to upload existing expedition galleries.
+1. Generate an Immich API key from your Immich **Account Settings -> API Keys**.
+2. In Paladio **Settings -> Data Vault & Backups -> Photo Sync**, enable **Immich**, enter your Immich server base URL (`immich_url`) and API key (`immich_api_key`), and specify the target album name (`immich_album_name`, default `Paladio Vault`).
+3. Click **Test Connection** (`POST /api/system/photo-sync/test`), then run **Sync All Vault Photos** (`POST /api/system/photo-sync/sync-all`) to upload existing expedition galleries.
 
-=== "Synology Photos / WebDAV"
+### Synology Photos / WebDAV
 
-    1. Enable WebDAV or DSM access for a dedicated service user on your Synology NAS.
-    2. In Paladio **Settings -> Data Vault & Backups -> Photo Sync**, enable **Synology**, fill in `synology_url`, `synology_username`, `synology_password`, and `synology_destination_path` (default `/photo/Paladio`).
-    3. Click **Test Connection** and save to sync uploaded trip photos automatically.
+1. Enable WebDAV or DSM access for a dedicated service user on your Synology NAS.
+2. In Paladio **Settings -> Data Vault & Backups -> Photo Sync**, enable **Synology**, fill in `synology_url`, `synology_username`, `synology_password`, and `synology_destination_path` (default `/photo/Paladio`).
+3. Click **Test Connection** and save to sync uploaded trip photos automatically.
 
 ## Configuring outbound notification relays
 

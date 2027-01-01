@@ -2,7 +2,7 @@
 
 Thanks for your interest in Paladio, a self-hosted travel planner with a deterministic C++20 route solver. Bug reports, fixes, docs, translations and features are all welcome.
 
-By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). See [ACCESSIBILITY.md](ACCESSIBILITY.md) for accessibility standards and reporting, and report security problems privately following [SECURITY.md](SECURITY.md), never in a public issue or PR.
+By participating you agree to follow the [Code of Conduct](https://github.com/Leandro-Juan/paladio/blob/main/.github/CODE_OF_CONDUCT.md). See [ACCESSIBILITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/ACCESSIBILITY.md) for accessibility standards and reporting, and report security problems privately following [SECURITY.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/SECURITY.md), never in a public issue or PR.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ This is a small, privately hosted project with one maintainer. Reviews are best 
 
 ## Licensing and the DCO
 
-Paladio is licensed under the **AGPL-3.0** (see [LICENSE](../LICENSE)). The one exception is `cpp_core/`, which is **Apache-2.0** and mirrored to [`paladio-core`](https://github.com/Leandro-Juan/paladio-core). Your contribution is licensed under the license of the files you change. You keep your copyright; there is no CLA.
+Paladio is licensed under the **AGPL-3.0** (see [LICENSE](https://github.com/Leandro-Juan/paladio/blob/main/LICENSE)). The one exception is `cpp_core/`, which is **Apache-2.0** and mirrored to [`paladio-core`](https://github.com/Leandro-Juan/paladio-core). Your contribution is licensed under the license of the files you change. You keep your copyright; there is no CLA.
 
 Every commit must carry a `Signed-off-by` line, certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/):
 
@@ -29,7 +29,7 @@ Please keep existing copyright and attribution notices intact, as the AGPL requi
 
 ## Project principles
 
-PRs are reviewed against these rules. The full details are in the [developer guide](../docs/contributing/developer-guide.md).
+PRs are reviewed against these rules. The full details are in the [developer guide](https://github.com/Leandro-Juan/paladio/blob/main/docs/contributing/developer-guide.md).
 
 1. **No hardcoded data.** Production code loads data from PostgreSQL, external APIs, user input or runtime calculation. No mock fallbacks or placeholder business data. Fail fast when data is missing. Fixtures belong only in test directories.
 2. **No legacy or compatibility shims.** Don't add API aliases, synonym fields or deprecated wrappers. Change the contract and update every caller.
@@ -40,7 +40,7 @@ PRs are reviewed against these rules. The full details are in the [developer gui
 
 ## Development setup
 
-See [Local Development](../docs/getting-started/local-development.md). The quickest route:
+See [Local Development](https://github.com/Leandro-Juan/paladio/blob/main/docs/getting-started/local-development.md). The quickest route:
 
 ```bash
 git clone https://github.com/<you>/paladio.git && cd paladio
@@ -70,7 +70,7 @@ cmake --build cpp_core/build -j"$(nproc)" && ctest --test-dir cpp_core/build --o
 python3 scripts/i18n/validate_locales.py
 ```
 
-For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](../docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs lint (`ruff`, `clang-format`, `eslint`), 10-locale i18n parity, `mkdocs build --strict`, C++ CTest (plus ASan/UBSan), backend pytest (plus compiled `paladio_core` binding tests), and frontend build + Playwright (`test:ct` and `test:e2e`) suites on every PR; locally, formatting and linting also run via `pre-commit`. `npm run test:live` hits real external services and is optional.
+For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](https://github.com/Leandro-Juan/paladio/blob/main/docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs lint (`ruff`, `clang-format`, `eslint`), 10-locale i18n parity, `mkdocs build --strict`, C++ CTest (plus ASan/UBSan), backend pytest (plus compiled `paladio_core` binding tests), and frontend build + Playwright (`test:ct` and `test:e2e`) suites on every PR; locally, formatting and linting also run via `pre-commit`. `npm run test:live` hits real external services and is optional.
 
 ## Pull requests
 
