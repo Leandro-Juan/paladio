@@ -2966,9 +2966,10 @@ async def get_trip(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserModel | None, Depends(get_optional_user)] = None,
 ):
-    trip = await assert_trip_access(
-        current_user, trip_id, TripAccessLevel.VIEWER, session
-    )
+    result = await session.execute(select(TripModel).where(TripModel.id == trip_id))
+    trip = result.scalar_one_or_none()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
 
     parts_models = await _ensure_trip_participants(trip, session)
     parts = [_participant_to_response(p) for p in parts_models]

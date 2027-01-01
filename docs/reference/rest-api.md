@@ -41,7 +41,7 @@ Core trip endpoints mount under `/api/trips` (`backend/app/api/trips.py`, with `
 | `POST /api/trips/`, `GET /api/trips/` | Optional user | Creates a Blank or configured trip; lists trips |
 | `GET /api/trips/dashboard/summaries` | User | Returns compact dashboard trip summaries (optional `include_proposals`, `include_itinerary_pois`) |
 | `GET /api/trips/dashboard/recommendations` | User | Returns ranked dashboard POI recommendations (`limit`, default `200`, max `1000`) |
-| `GET /api/trips/{trip_id}`, `PUT /api/trips/{trip_id}`, `DELETE /api/trips/{trip_id}` | Viewer / Editor / Owner | Fetches, updates, or deletes an expedition |
+| `GET /api/trips/{trip_id}`, `PUT /api/trips/{trip_id}`, `DELETE /api/trips/{trip_id}` | Optional user / Editor / Owner | Fetches (household universal read), updates, or deletes an expedition |
 | `POST /api/trips/{trip_id}/reoptimize` | Editor | Invokes C++20 `solve_tsptw` (with `solve_tsp_tour` fallback) on the itinerary |
 | `POST /api/trips/{trip_id}/shift-dates`, `POST /api/trips/{trip_id}/duplicate` | Editor | Shifts trip dates or clones an expedition |
 | `POST /api/trips/{trip_id}/upgrade-transit` | Editor | Replaces estimated legs with compiled GTFS + Valhalla transit connections |

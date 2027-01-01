@@ -152,7 +152,6 @@ async def test_trip_scoped_endpoints_enforce_rbac(
     await db_session.commit()
 
     # Anonymous rejected (401)
-    assert (await async_client.get(f"/api/trips/{trip_id}")).status_code == 401
     assert (
         await async_client.post(f"/api/trips/{trip_id}/reoptimize")
     ).status_code == 401
@@ -177,9 +176,6 @@ async def test_trip_scoped_endpoints_enforce_rbac(
 
     # Non-collaborator rejected (403)
     stranger = tokens["stranger"]
-    assert (
-        await async_client.get(f"/api/trips/{trip_id}", headers=stranger)
-    ).status_code == 403
     assert (
         await async_client.post(f"/api/trips/{trip_id}/reoptimize", headers=stranger)
     ).status_code == 403
