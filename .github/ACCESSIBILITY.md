@@ -50,4 +50,4 @@ When changing UI components or styles in `frontend/`:
 - Honor `prefers-reduced-motion: reduce` for all new transitions and animations.
 - Use semantic HTML and localized ARIA labels through `useTranslation()` (`t(...)`) across all 10 locales in `frontend/public/locales/`, preserving Arabic RTL layout (`<html dir="rtl">`).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Developer Guide](../docs/contributing/developer-guide.md) for development setup and verification commands.
+See [CONTRIBUTING.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/CONTRIBUTING.md) and the [Developer Guide](https://github.com/Leandro-Juan/paladio/blob/main/docs/contributing/developer-guide.md) for development setup and verification commands.

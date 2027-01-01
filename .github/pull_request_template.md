@@ -39,7 +39,7 @@
 
 ## Checklist
 
-- [ ] Commits use [Conventional Commits](https://www.conventionalcommits.org/) and carry DCO 1.1 sign-off (`git commit -s`) per [CONTRIBUTING.md](CONTRIBUTING.md).
+- [ ] Commits use [Conventional Commits](https://www.conventionalcommits.org/) and carry DCO 1.1 sign-off (`git commit -s`) per [CONTRIBUTING.md](https://github.com/Leandro-Juan/paladio/blob/main/.github/CONTRIBUTING.md).
 - [ ] No hardcoded business data or mock fallbacks in production code; fixtures stay inside test directories.
 - [ ] No legacy compatibility shims, `/api/v1` aliases, or deprecated wrappers; all callers are updated cleanly.
 - [ ] Deterministic core preserved: trip generation and default CPU ONNX search work without an external LLM, routing/budget math stays out of LLMs, and optional AI providers go through `LLMService` / `EmbeddingService`.
