@@ -32,28 +32,28 @@ Paladio runs locally on Linux, macOS, or Windows with Docker Engine and Docker C
 
 For consuming Paladio directly without cloning the source code, the installer downloads `docker-compose.yml` into `~/paladio` (`%USERPROFILE%\paladio` on Windows), generates cryptographic bootstrap keys in `.env`, pulls the multi-arch GHCR images, starts the stack, and polls both the API and Web UI until healthy:
 
-=== "Linux / macOS"
+### Linux / macOS
 
-    ```bash
-    curl -fsSL https://raw.githubusercontent.com/Leandro-Juan/paladio/main/scripts/install/install.sh | bash
-    ```
+```bash
+curl -fsSL https://raw.githubusercontent.com/Leandro-Juan/paladio/main/scripts/install/install.sh | bash
+```
 
-=== "Windows (PowerShell)"
+### Windows (PowerShell)
 
-    ```powershell
-    irm https://raw.githubusercontent.com/Leandro-Juan/paladio/main/scripts/install/install.ps1 | iex
-    ```
+```powershell
+irm https://raw.githubusercontent.com/Leandro-Juan/paladio/main/scripts/install/install.ps1 | iex
+```
 
-=== "Manual docker-compose.yml setup"
+### Manual docker-compose.yml setup
 
-    ```bash
-    mkdir -p ~/paladio && cd ~/paladio
-    curl -fsSLO https://raw.githubusercontent.com/Leandro-Juan/paladio/main/docker-compose.yml
-    curl -fsSL https://raw.githubusercontent.com/Leandro-Juan/paladio/main/.env.example -o .env
-    # Replace POSTGRES_PASSWORD and JWT_SECRET_KEY in .env (e.g. openssl rand -hex 32)
-    # WALLET_ENCRYPTION_KEY auto-generates into /data/.wallet_key if left unset, or can be set explicitly
-    docker compose pull && docker compose up -d
-    ```
+```bash
+mkdir -p ~/paladio && cd ~/paladio
+curl -fsSLO https://raw.githubusercontent.com/Leandro-Juan/paladio/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/Leandro-Juan/paladio/main/.env.example -o .env
+# Replace POSTGRES_PASSWORD and JWT_SECRET_KEY in .env (e.g. openssl rand -hex 32)
+# WALLET_ENCRYPTION_KEY auto-generates into /data/.wallet_key if left unset, or can be set explicitly
+docker compose pull && docker compose up -d
+```
 
 The `migrate` service automatically runs `alembic upgrade head` and seeds the verified transit fare catalog (`scripts/migrate_verified_fares_to_quotes.py`) before `api`, `worker`, `beat`, and `valhalla` start.
 

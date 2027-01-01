@@ -18,56 +18,56 @@ Route `/api/*` to `127.0.0.1:8000` (backend FastAPI) and all remaining traffic t
 !!! warning "Keep `/mcp` local unless `MCP_ALLOWED_HOSTS` is set"
     By default, `verify_origin_and_host` (`backend/app/mcp/auth.py`) and FastMCP transport security restrict `/mcp` `Host` and `Origin` headers to `localhost`, `127.0.0.1`, `0.0.0.0`, and `::1` to block DNS rebinding. If you expose `/mcp` behind a TLS reverse proxy, set `MCP_ALLOWED_HOSTS=paladio.example.com` on the `api` service and forward `/mcp` with `Host $host` (otherwise connect locally, over `stdio` with `PALADIO_API_TOKEN`, or via an SSH tunnel / private VPN).
 
-=== "Caddy"
+### Caddy
 
-    ```caddyfile
-    paladio.example.com {
-        handle /api/* {
-            reverse_proxy 127.0.0.1:8000
-        }
-        handle {
-            reverse_proxy 127.0.0.1:3000
-        }
+```caddyfile
+paladio.example.com {
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
     }
-    ```
-
-=== "Nginx"
-
-    ```nginx
-    server {
-        listen 443 ssl http2;
-        server_name paladio.example.com;
-
-        location /api/ {
-            proxy_pass http://127.0.0.1:8000;
-            proxy_http_version 1.1;
-            proxy_set_header Upgrade $http_upgrade;
-            proxy_set_header Connection "upgrade";
-            proxy_set_header Host $host;
-            proxy_set_header X-Forwarded-Proto $scheme;
-            proxy_read_timeout 3600s;
-        }
-
-        location / {
-            proxy_pass http://127.0.0.1:3000;
-            proxy_http_version 1.1;
-            proxy_set_header Host $host;
-            proxy_set_header X-Forwarded-Proto $scheme;
-        }
+    handle {
+        reverse_proxy 127.0.0.1:3000
     }
-    ```
+}
+```
 
-=== "Traefik (Docker labels)"
+### Nginx
 
-    ```yaml
-    # Add these labels to your api and frontend services when routing via Traefik:
-    # api:
-    #   - "traefik.http.routers.paladio-api.rule=Host(`paladio.example.com`) && PathPrefix(`/api`)"
-    #   - "traefik.http.services.paladio-api.loadbalancer.server.port=8000"
-    # frontend:
-    #   - "traefik.http.routers.paladio-ui.rule=Host(`paladio.example.com`)"
-    #   - "traefik.http.services.paladio-ui.loadbalancer.server.port=3000"
-    ```
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name paladio.example.com;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Traefik (Docker labels)
+
+```yaml
+# Add these labels to your api and frontend services when routing via Traefik:
+# api:
+#   - "traefik.http.routers.paladio-api.rule=Host(`paladio.example.com`) && PathPrefix(`/api`)"
+#   - "traefik.http.services.paladio-api.loadbalancer.server.port=8000"
+# frontend:
+#   - "traefik.http.routers.paladio-ui.rule=Host(`paladio.example.com`)"
+#   - "traefik.http.services.paladio-ui.loadbalancer.server.port=3000"
+```
 
 ## Authentication, trip RBAC, and password resets
 
