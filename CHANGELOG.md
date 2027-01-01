@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.3.0](https://github.com/Leandro-Juan/paladio/compare/v3.2.0...v3.3.0) (2027-01-01)
+
+
+### Features
+
+* **agent:** accept receipt photos in the trip agent ([877d12b](https://github.com/Leandro-Juan/paladio/commit/877d12b8322fcfe7d53d9b9c9ffb7df49d05d040))
+* **agent:** opt receipt photos into vision AI per message ([4a36ef7](https://github.com/Leandro-Juan/paladio/commit/4a36ef7e827af10bb5a586f0e4a2b7c5d593ae01))
+* **frontend:** add opt-in device location for nearby search, routing and the trip agent ([a929454](https://github.com/Leandro-Juan/paladio/commit/a929454875787a0dc100978609b51f783d725e1f)), closes [#103](https://github.com/Leandro-Juan/paladio/issues/103)
+
+
+### Bug Fixes
+
+* **agent:** keep unprinted receipt amount and currency unknown ([bb07b01](https://github.com/Leandro-Juan/paladio/commit/bb07b015b014a6dcb49c99b04f03f86309c27df2))
+* **api,mcp,docs:** enforce trip RBAC, query real route price history, fix BCBP New Year wrap, and sync reference docs ([#222](https://github.com/Leandro-Juan/paladio/issues/222)) ([3b98e1f](https://github.com/Leandro-Juan/paladio/commit/3b98e1fd658ad0ed02995be94d58c99f0efaa806))
+* **backend:** enforce trip access control in export_trip ([#206](https://github.com/Leandro-Juan/paladio/issues/206)) ([7e031eb](https://github.com/Leandro-Juan/paladio/commit/7e031ebd7733c0bf61c69ba3605b45a61a6dbee5)), closes [#205](https://github.com/Leandro-Juan/paladio/issues/205)
+* **frontend:** refine workspace header, costs euro formatting, and photos header ([be443ee](https://github.com/Leandro-Juan/paladio/commit/be443eeafd20bdc14a1ca415cc123c114b6b624c))
+* **mcp:** read total_spent in get_budget_breakdown tool summary ([#215](https://github.com/Leandro-Juan/paladio/issues/215)) ([16bf8a2](https://github.com/Leandro-Juan/paladio/commit/16bf8a2d03fa8f924d9e91b19c3882a8bfd12e22)), closes [#212](https://github.com/Leandro-Juan/paladio/issues/212)
+* **mcp:** serialize TripCollectionItemModel.order_index in list_collections ([#214](https://github.com/Leandro-Juan/paladio/issues/214)) ([6fab4ad](https://github.com/Leandro-Juan/paladio/commit/6fab4ad7bebc2f0bd388e902afd840088f803297)), closes [#211](https://github.com/Leandro-Juan/paladio/issues/211)
+* **opening-hours:** match closed/off on word boundaries and allow later rules to reopen days ([#216](https://github.com/Leandro-Juan/paladio/issues/216)) ([627aaf2](https://github.com/Leandro-Juan/paladio/commit/627aaf2e819b66ed4790e14d49f4661f0bee3e6f)), closes [#213](https://github.com/Leandro-Juan/paladio/issues/213)
+* **pwa:** show saved trips before network refresh ([08fb896](https://github.com/Leandro-Juan/paladio/commit/08fb89684344cc6f078152f2517db30e41ac5a64)), closes [#159](https://github.com/Leandro-Juan/paladio/issues/159)
+* resolve open backend and mobile layout bugs ([#210](https://github.com/Leandro-Juan/paladio/issues/210)) ([803c3a1](https://github.com/Leandro-Juan/paladio/commit/803c3a1e60b9fdeddedc66f49e65dc77e204d192))
+
+
+### Documentation
+
+* **accessibility:** add accessibility statement and policy links ([#220](https://github.com/Leandro-Juan/paladio/issues/220)) ([2fe8862](https://github.com/Leandro-Juan/paladio/commit/2fe886295a52063de8fb952a0af3d56403d9cb5f))
+* fix GitHub rendering and untrack internal docs/superpowers specs ([#221](https://github.com/Leandro-Juan/paladio/issues/221)) ([31c4843](https://github.com/Leandro-Juan/paladio/commit/31c4843110cbd394b0f62d766b8a20bf414820eb))
+
 ## [3.2.0](https://github.com/Leandro-Juan/paladio/compare/v3.1.0...v3.2.0) (2026-12-25)
 
 
