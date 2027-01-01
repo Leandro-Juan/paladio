@@ -1145,6 +1145,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Reverse proxy configurations (with WebSockets)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caddy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caddy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nginx" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nginx
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#traefik-docker-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traefik (Docker labels)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1873,6 +1912,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Reverse proxy configurations (with WebSockets)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caddy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caddy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nginx" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nginx
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#traefik-docker-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traefik (Docker labels)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1927,9 +2005,7 @@
 <p class="admonition-title">Keep <code>/mcp</code> local unless <code>MCP_ALLOWED_HOSTS</code> is set</p>
 <p>By default, <code>verify_origin_and_host</code> (<code>backend/app/mcp/auth.py</code>) and FastMCP transport security restrict <code>/mcp</code> <code>Host</code> and <code>Origin</code> headers to <code>localhost</code>, <code>127.0.0.1</code>, <code>0.0.0.0</code>, and <code>::1</code> to block DNS rebinding. If you expose <code>/mcp</code> behind a TLS reverse proxy, set <code>MCP_ALLOWED_HOSTS=paladio.example.com</code> on the <code>api</code> service and forward <code>/mcp</code> with <code>Host $host</code> (otherwise connect locally, over <code>stdio</code> with <code>PALADIO_API_TOKEN</code>, or via an SSH tunnel / private VPN).</p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Caddy</label><label for="__tabbed_1_2">Nginx</label><label for="__tabbed_1_3">Traefik (Docker labels)</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
+<h3 id="caddy">Caddy<a class="headerlink" href="#caddy" title="Permanent link">&para;</a></h3>
 <div class="language-caddyfile highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>paladio.example.com<span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="k">handle</span><span class="w"> </span>/api/*<span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">        </span><span class="k">reverse_proxy</span><span class="w"> </span>127.0.0.1:8000
@@ -1939,8 +2015,7 @@
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
 </span></code></pre></div>
-</div>
-<div class="tabbed-block">
+<h3 id="nginx">Nginx<a class="headerlink" href="#nginx" title="Permanent link">&para;</a></h3>
 <div class="language-nginx highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">server</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="w"> </span><span class="s">http2</span><span class="p">;</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">paladio.example.com</span><span class="p">;</span>
@@ -1963,8 +2038,7 @@
 </span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="p">}</span>
 </span></code></pre></div>
-</div>
-<div class="tabbed-block">
+<h3 id="traefik-docker-labels">Traefik (Docker labels)<a class="headerlink" href="#traefik-docker-labels" title="Permanent link">&para;</a></h3>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Add these labels to your api and frontend services when routing via Traefik:</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># api:</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1">#   - "traefik.http.routers.paladio-api.rule=Host(`paladio.example.com`) &amp;&amp; PathPrefix(`/api`)"</span>
@@ -1973,9 +2047,6 @@
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1">#   - "traefik.http.routers.paladio-ui.rule=Host(`paladio.example.com`)"</span>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1">#   - "traefik.http.services.paladio-ui.loadbalancer.server.port=3000"</span>
 </span></code></pre></div>
-</div>
-</div>
-</div>
 <h2 id="authentication-trip-rbac-and-password-resets">Authentication, trip RBAC, and password resets<a class="headerlink" href="#authentication-trip-rbac-and-password-resets" title="Permanent link">&para;</a></h2>
 <p>Paladio protects user credentials with <code>PBKDF2-HMAC-SHA256</code> (100,000 iterations, 32-byte random salt, constant-time <code>hmac.compare_digest</code>), HS256 JWTs, and per-trip access control (<code>backend/app/core/access.py</code>).</p>
 <ul>

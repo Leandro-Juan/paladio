@@ -590,6 +590,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Single-command install (recommended)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#linux-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux / macOS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-powershell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows (PowerShell)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#manual-docker-composeyml-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual docker-compose.yml setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1917,6 +1956,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Single-command install (recommended)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#linux-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux / macOS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-powershell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows (PowerShell)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#manual-docker-composeyml-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual docker-compose.yml setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2081,17 +2159,13 @@
 </table>
 <h2 id="single-command-install-recommended">Single-command install (recommended)<a class="headerlink" href="#single-command-install-recommended" title="Permanent link">&para;</a></h2>
 <p>For consuming Paladio directly without cloning the source code, the installer downloads <code>docker-compose.yml</code> into <code>~/paladio</code> (<code>%USERPROFILE%\paladio</code> on Windows), generates cryptographic bootstrap keys in <code>.env</code>, pulls the multi-arch GHCR images, starts the stack, and polls both the API and Web UI until healthy:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Linux / macOS</label><label for="__tabbed_1_2">Windows (PowerShell)</label><label for="__tabbed_1_3">Manual docker-compose.yml setup</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
+<h3 id="linux-macos">Linux / macOS<a class="headerlink" href="#linux-macos" title="Permanent link">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/Leandro-Juan/paladio/main/scripts/install/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 </span></code></pre></div>
-</div>
-<div class="tabbed-block">
+<h3 id="windows-powershell">Windows (PowerShell)<a class="headerlink" href="#windows-powershell" title="Permanent link">&para;</a></h3>
 <div class="language-powershell highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">irm </span><span class="n">https</span><span class="p">://</span><span class="n">raw</span><span class="p">.</span><span class="n">githubusercontent</span><span class="p">.</span><span class="n">com</span><span class="p">/</span><span class="n">Leandro-Juan</span><span class="p">/</span><span class="n">paladio</span><span class="p">/</span><span class="n">main</span><span class="p">/</span><span class="n">scripts</span><span class="p">/</span><span class="n">install</span><span class="p">/</span><span class="n">install</span><span class="p">.</span><span class="n">ps1</span> <span class="p">|</span> <span class="nb">iex</span>
 </span></code></pre></div>
-</div>
-<div class="tabbed-block">
+<h3 id="manual-docker-composeyml-setup">Manual docker-compose.yml setup<a class="headerlink" href="#manual-docker-composeyml-setup" title="Permanent link">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>~/paladio<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/paladio
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://raw.githubusercontent.com/Leandro-Juan/paladio/main/docker-compose.yml
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/Leandro-Juan/paladio/main/.env.example<span class="w"> </span>-o<span class="w"> </span>.env
@@ -2099,9 +2173,6 @@
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># WALLET_ENCRYPTION_KEY auto-generates into /data/.wallet_key if left unset, or can be set explicitly</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>docker<span class="w"> </span>compose<span class="w"> </span>pull<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </span></code></pre></div>
-</div>
-</div>
-</div>
 <p>The <code>migrate</code> service automatically runs <code>alembic upgrade head</code> and seeds the verified transit fare catalog (<code>scripts/migrate_verified_fares_to_quotes.py</code>) before <code>api</code>, <code>worker</code>, <code>beat</code>, and <code>valhalla</code> start.</p>
 <h2 id="contributor-development-stack-local-builds-backend-hot-reload">Contributor development stack (local builds + backend hot reload)<a class="headerlink" href="#contributor-development-stack-local-builds-backend-hot-reload" title="Permanent link">&para;</a></h2>
 <p>If you are actively editing backend, C++20, or frontend code from a cloned repository, combine <code>docker-compose.yml</code> with the explicit contributor overlay <code>docker-compose.dev.yml</code>. This switches backend services (<code>migrate</code>, <code>api</code>, <code>worker</code>, <code>beat</code>) to <code>target: dev</code>, enables <code>uvicorn --reload</code>, bind-mounts <code>./backend:/app</code>, and exposes <code>db</code>, <code>redis</code>, and <code>valhalla</code> on <code>127.0.0.1</code>. Because <code>frontend</code> still builds the standalone production image (<code>frontend/Dockerfile</code>) without a bind mount, re-run with <code>--build</code> after frontend or <code>cpp_core</code> edits (or run <code>npm run dev</code> on the host per <a href="../local-development/">Local development setup</a>):</p>

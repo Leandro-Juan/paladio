@@ -1106,6 +1106,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Synchronizing trip photos with Immich and Synology">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#immich" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Immich
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#synology-photos-webdav" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synology Photos / WebDAV
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1862,6 +1890,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Synchronizing trip photos with Immich and Synology">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#immich" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Immich
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#synology-photos-webdav" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synology Photos / WebDAV
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1915,24 +1971,18 @@
 <p>Connect self-hosted <strong>Immich</strong> and <strong>Synology Photos</strong> servers for automated trip album synchronization, configure outbound push relays across <strong>Pushify</strong>, <strong>Pushover</strong>, <strong>Ntfy</strong>, and <strong>Custom Webhooks</strong>, and manage external Travelpayouts and transit fare API keys in <strong>Settings</strong> (<code>/config</code>).</p>
 <h2 id="synchronizing-trip-photos-with-immich-and-synology">Synchronizing trip photos with Immich and Synology<a class="headerlink" href="#synchronizing-trip-photos-with-immich-and-synology" title="Permanent link">&para;</a></h2>
 <p>Paladio syncs trip galleries bidirectionally against self-hosted photo vaults from <strong>Settings</strong> (<code>/config</code> under <strong>Data Vault &amp; Backups -&gt; Photo Sync</strong>), storing configuration safely in PostgreSQL <code>system_config</code>.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Immich</label><label for="__tabbed_1_2">Synology Photos / WebDAV</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
+<h3 id="immich">Immich<a class="headerlink" href="#immich" title="Permanent link">&para;</a></h3>
 <ol>
 <li>Generate an Immich API key from your Immich <strong>Account Settings -&gt; API Keys</strong>.</li>
 <li>In Paladio <strong>Settings -&gt; Data Vault &amp; Backups -&gt; Photo Sync</strong>, enable <strong>Immich</strong>, enter your Immich server base URL (<code>immich_url</code>) and API key (<code>immich_api_key</code>), and specify the target album name (<code>immich_album_name</code>, default <code>Paladio Vault</code>).</li>
 <li>Click <strong>Test Connection</strong> (<code>POST /api/system/photo-sync/test</code>), then run <strong>Sync All Vault Photos</strong> (<code>POST /api/system/photo-sync/sync-all</code>) to upload existing expedition galleries.</li>
 </ol>
-</div>
-<div class="tabbed-block">
+<h3 id="synology-photos-webdav">Synology Photos / WebDAV<a class="headerlink" href="#synology-photos-webdav" title="Permanent link">&para;</a></h3>
 <ol>
 <li>Enable WebDAV or DSM access for a dedicated service user on your Synology NAS.</li>
 <li>In Paladio <strong>Settings -&gt; Data Vault &amp; Backups -&gt; Photo Sync</strong>, enable <strong>Synology</strong>, fill in <code>synology_url</code>, <code>synology_username</code>, <code>synology_password</code>, and <code>synology_destination_path</code> (default <code>/photo/Paladio</code>).</li>
 <li>Click <strong>Test Connection</strong> and save to sync uploaded trip photos automatically.</li>
 </ol>
-</div>
-</div>
-</div>
 <h2 id="configuring-outbound-notification-relays">Configuring outbound notification relays<a class="headerlink" href="#configuring-outbound-notification-relays" title="Permanent link">&para;</a></h2>
 <p>Receive real-time alerts outside the web UI whenever the Deal Engine flags a P10 flight+hotel package, a trip changes, a booking pass finishes scanning, or photo sync completes.</p>
 <ol>
