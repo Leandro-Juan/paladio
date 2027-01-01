@@ -89,11 +89,15 @@ async def check_trip_access(
     # Determine role
     user_role = "viewer"
     if not user:
-        # Anonymous user / local dev mode: allow access if trip has no owner or guest access
+        # Anonymous access allowed only for unowned trips in local single-user mode
         if trip.user_id is None:
             user_role = "organizer"
         else:
-            user_role = "viewer"
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required to access this trip",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
     elif user.id == trip.user_id:
         user_role = "organizer"
     else:

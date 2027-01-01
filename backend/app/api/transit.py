@@ -3,6 +3,7 @@ from typing import Annotated, Any
 
 from app.adapters.repositories.sql_transit_repository import SQLTransitRepository
 from app.api.deps import get_optional_user
+from app.core.access import TripAccessLevel, assert_trip_access
 from app.db.models import TripModel, UserModel
 from app.db.session import get_db
 from app.domain.city_key import city_slug
@@ -12,7 +13,6 @@ from app.services.transit_service import (
 )
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -46,12 +46,9 @@ async def _get_authorized_trip(
     current_user: UserModel | None,
     session: AsyncSession,
 ) -> TripModel:
-    stmt = select(TripModel).where(TripModel.id == trip_id)
-    res = await session.execute(stmt)
-    trip = res.scalar_one_or_none()
-    if not trip:
-        raise HTTPException(status_code=404, detail="Trip not found")
-    return trip
+    return await assert_trip_access(
+        current_user, trip_id, TripAccessLevel.VIEWER, session
+    )
 
 
 @router.get("/trips/{trip_id}/transit/availability")

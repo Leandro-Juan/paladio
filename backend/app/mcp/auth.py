@@ -90,7 +90,8 @@ async def resolve_user_from_stdio_token(
 ) -> UserModel | None:
     """
     Resolves a user from the stdio token environment variable (PALADIO_API_TOKEN).
-    First attempts JWT decoding; if not a JWT, matches user email or id if token matches PALADIO_API_TOKEN.
+    When PALADIO_API_TOKEN is set, requires an exact match and returns the earliest active user;
+    only falls back to JWT decoding if PALADIO_API_TOKEN is unset.
     """
     expected_token = os.getenv("PALADIO_API_TOKEN")
     if not expected_token:

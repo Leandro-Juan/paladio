@@ -120,12 +120,17 @@ def parse_iata_bcbp(raw: str, trip_start_year: int = 2026) -> dict[str, Any] | N
         if julian_day_str.isdigit():
             day_of_year = int(julian_day_str)
             try:
-                # Calculate from Jan 1 of trip year, rolling forward to next year only when >180 days in the past (next-year wrap)
+                # Calculate from Jan 1 of trip year, wrapping across year boundaries when >180 days away
+                today = datetime.now(timezone.utc).date()
                 base_date = date(trip_start_year, 1, 1) + timedelta(
                     days=day_of_year - 1
                 )
-                if (datetime.now(timezone.utc).date() - base_date).days > 180:
+                if (today - base_date).days > 180:
                     base_date = date(trip_start_year + 1, 1, 1) + timedelta(
+                        days=day_of_year - 1
+                    )
+                elif trip_start_year == today.year and (base_date - today).days > 180:
+                    base_date = date(trip_start_year - 1, 1, 1) + timedelta(
                         days=day_of_year - 1
                     )
                 flight_date = base_date.isoformat()
