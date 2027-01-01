@@ -1568,6 +1568,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trip-guardian-trip-agent-attachments-and-websockets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trip Guardian, Trip Agent attachments, and WebSockets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#points-of-interest-locations-transit-weather-currency-and-holidays" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1931,6 +1942,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trip-guardian-trip-agent-attachments-and-websockets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trip Guardian, Trip Agent attachments, and WebSockets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#points-of-interest-locations-transit-weather-currency-and-holidays" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1978,9 +2000,9 @@
 
 
 <h1 id="fastapi-rest-api-reference">FastAPI REST API reference<a class="headerlink" href="#fastapi-rest-api-reference" title="Permanent link">&para;</a></h1>
-<p>Paladio's FastAPI gateway (<code>backend/app/main.py</code>) serves 175 HTTP <code>@router</code> bindings and 2 <code>@router.websocket</code> bindings (177 total across 15 router modules, plus <code>GET /health</code> and the <code>/mcp</code> FastMCP mount) with automatic interactive OpenAPI docs at <code>/docs</code> and <code>/redoc</code>.</p>
+<p>Paladio's FastAPI gateway (<code>backend/app/main.py</code>) serves 185 HTTP <code>@router</code> bindings and 2 <code>@router.websocket</code> bindings (187 total across 16 router modules, including <code>backend/app/agent/api.py</code>, <code>backend/app/api/websockets.py</code>, and <code>backend/app/api/guardian.py</code>, plus <code>GET /health</code> and the <code>/mcp</code> FastMCP mount) with automatic interactive OpenAPI docs at <code>/docs</code> and <code>/redoc</code>.</p>
 <h2 id="authentication-and-authorization-model">Authentication and authorization model<a class="headerlink" href="#authentication-and-authorization-model" title="Permanent link">&para;</a></h2>
-<p>Protected endpoints require <code>Authorization: Bearer your_jwt_access_token_here</code> signed with HS256 (<code>JWT_SECRET_KEY</code>).</p>
+<p>Protected HTTP endpoints accept <code>Authorization: Bearer &lt;jwt&gt;</code> signed with HS256 (<code>JWT_SECRET_KEY</code>). WebSocket endpoints additionally accept <code>?token=&lt;jwt&gt;</code> query parameters (and <code>paladio_token</code> / <code>access_token</code> cookies or <code>Authorization: Bearer</code> headers on <code>WS /api/ws/trip-agent/{trip_id}</code>, or an optional JSON <code>"token"</code> field on <code>WS /api/ws/stream</code>).</p>
 <ul>
 <li><strong>Public bootstrap</strong>: <code>GET /health</code>, <code>GET /api/auth/setup-status</code>, <code>POST /api/auth/setup</code> (valid only when zero users exist), <code>POST /api/auth/login</code>, and <code>POST /api/auth/register</code> (auto-admin if zero users exist; otherwise gated by <code>ALLOW_PUBLIC_REGISTRATION</code>).</li>
 <li><strong>Role tiers</strong>: Standard users hold <code>get_current_user</code>; system infrastructure routes enforce <code>get_current_admin_user</code> (<code>role == "admin"</code>).</li>
@@ -2024,7 +2046,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>GET /api/users/collaborators/options</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;">Optional user</td>
 <td style="text-align: left;">Lists eligible Paladio accounts to invite onto trips</td>
 </tr>
 <tr>
@@ -2072,28 +2094,38 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/generate</code></td>
-<td style="text-align: left;">User</td>
-<td style="text-align: left;">Starts a background LangGraph trip generation job and returns <code>job_id</code></td>
+<td style="text-align: left;">Optional user</td>
+<td style="text-align: left;">Starts a background LangGraph trip generation job and returns HTTP <code>202</code> (<code>TripGenerationJobResponse</code>, identifier field <code>id</code>)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>GET /api/trips/generation-jobs</code>, <code>GET /api/trips/generation-jobs/{job_id}</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;">Optional user</td>
 <td style="text-align: left;">Lists active/recent generation jobs or polls a specific job</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/generation-jobs/{job_id}/resume</code>, <code>POST .../cancel</code>, <code>POST .../acknowledge</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;">Optional user</td>
 <td style="text-align: left;">Resumes a paused HITL interrupt, cancels, or acknowledges a generation job</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/</code>, <code>GET /api/trips/</code></td>
+<td style="text-align: left;">Optional user</td>
+<td style="text-align: left;">Creates a Blank or configured trip; lists trips</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GET /api/trips/dashboard/summaries</code></td>
 <td style="text-align: left;">User</td>
-<td style="text-align: left;">Creates a Blank or configured trip; lists user-accessible trips</td>
+<td style="text-align: left;">Returns compact dashboard trip summaries (optional <code>include_proposals</code>, <code>include_itinerary_pois</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GET /api/trips/dashboard/recommendations</code></td>
+<td style="text-align: left;">User</td>
+<td style="text-align: left;">Returns ranked dashboard POI recommendations (<code>limit</code>, default <code>200</code>, max <code>1000</code>)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>GET /api/trips/{trip_id}</code>, <code>PUT /api/trips/{trip_id}</code>, <code>DELETE /api/trips/{trip_id}</code></td>
-<td style="text-align: left;">RBAC</td>
-<td style="text-align: left;">Fetches, updates, or deletes an expedition</td>
+<td style="text-align: left;">Optional user / Editor / Owner</td>
+<td style="text-align: left;">Fetches (household universal read), updates, or deletes an expedition</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/{trip_id}/reoptimize</code></td>
@@ -2112,12 +2144,12 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/scan-boarding-pass</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;">Public</td>
 <td style="text-align: left;">Scans PDF/image/<code>.pkpass</code>/text flight or hotel confirmations via BCBP and OCR</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/expenses/scan-receipt</code>, <code>POST /api/trips/{trip_id}/expenses/scan-receipt</code></td>
-<td style="text-align: left;">User / Editor</td>
+<td style="text-align: left;">Optional user / Editor</td>
 <td style="text-align: left;">Scans receipt images or PDFs for merchant, amount, currency, and date</td>
 </tr>
 <tr>
@@ -2136,13 +2168,13 @@
 <td style="text-align: left;">Computes net balances and simplified settlement transfers</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>POST /api/trips/{trip_id}/photos</code>, <code>GET/DELETE /api/trips/{trip_id}/photos/{photo_id}</code></td>
-<td style="text-align: left;">Editor / Viewer</td>
-<td style="text-align: left;">Uploads, serves, or deletes trip gallery photos</td>
+<td style="text-align: left;"><code>POST /api/trips/{trip_id}/photos</code>, <code>GET /api/trips/{trip_id}/photos/{photo_id}</code>, <code>DELETE /api/trips/{trip_id}/photos/{photo_id}</code></td>
+<td style="text-align: left;">Editor / Public / Editor</td>
+<td style="text-align: left;">Uploads or deletes trip gallery photos (RBAC-protected); serves photo bytes directly for browser <code>&lt;img&gt;</code> tags</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>GET /api/trips/{trip_id}/export</code>, <code>POST /api/trips/import</code></td>
-<td style="text-align: left;">Viewer / User</td>
+<td style="text-align: left;">Viewer / Optional user</td>
 <td style="text-align: left;">Exports (<code>full_vault</code> or <code>community_shareable</code>) or imports <code>.trip</code> ZIP packages</td>
 </tr>
 <tr>
@@ -2170,17 +2202,17 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>GET/POST /api/trips/saved-collections</code>, <code>PUT/DELETE /api/trips/saved-collections/{collection_id}</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;">Optional user</td>
 <td style="text-align: left;">Manages global reusable POI collections (<code>trip_id IS NULL</code>)</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>POST/PATCH/DELETE /api/trips/saved-collections/{collection_id}/items[/poi_id]</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;"><code>POST/PATCH/DELETE /api/trips/saved-collections/{collection_id}/items[/{poi_id}]</code></td>
+<td style="text-align: left;">Optional user</td>
 <td style="text-align: left;">Adds, updates visit status, or removes POIs in global collections</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/saved-collections/{collection_id}/import</code></td>
-<td style="text-align: left;">User</td>
+<td style="text-align: left;">Optional user</td>
 <td style="text-align: left;">Imports GPX, KML, KMZ, or Google Maps lists into a global collection</td>
 </tr>
 <tr>
@@ -2189,7 +2221,7 @@
 <td style="text-align: left;">Manages trip-scoped collections</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>POST/PATCH/DELETE /api/trips/{trip_id}/collections/{collection_id}/items[/poi_id]</code></td>
+<td style="text-align: left;"><code>POST/PATCH/DELETE /api/trips/{trip_id}/collections/{collection_id}/items[/{poi_id}]</code></td>
 <td style="text-align: left;">Editor</td>
 <td style="text-align: left;">Adds, edits, or removes trip collection stops</td>
 </tr>
@@ -2224,19 +2256,47 @@
 <td style="text-align: left;">Re-scans an uploaded document into an existing ticket</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>POST /api/trips/{trip_id}/tickets/{ticket_id}/attachments</code>, <code>GET .../attachments/{attachment_id}</code></td>
-<td style="text-align: left;">Editor / Viewer</td>
-<td style="text-align: left;">Uploads or streams stored ticket PDF, image, or <code>.pkpass</code> attachments</td>
+<td style="text-align: left;"><code>POST /api/trips/{trip_id}/tickets/{ticket_id}/attachments</code>, <code>GET .../attachments/{attachment_id}</code>, <code>DELETE .../attachments/{attachment_id}</code></td>
+<td style="text-align: left;">Editor / Viewer / Editor</td>
+<td style="text-align: left;">Uploads, streams, or deletes stored ticket PDF, image, or <code>.pkpass</code> attachments</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/{trip_id}/documents/reconcile</code>, <code>POST .../documents/reconcile/{run_id}/confirm</code></td>
 <td style="text-align: left;">Editor</td>
 <td style="text-align: left;">Batch-uploads 1–10 documents for parallel LangGraph extraction/conflict diff (falls back cleanly when no LLM is configured) and commits selected items</td>
 </tr>
+</tbody>
+</table>
+<h2 id="trip-guardian-trip-agent-attachments-and-websockets">Trip Guardian, Trip Agent attachments, and WebSockets<a class="headerlink" href="#trip-guardian-trip-agent-attachments-and-websockets" title="Permanent link">&para;</a></h2>
+<p>These routes are mounted via <code>backend/app/api/guardian.py</code> (prefix <code>/api</code>), <code>backend/app/agent/api.py</code> (no prefix), and <code>backend/app/api/websockets.py</code> (prefix <code>/api</code>).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Method &amp; Path</th>
+<th style="text-align: left;">Access</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
 <tr>
 <td style="text-align: left;"><code>POST /api/trips/{trip_id}/guardian/scan</code>, <code>GET /api/trips/{trip_id}/guardian/runs</code>, <code>POST .../guardian/runs/{run_id}/resolve</code></td>
 <td style="text-align: left;">Editor / Viewer / Editor</td>
 <td style="text-align: left;">Triggers an on-demand Trip Guardian recovery scan, lists workflow runs, and resumes a paused recovery decision (<code>apply</code> or <code>dismiss</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/trip-agent/{trip_id}/attachments</code></td>
+<td style="text-align: left;">Editor</td>
+<td style="text-align: left;">Uploads PNG, JPEG, WebP, or PDF chat attachments (max 10 MB); returns HTTP <code>201</code> with <code>{"upload_id": ...}</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>WS /api/ws/stream</code></td>
+<td style="text-align: left;">Optional user</td>
+<td style="text-align: left;">Live swarm/event stream (15s <code>HEARTBEAT</code>, Redis <code>paladio:events</code>; inbound <code>ping</code> and <code>feedback</code> actions)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>WS /api/ws/trip-agent/{trip_id}</code></td>
+<td style="text-align: left;">Viewer (JWT required)</td>
+<td style="text-align: left;">Interactive Trip Agent WebSocket (sends <code>history</code> on connect, subscribes to Redis <code>paladio:trip:{trip_id}</code>, accepts <code>AgentClientMessage</code> commands)</td>
 </tr>
 </tbody>
 </table>
@@ -2260,7 +2320,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong><code>/api</code> (Transit)</strong></td>
-<td style="text-align: left;"><code>GET /trips/{trip_id}/transit/{availability,nearby,lines,lines/{line_id},stations/{station_id},stations/{station_id}/departures}</code>, <code>POST /trips/{trip_id}/transit/directions</code>, <code>GET /transit/{city}/{map-stations,stations/{station_id},stations/{station_id}/departures,lines/{line_id}}</code>, <code>POST /transit/directions</code></td>
+<td style="text-align: left;"><code>GET /trips/{trip_id}/transit/{availability,nearby,lines,lines/{line_id},stations/{station_id},stations/{station_id}/departures}</code>, <code>POST /trips/{trip_id}/transit/directions</code> (<code>Viewer</code> RBAC via <code>assert_trip_access</code>), <code>GET /transit/{city}/{map-stations,stations/{station_id},stations/{station_id}/departures,lines/{line_id}}</code>, <code>POST /transit/directions</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong><code>/api/trips</code> (City/GTFS Ops)</strong></td>
@@ -2281,7 +2341,7 @@
 </tbody>
 </table>
 <h2 id="route-monitoring-apimarket-and-system-administration-apisystem">Route monitoring (<code>/api/market</code>) and system administration (<code>/api/system</code>)<a class="headerlink" href="#route-monitoring-apimarket-and-system-administration-apisystem" title="Permanent link">&para;</a></h2>
-<p>Deal telemetry routes run under <code>/api/market</code>, while admin infrastructure controls sit under <code>/api/system</code>.</p>
+<p>Deal telemetry routes run under <code>/api/market</code> (local self-hosted optional/open access), while <code>/api/system</code> enforces admin access for config/secret writes and infrastructure actions (with user-level access on <code>GET /update/status</code>, <code>GET /llm/config</code>, <code>GET /embeddings/config</code>, <code>POST /taste-profile/reset</code>, and optional-user access on <code>GET /llm-capabilities</code>, <code>GET /taste-profile</code>, and <code>GET /settings/{engine,swarm}</code>).</p>
 <table>
 <thead>
 <tr>
