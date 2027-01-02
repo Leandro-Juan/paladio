@@ -19,15 +19,26 @@ async def get_job_status(
     try:
         from celery.result import AsyncResult
 
-        from app.tasks.celery_app import celery_app
+        from app.celery_app import app as celery_app
 
         async_res = AsyncResult(job_id, app=celery_app)
         status = async_res.status.lower()
         if async_res.ready():
             result = str(async_res.result)
-    except Exception:
-        # Fallback for lightweight testing environments without active worker
-        status = "completed"
+    except Exception as exc:
+        await log_agent_action(
+            session=u_ctx.session,
+            tool="get_job_status",
+            outcome="error",
+            user_id=u_ctx.user.id if u_ctx.user else None,
+            args={"job_id": job_id},
+            detail={"error": str(exc)},
+        )
+        return ToolResult(
+            ok=False,
+            summary=f"Failed to check status for job '{job_id}'.",
+            error=str(exc),
+        )
 
     await log_agent_action(
         session=u_ctx.session,
@@ -54,12 +65,24 @@ async def cancel_job(
     try:
         from celery.result import AsyncResult
 
-        from app.tasks.celery_app import celery_app
+        from app.celery_app import app as celery_app
 
         async_res = AsyncResult(job_id, app=celery_app)
         async_res.revoke(terminate=True)
-    except Exception:
-        pass
+    except Exception as exc:
+        await log_agent_action(
+            session=u_ctx.session,
+            tool="cancel_job",
+            outcome="error",
+            user_id=u_ctx.user.id if u_ctx.user else None,
+            args={"job_id": job_id},
+            detail={"error": str(exc)},
+        )
+        return ToolResult(
+            ok=False,
+            summary=f"Failed to revoke job '{job_id}'.",
+            error=str(exc),
+        )
 
     await log_agent_action(
         session=u_ctx.session,
