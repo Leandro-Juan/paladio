@@ -15,7 +15,7 @@ async function assertNoRawDotKeys(page: Page) {
   expect(matches, `Found raw i18n dot-keys in visible text: ${matches.join(', ')}`).toEqual([]);
 }
 
-const SHIPPED_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'ja', 'zh-CN', 'ko', 'ar'] as const;
+const SHIPPED_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pl', 'ja', 'zh-CN', 'ko', 'ar'] as const;
 
 test.describe('Internationalization (i18n) Engine & Multi-Language Switching', () => {
   test.beforeEach(async ({ page }) => {
@@ -116,7 +116,7 @@ test.describe('Internationalization (i18n) Engine & Multi-Language Switching', (
     await assertNoRawDotKeys(page);
   });
 
-  // Precision sweep across ALL 10 Shipped Locales on Dashboard
+  // Precision sweep across ALL 11 Shipped Locales on Dashboard
   for (const locale of SHIPPED_LOCALES) {
     test(`dashboard renders 100% translated with zero raw dot-keys in locale: [${locale}]`, async ({ page }) => {
       const dict = loadLocale(locale);
