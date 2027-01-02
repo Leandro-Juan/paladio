@@ -10,7 +10,7 @@ Paladio adapts its global navigation, theme palette, typography, and language di
 
 - **Collapsible Sidebar or Floating Dock**: Switch between the left `AppSidebar` (toggle with `Ctrl+B` or `Cmd+B`) and the bottom hover-reveal `FloatingDock` inside **Settings** (`/config`). Both expose **Control Center** (`/dashboard`), **New Trip** (`/engine`), **Route Monitoring** (`/monitoring`), and **Trip Archive** (`/vault`), while the user menu links to **Settings** (`/config`), **Help Center** (`/help`), and **Sign Out**.
 - **Pacific Jazz themes and typography**: Choose **Pacific Jazz Light**, **Pacific Jazz Dark**, or **Silent Waters**, and pair them with **Inter** (universal multi-script stack) or **Classic** (**Jost** display + **Inter** body + **JetBrains Mono**).
-- **10 shipped locales with RTL support**: Switch between Arabic (`ar`, flips `<html dir="rtl">` automatically), Chinese Simplified (`zh-CN`), English (`en`), French (`fr`), German (`de`), Italian (`it`), Japanese (`ja`), Korean (`ko`), Portuguese (`pt`), and Spanish (`es`).
+- **11 shipped locales with RTL support**: Switch between Arabic (`ar`, flips `<html dir="rtl">` automatically), Chinese Simplified (`zh-CN`), English (`en`), French (`fr`), German (`de`), Italian (`it`), Japanese (`ja`), Korean (`ko`), Polish (`pl`), Portuguese (`pt`), and Spanish (`es`).
 - **Global notifications**: Click the header bell icon to open the slide-out notification center (persisted up to 100 items per user in `localStorage`) for deal alerts, GTFS transit build completions, POI hydration jobs, and ticket scans.
 
 ## Control Center widgets
