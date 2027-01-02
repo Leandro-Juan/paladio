@@ -520,6 +520,11 @@ async def fill_gaps(
     )
 
 
+def _stop_name(stop: Any) -> str:
+    poi = stop.poi if isinstance(getattr(stop, "poi", None), dict) else {}
+    return poi.get("name") or getattr(stop, "name", None) or "Stop"
+
+
 async def explain_schedule(
     trip_id: str,
     stop_id: str,
@@ -573,9 +578,9 @@ async def explain_schedule(
             if isinstance(leg, dict)
             else getattr(leg, "mode", "walking")
         )
-        reasons.append(f"Preceded by '{prev_stop.name}' ({dur} min {mode}).")
+        reasons.append(f"Preceded by '{_stop_name(prev_stop)}' ({dur} min {mode}).")
     if next_stop:
-        reasons.append(f"Followed by '{next_stop.name}'.")
+        reasons.append(f"Followed by '{_stop_name(next_stop)}'.")
 
     summary_text = " ".join(reasons)
 
@@ -594,7 +599,7 @@ async def explain_schedule(
         summary=summary_text,
         data={
             "stop_id": stop_id,
-            "name": target_stop.name,
+            "name": _stop_name(target_stop),
             "day": day_plan.day,
             "time_window": {"start": start, "end": end},
             "is_locked": is_locked,
