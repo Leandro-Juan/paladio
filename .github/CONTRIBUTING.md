@@ -34,7 +34,7 @@ PRs are reviewed against these rules. The full details are in the [developer gui
 1. **No hardcoded data.** Production code loads data from PostgreSQL, external APIs, user input or runtime calculation. No mock fallbacks or placeholder business data. Fail fast when data is missing. Fixtures belong only in test directories.
 2. **No legacy or compatibility shims.** Don't add API aliases, synonym fields or deprecated wrappers. Change the contract and update every caller.
 3. **Deterministic core.** Routing, budgeting, arithmetic, and booking OCR/barcode parsing live in the C++ core or deterministic Python, never in an LLM. Semantic search defaults to local CPU ONNX embeddings via `EmbeddingService` (with optional 7-provider remote engines). Trip generation must work without any LLM; only the optional chat agent uses `LLMService`.
-4. **i18n for every UI string.** Use `t(...)` and add the key to all 10 files in `frontend/public/locales/` (`ar`, `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh-CN`), verified with `python3 scripts/i18n/validate_locales.py`. Machine translation is acceptable; missing keys are not.
+4. **i18n for every UI string.** Use `t(...)` and add the key to all 11 files in `frontend/public/locales/` (`ar`, `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pl`, `pt`, `zh-CN`), verified with `python3 scripts/i18n/validate_locales.py`. Machine translation is acceptable; missing keys are not.
 5. **Validate at the boundary.** Run Pydantic validation before data reaches the C++ binary, and enforce trip RBAC (`assert_trip_access`) plus SSRF, path-traversal, and XSS safeguards at API/UI boundaries.
 6. **Self-hosted first.** Don't add mandatory third-party services, telemetry, or anything that sends user data off the instance without explicit opt-in.
 
@@ -65,12 +65,12 @@ pre-commit run --all-files
 cmake -S cpp_core -B cpp_core/build -DPALADIO_BUILD_TESTS=ON
 cmake --build cpp_core/build -j"$(nproc)" && ctest --test-dir cpp_core/build --output-on-failure
 
-# Frontend & 10-locale i18n parity
+# Frontend & 11-locale i18n parity
 (cd frontend && npm run lint && npm run test:ct && npx playwright test tests/e2e/<spec>.spec.ts)
 python3 scripts/i18n/validate_locales.py
 ```
 
-For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](https://github.com/Leandro-Juan/paladio/blob/main/docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs lint (`ruff`, `clang-format`, `eslint`), 10-locale i18n parity, `mkdocs build --strict`, C++ CTest (plus ASan/UBSan), backend pytest (plus compiled `paladio_core` binding tests), and frontend build + Playwright (`test:ct` and `test:e2e`) suites on every PR; locally, formatting and linting also run via `pre-commit`. `npm run test:live` hits real external services and is optional.
+For C++ memory/UB checks, build with `-DPALADIO_ENABLE_SANITIZERS=ON -DPALADIO_BUILD_PYTHON=OFF` (see the [developer guide](https://github.com/Leandro-Juan/paladio/blob/main/docs/contributing/developer-guide.md)). CI (`.github/workflows/ci.yml`) runs lint (`ruff`, `clang-format`, `eslint`), 11-locale i18n parity, `mkdocs build --strict`, C++ CTest (plus ASan/UBSan), backend pytest (plus compiled `paladio_core` binding tests), and frontend build + Playwright (`test:ct` and `test:e2e`) suites on every PR; locally, formatting and linting also run via `pre-commit`. `npm run test:live` hits real external services and is optional.
 
 ## Pull requests
 

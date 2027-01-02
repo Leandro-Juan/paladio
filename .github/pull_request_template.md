@@ -23,7 +23,7 @@
 - [ ] `backend/` — Deterministic trip engine, swarm & embeddings (`backend/app/{engine,swarm,domain,adapters,infrastructure}/`)
 - [ ] `backend/` — FastMCP server & optional AI chat assistant (`backend/app/{mcp,agent}/`)
 - [ ] `backend/` — Bookings Wallet, transit/GTFS, `.trip` packages & Deal Engine
-- [ ] `frontend/` — Next.js UI, map, PWA & 10-locale translations (`frontend/src/`, `frontend/public/locales/`)
+- [ ] `frontend/` — Next.js UI, map, PWA & 11-locale translations (`frontend/src/`, `frontend/public/locales/`)
 - [ ] Docker, installers & CI (`docker-compose*.yml`, `scripts/install/`, `.github/`)
 - [ ] Documentation (`docs/`, `mkdocs.yml`)
 
@@ -43,6 +43,6 @@
 - [ ] No hardcoded business data or mock fallbacks in production code; fixtures stay inside test directories.
 - [ ] No legacy compatibility shims, `/api/v1` aliases, or deprecated wrappers; all callers are updated cleanly.
 - [ ] Deterministic core preserved: trip generation and default CPU ONNX search work without an external LLM, routing/budget math stays out of LLMs, and optional AI providers go through `LLMService` / `EmbeddingService`.
-- [ ] Any new or modified UI text uses `t(...)` across all 10 locales in `frontend/public/locales/` and passes `python3 scripts/i18n/validate_locales.py`.
+- [ ] Any new or modified UI text uses `t(...)` across all 11 locales in `frontend/public/locales/` and passes `python3 scripts/i18n/validate_locales.py`.
 - [ ] Pre-commit checks / linters and relevant scoped tests pass, and no secrets, `.env` files, or personal data are included.
 - [ ] Documentation in `docs/` is updated if user-facing behavior or configuration changed.
