@@ -26,6 +26,7 @@ _SUPPORTED_TARGET_CODES = {
     "zh-TW",
     "ko",
     "ar",
+    "pl",
 }
 
 _LANGUAGE_NAMES: dict[str, str] = {
@@ -41,6 +42,7 @@ _LANGUAGE_NAMES: dict[str, str] = {
     "zh-TW": "Traditional Chinese",
     "ko": "Korean",
     "ar": "Arabic",
+    "pl": "Polish",
 }
 
 _STOPWORDS: dict[str, set[str]] = {
@@ -221,6 +223,34 @@ _STOPWORDS: dict[str, set[str]] = {
         "como",
         "entre",
     },
+    "pl": {
+        "w",
+        "z",
+        "i",
+        "na",
+        "do",
+        "się",
+        "jest",
+        "są",
+        "oraz",
+        "który",
+        "która",
+        "które",
+        "dla",
+        "przy",
+        "przez",
+        "jako",
+        "nie",
+        "od",
+        "po",
+        "za",
+        "znajduje",
+        "położony",
+        "położona",
+        "znany",
+        "muzeum",
+        "budynek",
+    },
 }
 
 _INVALID_BANNER_FRAGMENTS = (
@@ -335,7 +365,7 @@ def detect_language(text: str | None) -> str | None:
     if latin_count / total_alpha < 0.5:
         return None
 
-    tokens = re.findall(r"[a-zA-ZÀ-ÿ]+", cleaned.lower())
+    tokens = re.findall(r"[a-zA-ZÀ-ž]+", cleaned.lower())
     if len(tokens) < 4:
         return None
 
@@ -354,6 +384,8 @@ def detect_language(text: str | None) -> str | None:
         scores["pt"] += 2.5
     if "œ" in cleaned.lower():
         scores["fr"] += 2.5
+    if any(ch in cleaned.lower() for ch in "ąćęłńśźż"):
+        scores["pl"] += 2.5
 
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     top_lang, top_score = ranked[0]
