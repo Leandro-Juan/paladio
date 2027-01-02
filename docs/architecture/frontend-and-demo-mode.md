@@ -10,11 +10,11 @@ Paladio avoids heavy UI component frameworks in favor of CSS custom properties i
 - **8 Zustand stores (`frontend/src/stores/`)**: `localeStore`, `themeStore`, `typographyStore`, `navigationStore`, `sidebarStore`, `notificationStore` (100-item per-user inbox), `tripDraftStore` (`/engine` form draft persistence), and `tripGenerationStore` (active generation job state), alongside 3 React contexts (`AuthContext`, `I18nContext`, `SocketContext`).
 - **2D vector + cluster cartography**: Combines `leaflet` + `react-leaflet` + `react-leaflet-cluster` with `maplibre-gl` (`VectorBasemap.tsx` using `public/worker/maplibre-gl-worker.mjs` to strip 3D extrusions and visual clutter from OpenFreeMap `liberty` tiles in `TripMapView.tsx`, plus OSM/Carto raster tiles in secondary pickers and vault recaps; `ExperienceSection.tsx` persists user layer preference in `paladio_map_layer`).
 
-## 10-locale internationalization and RTL layout
+## 11-locale internationalization and RTL layout
 
-UI translation uses `useTranslation()` (`t(...)`), with 100% key parity (`4,665` keys across 38 namespaces) validated across all 10 dictionary files (`en`, `es`, `fr`, `de`, `it`, `pt`, `ja`, `zh-CN`, `ko`, `ar`) by `scripts/i18n/validate_locales.py` (and `scripts/i18n/find_untranslated.py` auditing remaining inline strings).
+UI translation uses `useTranslation()` (`t(...)`), with 100% key parity (`4,748` keys across 40 namespaces) validated across all 11 dictionary files (`en`, `es`, `fr`, `de`, `it`, `pt`, `pl`, `ja`, `zh-CN`, `ko`, `ar`) by `scripts/i18n/validate_locales.py` (and `scripts/i18n/find_untranslated.py` auditing remaining inline strings).
 
-- `en.json` ships bundled as the default fallback with an English-to-key reverse fallback map in `localeStore.ts`; the remaining 9 dictionaries lazy-load from `/locales/{code}.json`.
+- `en.json` ships bundled as the default fallback with an English-to-key reverse fallback map in `localeStore.ts`; the remaining 10 dictionaries lazy-load from `/locales/{code}.json`.
 - Selecting Arabic (`ar`) switches `<html dir="rtl">` dynamically across layouts, calendars, and modals.
 
 ## Service Worker and IndexedDB offline trip pinning

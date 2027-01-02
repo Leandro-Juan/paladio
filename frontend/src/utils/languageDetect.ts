@@ -35,6 +35,11 @@ const STOPWORDS: Record<string, Set<string>> = {
     'no', 'na', 'e', 'é', 'são', 'com', 'por', 'para', 'que', 'ao', 'à',
     'localizado', 'situado', 'conhecido', 'como', 'entre',
   ]),
+  pl: new Set([
+    'w', 'z', 'i', 'na', 'do', 'się', 'jest', 'są', 'oraz', 'który', 'która',
+    'które', 'dla', 'przy', 'przez', 'jako', 'nie', 'od', 'po', 'za',
+    'znajduje', 'położony', 'położona', 'znany', 'muzeum', 'budynek',
+  ]),
 };
 
 export function baseLangCode(lang?: string | null): string {
@@ -84,10 +89,10 @@ export function detectTextLanguage(text?: string | null): string | null {
   if (cyrillic / totalAlpha >= 0.35) return 'ru';
   if (latin / totalAlpha < 0.5) return null;
 
-  const tokens = cleaned.toLowerCase().match(/[a-z\u00c0-\u00ff]+/g) ?? [];
+  const tokens = cleaned.toLowerCase().match(/[a-z\u00c0-\u024f]+/g) ?? [];
   if (tokens.length < 4) return null;
 
-  const scores: Record<string, number> = { en: 0, es: 0, fr: 0, de: 0, it: 0, pt: 0 };
+  const scores: Record<string, number> = { en: 0, es: 0, fr: 0, de: 0, it: 0, pt: 0, pl: 0 };
   for (const tok of tokens) {
     for (const [lang, set] of Object.entries(STOPWORDS)) {
       if (set.has(tok)) scores[lang] += 1;
@@ -98,6 +103,7 @@ export function detectTextLanguage(text?: string | null): string | null {
   if (/[ßäöüÄÖÜ]/.test(cleaned)) scores.de += 2.5;
   if (/[ãõÃÕ]/.test(cleaned)) scores.pt += 2.5;
   if (cleaned.toLowerCase().includes('œ')) scores.fr += 2.5;
+  if (/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(cleaned)) scores.pl += 2.5;
 
   const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
   const [topLang, topScore] = ranked[0];

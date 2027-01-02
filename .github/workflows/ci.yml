@@ -35,7 +35,7 @@ jobs:
       - name: clang-format check
         run: |
           git ls-files -z 'cpp_core/*.cpp' 'cpp_core/*.hpp' 'cpp_core/*.h' 'cpp_core/*.c' 'cpp_core/*.cc' 'cpp_core/*.cxx' | xargs -0 clang-format --dry-run --Werror
-      - name: Validate 10-locale i18n parity
+      - name: Validate 11-locale i18n parity
         run: python scripts/i18n/validate_locales.py
       - name: Validate MkDocs documentation build
         run: mkdocs build --strict

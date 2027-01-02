@@ -8,7 +8,7 @@ export interface LocaleInfo {
 }
 
 /**
- * 10 High-Fluency Core Shipped Languages
+ * 11 High-Fluency Core Shipped Languages
  */
 export const SHIPPED_LOCALES: LocaleInfo[] = [
   { code: 'en', name: 'English', nativeName: 'English', direction: 'ltr', scriptFamily: 'Latin', isShipped: true },
@@ -17,6 +17,7 @@ export const SHIPPED_LOCALES: LocaleInfo[] = [
   { code: 'de', name: 'German', nativeName: 'Deutsch', direction: 'ltr', scriptFamily: 'Latin', isShipped: true },
   { code: 'it', name: 'Italian', nativeName: 'Italiano', direction: 'ltr', scriptFamily: 'Latin', isShipped: true },
   { code: 'pt', name: 'Portuguese', nativeName: 'Português', direction: 'ltr', scriptFamily: 'Latin', isShipped: true },
+  { code: 'pl', name: 'Polish', nativeName: 'Polski', direction: 'ltr', scriptFamily: 'Latin', isShipped: true },
   { code: 'ja', name: 'Japanese', nativeName: '日本語', direction: 'ltr', scriptFamily: 'CJK', isShipped: true },
   { code: 'zh-CN', name: 'Chinese (Simplified)', nativeName: '简体中文', direction: 'ltr', scriptFamily: 'CJK', isShipped: true },
   { code: 'ko', name: 'Korean', nativeName: '한국어', direction: 'ltr', scriptFamily: 'Hangul', isShipped: true },

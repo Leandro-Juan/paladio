@@ -11,8 +11,8 @@ This guide covers Paladio's codebase layout, non-negotiable engineering and secu
 | `backend/app/swarm/`, `engine/` | 9-node LLM-free LangGraph swarm, 8-stage Itinerary v2 pipeline, deterministic NLP, and Deal Engine |
 | `backend/app/mcp/`, `agent/` | FastMCP server (82 tools, `/mcp` HTTP & `stdio`), Tier C confirmation proposals, and optional `TripAgentRunner` (`LLMService`, 13 providers) |
 | `backend/app/api/`, `core/`, `db/`, `services/`, `wallet/`, `trip_package/` | FastAPI routes, auth/RBAC/Fernet crypto, Alembic + TimescaleDB/`pgvector` models, `EmbeddingService`, Bookings Wallet, `.trip` packages |
-| `frontend/src/`, `tests/`, `public/locales/` | Next.js 16 + React 19 UI, Leaflet map, PWA, Playwright CT & E2E suites, and 10 locale dictionaries |
-| `scripts/`, `docs/` | 10-locale i18n validators, installers, demo branch guard, MkDocs portal, and GitHub Wiki sync |
+| `frontend/src/`, `tests/`, `public/locales/` | Next.js 16 + React 19 UI, Leaflet map, PWA, Playwright CT & E2E suites, and 11 locale dictionaries |
+| `scripts/`, `docs/` | 11-locale i18n validators, installers, demo branch guard, MkDocs portal, and GitHub Wiki sync |
 
 ## Non-negotiable engineering and security invariants
 
@@ -21,7 +21,7 @@ Every PR across `backend/`, `cpp_core/`, and `frontend/` is reviewed against the
 - **Dynamic data everywhere**: Never add mock fallbacks, hardcoded POI fixtures, or static business tables in production code (`backend/app/`, `frontend/src/`, `cpp_core/src/`). Fail fast when data sources are unavailable; keep fixtures strictly inside `backend/tests/`, `frontend/tests/`, and `cpp_core/tests/`.
 - **Zero-legacy architecture**: Do not keep `/api/v1` route aliases, schema synonyms, or compatibility wrappers. Refactor callers across frontend, backend, MCP tools, and tests directly into one contract.
 - **Deterministic core vs. optional AI**: Routing, budgeting, arithmetic, and booking OCR/barcode parsing never require an LLM. Semantic search defaults to local CPU ONNX (`fastembed`) via `EmbeddingService` (with 7 optional embedding providers), while only the optional chat assistant uses `LLMService` (13 providers).
-- **Mandatory 10-locale i18n**: Wrap every new or edited user-facing string in `useTranslation()` (`t(...)`) and update all 10 files in `frontend/public/locales/` (`ar.json`, `de.json`, `en.json`, `es.json`, `fr.json`, `it.json`, `ja.json`, `ko.json`, `pt.json`, `zh-CN.json`).
+- **Mandatory 11-locale i18n**: Wrap every new or edited user-facing string in `useTranslation()` (`t(...)`) and update all 11 files in `frontend/public/locales/` (`ar.json`, `de.json`, `en.json`, `es.json`, `fr.json`, `it.json`, `ja.json`, `ko.json`, `pl.json`, `pt.json`, `zh-CN.json`).
 - **Security at every boundary**:
   - Validate payloads with Pydantic before passing data into `paladio_core`.
   - Enforce per-trip RBAC with `assert_trip_access` (`backend/app/core/access.py`) on every trip-scoped API, WebSocket, and MCP endpoint.
@@ -54,7 +54,7 @@ ctest --test-dir cpp_core/build-asan --output-on-failure
 # 5. Frontend lint, Playwright component tests, and scoped E2E
 (cd frontend && npm run lint && npm run test:ct && npx playwright test tests/e2e/engine.spec.ts)
 
-# 6. 10-locale translation parity & untranslated UI string scan
+# 6. 11-locale translation parity & untranslated UI string scan
 python3 scripts/i18n/validate_locales.py && python3 scripts/i18n/find_untranslated.py
 ```
 
@@ -78,7 +78,7 @@ Each subsystem isolates extension points so new capabilities inherit authenticat
 
 1. For semantic search providers, extend `EmbeddingService` (`backend/app/services/embedding_service.py`) and `backend/app/infrastructure/providers/remote_embedding_provider.py`, ensuring outputs stay L2-normalized at 768 dimensions for `pgvector`.
 2. For chat assistant providers, extend `LLMService` (`backend/app/services/llm_service.py`).
-3. Expose the provider in Settings (`/config` under `frontend/src/components/config/`) and add translated labels across all 10 files in `frontend/public/locales/`.
+3. Expose the provider in Settings (`/config` under `frontend/src/components/config/`) and add translated labels across all 11 files in `frontend/public/locales/`.
 
 ### Extending `paladio_core` C++20 constraints
 

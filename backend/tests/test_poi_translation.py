@@ -52,6 +52,12 @@ def test_detect_language_handles_scripts_and_parentheticals():
     assert (
         detect_language("برج خليفة هو ناطحة سحاب تقع في إمارة دبي بالإمارات.") == "ar"
     )
+    assert (
+        detect_language(
+            "Zamek Królewski na Wawelu jest jednym z najważniejszych zabytków w Polsce i znajduje się w Krakowie."
+        )
+        == "pl"
+    )
 
 
 def test_normalize_target_lang():
@@ -59,6 +65,7 @@ def test_normalize_target_lang():
     assert normalize_target_lang("zh") == "zh-CN"
     assert normalize_target_lang("es-ES") == "es"
     assert normalize_target_lang("en-US") == "en"
+    assert normalize_target_lang("pl-PL") == "pl"
 
 
 @pytest.mark.asyncio

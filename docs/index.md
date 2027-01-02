@@ -42,7 +42,7 @@ Paladio is a self-hosted travel planning, route optimization, and fare telemetry
 
 -   **Contributing**
 
-    Follow Paladio's dynamic-data and zero-legacy engineering rules, 10-locale translation parity checks, pre-commit hooks, and GitHub Wiki sync workflow.
+    Follow Paladio's dynamic-data and zero-legacy engineering rules, 11-locale translation parity checks, pre-commit hooks, and GitHub Wiki sync workflow.
 
     [Read the developer guide →](contributing/developer-guide.md)
 
@@ -95,4 +95,4 @@ Paladio ships three synchronized documentation surfaces so end users, homelab op
 
 - **Documentation site**: Built with Material for MkDocs from `docs/` and published to [leandro-juan.github.io/paladio](https://leandro-juan.github.io/paladio/).
 - **GitHub Wiki**: Generated directly from `mkdocs.yml` via `scripts/sync_wiki.py` at [github.com/Leandro-Juan/paladio/wiki](https://github.com/Leandro-Juan/paladio/wiki).
-- **In-app Help Center**: Embedded inside the web UI at `/help` with 10 categories, 22 articles, screenshots, and interactive mockups translated across all 10 shipped locales.
+- **In-app Help Center**: Embedded inside the web UI at `/help` with 10 categories, 22 articles, screenshots, and interactive mockups translated across all 11 shipped locales.
