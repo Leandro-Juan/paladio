@@ -49,6 +49,7 @@ const SPEECH_LANGUAGES: Record<string, string> = {
   'zh-CN': 'zh-CN',
   ko: 'ko-KR',
   ar: 'ar-SA',
+  pl: 'pl-PL',
 };
 
 export function useSpeechInput(
